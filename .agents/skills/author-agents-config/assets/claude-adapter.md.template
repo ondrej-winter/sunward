@@ -1,0 +1,11 @@
+@AGENTS.md
+
+<!--
+Fallback adapter maintained through author-agents-config. Use only when a
+project import is supported and native AGENTS.md loading is unavailable or displaced.
+Under claude-md-or-agents-md, leaving this file present suppresses native AGENTS.md
+loading even if the import is removed. Verify the entire loading path before migration.
+This template assumes a root CLAUDE.md beside AGENTS.md. For .claude/CLAUDE.md,
+change the first line to @../AGENTS.md to load the same root instructions.
+Keep only genuinely Claude-specific behavior here.
+-->

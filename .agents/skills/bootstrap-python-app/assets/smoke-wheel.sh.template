@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+    echo "Expected exactly one built wheel in dist/." >&2
+    exit 2
+fi
+
+expected="<app_name> $(uv version --short)"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+# Check static project dependencies against the wheel, including version bounds
+# and markers. Optional extras may add metadata beyond the base requirements.
+uv run --locked --group dev python - "$1" <<'PY'
+import sys
+from email.parser import BytesParser
+from pathlib import Path
+from zipfile import ZipFile
+
+from packaging.requirements import Requirement
+from tomlkit import parse
+
+project = parse(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+declared = {Requirement(value) for value in project.get("dependencies", [])}
+with ZipFile(sys.argv[1]) as wheel:
+    (metadata_path,) = [path for path in wheel.namelist() if path.endswith(".dist-info/METADATA")]
+    metadata = BytesParser().parsebytes(wheel.read(metadata_path))
+installed = {Requirement(value) for value in metadata.get_all("Requires-Dist", [])}
+missing = declared - installed
+if missing:
+    raise SystemExit("Wheel metadata omits project requirements: " + ", ".join(sorted(map(str, missing))))
+PY
+
+uv export --locked --no-dev --no-emit-project --no-hashes --output-file "$scratch/constraints.txt" >/dev/null
+uv venv "$scratch/venv"
+uv pip install --constraint "$scratch/constraints.txt" --python "$scratch/venv/bin/python" "$1"
+uv pip check --python "$scratch/venv/bin/python"
+mkdir "$scratch/run"
+cd "$scratch/run"
+
+check_launcher() {
+    "$@" --help >help.txt 2>stderr.txt
+    test -s help.txt && test ! -s stderr.txt || return 1
+    "$@" --version >version.txt 2>stderr.txt
+    test ! -s stderr.txt || return 1
+    printf '%s\n' "$expected" | cmp - version.txt
+}
+
+check_launcher "$scratch/venv/bin/<app_name>"
+check_launcher "$scratch/venv/bin/python" -m <app_name>.adapters.inbound.cli

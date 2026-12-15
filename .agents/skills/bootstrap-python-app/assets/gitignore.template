@@ -1,0 +1,19 @@
+# Local dotenv files; only the safe example remains trackable.
+.env
+.env.*
+!.env.example
+
+*.egg-info/
+*.py[cod]
+.coverage
+.grimp_cache/
+.import_linter_cache/
+.pytest_cache/
+.ruff_cache/
+.tmp/
+.ty/
+.venv/
+__pycache__/
+build/
+dist/
+htmlcov/

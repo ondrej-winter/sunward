@@ -1,0 +1,126 @@
+name: CI/CD
+
+"on":
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - "**"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Quality checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "<python_version>"
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Type check
+        run: uv run ty check src tests
+
+      - name: Import lint
+        run: uv run lint-imports
+
+      - name: Test
+        run: uv run pytest
+
+      - name: Build distribution packages
+        run: uv build
+
+      - name: Smoke test the built wheel
+        run: sh scripts/smoke-wheel.sh dist/*.whl
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-distributions
+          path: dist/
+
+  patch-release:
+    name: Create patch release and publish to PyPI
+    if: vars.ENABLE_PYPI_RELEASE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/<default_branch>' && github.actor != 'github-actions[bot]'
+    needs: [quality]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/<app_name>/
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "<python_version>"
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Configure release author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build, smoke-test, and tag the patch release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          current=$(uv version --short)
+          next=$(uv run semantic-release --strict version --patch --print)
+          uv run python - "$current" "$next" <<'PY'
+          import sys
+          from packaging.version import Version
+
+          current, planned = map(Version, sys.argv[1:])
+          if planned <= current:
+              raise SystemExit(f"Planned release {planned} must exceed project {current}. Check the release tag baseline.")
+          PY
+          uv run semantic-release --strict version --patch --no-changelog --no-vcs-release
+
+      - name: Publish distribution packages to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
