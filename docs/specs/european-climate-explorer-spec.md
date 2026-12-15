@@ -3,9 +3,9 @@
 | Field | Value |
 | --- | --- |
 | Specification ID | SUNWARD-SPEC-001 |
-| Revision | 2 · 2026-12-15 |
-| Status | Draft |
-| Basis | [European Climate Explorer brief](../ideas/european-climate-explorer.md) and the user's follow-up to deploy Compose and connect using `OPEN_METEO_BASE_URL`. The draft interpretations below are pending review. |
+| Revision | 3 · 2026-12-15 |
+| Status | Pilot behavior accepted by the user on 2026-12-15. Live archive verification pending. |
+| Basis | [European Climate Explorer brief](../ideas/european-climate-explorer.md) and the user's follow-up to deploy Compose and connect using `OPEN_METEO_BASE_URL`. |
 
 ## Objective and scope
 
@@ -39,9 +39,10 @@ pytest and Ruff are preferred tooling from the brief.
   work with the variable unset.
 - **R3 — Shortlist and archive contract.** Accept a CSV with columns
   `location_id`, `name`, `latitude` and `longitude`, plus an inclusive start and
-  end date supplied to the CLI. Reject blank IDs or names, duplicate IDs,
-  coordinates outside latitude ±90° or longitude ±180°, non-finite coordinates,
-  and invalid or reversed dates before retrieval. Query only the configured
+  end date supplied to the CLI. Use the same `location_id` for a place across
+  imports. Reject blank IDs or names, duplicate IDs, coordinates outside
+  latitude ±90° or longitude ±180°, non-finite coordinates, and invalid or
+  reversed dates before retrieval. Query only the configured
   `/v1/archive` endpoint with
   `models=era5`, `timezone=UTC` and `elevation=nan`. Request all six daily
   variables in the units below.
@@ -68,7 +69,9 @@ pytest and Ruff are preferred tooling from the brief.
   location ID and date. Preserve the source, model, requested and returned
   coordinates, units and UTC day basis. Associate each usable observation with
   its returned date. Preserve nulls for missing observations on usable rows
-  and report missing dates. Flag values whose units or dates cannot be validated.
+  and report missing dates. Validate source units against the table above.
+  Flag observations whose units or dates cannot be validated and treat them as
+  unavailable for comparisons. Preserve other observations that pass validation.
 - **R6 — Recoverable imports.** Bound retries. After partial failure or
   interruption, keep successfully persisted data queryable. An equivalent rerun
   produces one row per key and the same analytical results. Report gaps,
@@ -81,8 +84,8 @@ pytest and Ruff are preferred tooling from the brief.
 - **R8 — Offline periods and output.** Use DuckDB to compare cached data for a
   UTC calendar year, a UTC calendar month or a custom inclusive UTC date range.
   Show a readable table and offer CSV export of the same comparison. Identify
-  the selected period, thresholds and ranking metric in the comparison. Show
-  Sanremo as the reference when it is in the comparison.
+  the selected period, thresholds and ranking metric in the comparison. Include
+  the locations in the shortlist and mark Sanremo as the reference when included.
 - **R9 — Metric values.** Report total sunshine hours, average daily mean
   temperature, average daily high and average daily low. Show the six day
   counts in the table below individually. Apply supported threshold overrides
@@ -91,9 +94,11 @@ pytest and Ruff are preferred tooling from the brief.
   and location. Expected days include every UTC date in the selected period.
   A day is valid for a metric when all its required inputs are usable. Keep
   missing input distinct from a measured zero. Compute the sunshine fraction
-  only when daylight is positive and sunshine duration is usable. Flag zero
-  daylight and missing inputs separately. Mark results based on a subset of
-  days as partial and show an unavailable value when a metric has zero valid days.
+  only when daylight is positive and sunshine duration is usable. A day with
+  zero daylight can still contribute to total sunshine hours and the gloomy
+  count if its sunshine duration is usable. Flag zero daylight and missing
+  inputs separately. Mark results based on a subset of days as partial and show
+  an unavailable value when a metric has zero valid days.
 - **R11 — Rankings.** Support ranking by sunny-day count, total sunshine hours
   or pleasant winter-day count, highest value first. By default, exclude a
   location from a ranking when the selected metric has fewer valid days than
@@ -106,9 +111,10 @@ pytest and Ruff are preferred tooling from the brief.
 ### Metric definitions
 
 Sunshine fraction is sunshine duration divided by daylight duration. Evaluate
-thresholds on the underlying values before display rounding. Sum valid sunshine
-seconds and divide by 3,600 for total sunshine hours. Average each temperature
-field independently over its valid dates.
+thresholds on the underlying values before display rounding. Evaluate counts
+independently. With the default thresholds, every sunny day also counts as
+mostly sunny. Sum valid sunshine seconds and divide by 3,600 for total sunshine
+hours. Average each temperature field independently over its valid dates.
 
 | Day count | Default condition |
 | --- | --- |
@@ -122,34 +128,15 @@ field independently over its valid dates.
 ### Verify and document
 
 - **R13 — Reproducible workflow.** Provide copyable README commands for Compose
-  validation, local setup, Sanremo diagnostics, the pilot import, December
-  offline ranking, CSV export and tests. Include the Nice, Sanremo and Genoa
-  shortlist as a reproducible pilot input.
+  validation, local setup, Sanremo diagnostics, the full 2025 pilot import,
+  the December 2025 offline ranking, CSV export and tests. Include the Nice,
+  Sanremo and Genoa shortlist as a reproducible pilot input.
 - **R14 — Fixture and live evidence.** Verify software behavior with clearly
   marked synthetic fixtures that cover exact rankings, equivalent reruns,
   interruption recovery, offline threshold changes, equality, nulls, zero
-  daylight, unit conversion, shared grid cells, leap days and dates across
-  New Year. Use the Sanremo diagnostic to establish live archive
-  coverage before attempting the full pilot.
-
-## Draft interpretations
-
-- **Pilot and reference (R8, R13).** Import the full 2025 calendar year for the
-  three pilot locations and use December as the worked offline comparison.
-  Identify Sanremo in the same report when present. The shortlist determines
-  which locations appear.
-- **CSV input (R3).** The named columns in R3 define the pilot shortlist
-  format. The same location ID identifies the same place across imports.
-- **Counts and valid days (R9–R11).** Counts are independent, so a sunny day
-  also counts as mostly sunny. A zero-daylight row with valid sunshine duration
-  still contributes to sunshine hours and the gloomy count. It contributes no
-  fraction-based result. Missing precipitation or a missing daily maximum
-  affects only metrics that use that input.
-- **Units (R3–R5, R9).** Validate the archive units before using values in the
-  cache. The pilot expects the canonical units above. The required conversion
-  for valid sunshine durations is seconds to hours in the report. An
-  unexpected source unit must be surfaced, with affected observations
-  unavailable for comparisons until the unit can be validated.
+  daylight, conversion from sunshine seconds to hours, shared grid cells, leap
+  days and dates across New Year. Use the Sanremo diagnostic to establish live
+  archive coverage before attempting the full pilot.
 
 ## Acceptance checks
 
@@ -167,7 +154,8 @@ field independently over its valid dates.
   service, an HTTP failure, a response with missing days or fields, a response
   with an unexpected unit and a complete response. Check that the output
   distinguishes these cases and reports available contract details. Check
-  that values with unvalidated units are unavailable for comparisons.
+  that values with unvalidated units are unavailable for comparisons and other
+  valid observations from the same response remain usable.
 - **AC4 (R5, R6).** Interrupt a fixture import after data have been persisted.
   Inspect the Parquet cache and verify that the persisted rows remain queryable
   and carry the recorded provenance. Resume and repeat the equivalent import.
@@ -183,16 +171,19 @@ field independently over its valid dates.
   the fixture and use December 31 through January 1 as one custom range.
   Verify inclusive dates, expected-day counts of 366 for 2024, 29 for
   February 2024 and two for the cross-year range. Verify the table and CSV
-  agree on locations, values, coverage and ranking, and the comparison
-  identifies its settings and the Sanremo reference when present.
+  agree on locations, values, coverage and ranking. Verify that the shortlist
+  determines which locations appear, that the comparison identifies its settings
+  and that it marks Sanremo as the reference when included.
 - **AC7 (R9, R10, R14).** Use synthetic daily rows at the boundaries of 50%
   and 70% sunshine, 3,600 seconds, 1 mm, and 15, 18 and 27 °C. Test equality
   and values on either side. Check every count and temperature average against
-  the fixture values. Verify that 5,400 valid sunshine seconds contribute
-  1.5 hours. Include missing dates, null fields and zero daylight with measured
-  zero sunshine. Verify coverage, partial and unavailable values, distinct
-  flags and the contribution of valid zero values. Change a threshold offline
-  and verify that the relevant counts change without a new import.
+  the fixture values, including days that count as both sunny and mostly sunny.
+  Verify that 5,400 valid sunshine seconds contribute 1.5 hours. Include missing
+  dates, null fields and zero daylight with measured zero sunshine. Verify
+  coverage, partial and unavailable values, and distinct flags. Verify that the
+  zero-daylight row is valid for total sunshine hours, adds one gloomy day and
+  is excluded from fraction-based metrics. Change a threshold offline and verify
+  that the relevant counts change without a new import.
 - **AC8 (R10, R11, R14).** For a two-day period with 10 hours of daylight daily,
   use synthetic locations A, B and C. Give A 7 and 7 sunshine hours, B 10 and
   5, and C 9 and 6. Give all days 0 mm precipitation and daily maxima of
@@ -212,13 +203,16 @@ field independently over its valid dates.
   available, use the same documented workflow for the live Sanremo diagnostic,
   the full pilot import and the cached December 2025 comparison.
 
-## Open questions and handoff
+## Live archive verification
 
-| Question | Impact | Resolution |
-| --- | --- | --- |
-| Does the deployed endpoint serve all six ERA5 fields with usable units, dates and coordinates? | Blocks live pilot verification for R4 and R14. Fixture-based work can proceed. | After the operator deploys Compose, supplies archive data and makes the endpoint available, run the Sanremo diagnostic before the pilot import. Record the observed contract and any coverage gaps. |
-| Are the draft interpretations the intended pilot behavior? | Affects acceptance of the CSV format, period, metric coverage and unit handling in R3–R5 and R8–R13. | Review the draft interpretations before treating the specification as accepted. |
+Pending for R4, R14 and AC10. After the operator deploys Compose, populates the
+archive and configures `OPEN_METEO_BASE_URL`, run the Sanremo diagnostic.
+Record the requested dates and coordinates, returned grid coordinates, units,
+and valid and expected days for each of the six fields. A complete diagnostic
+establishes coverage for the sampled dates. The full import checks coverage for
+all three locations over 2025. Fixture-based verification can proceed before
+deployment.
 
-The implementation plan can use this revision and its acceptance checks as the
-planning baseline. Resolve the draft interpretations before finalizing affected
-behavior and record live evidence once the operator's endpoint is available.
+The [Open-Meteo Historical Weather API documentation](https://open-meteo.com/en/docs/historical-weather-api)
+describes the daily variables and response format. The Sanremo diagnostic
+verifies what the configured deployment actually returns.
