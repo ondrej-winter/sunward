@@ -21,6 +21,9 @@ and ten-year windows are follow-on work. Prague as a reference, gloomy streaks,
 year-to-year reliability, SARAH-3, station checks and an interactive map are also
 outside the pilot scope.
 
+The [implementation plan](../plans/european-climate-explorer-plan.md) tracks
+the remaining pilot acceptance work and sequences the follow-on work.
+
 The repository will contain the Compose configuration and Python CLI. The
 operator handles Ubuntu provisioning, deployment and archive synchronization.
 The CLI stores data and performs all analysis on macOS. Python 3.13, uv, httpx,
