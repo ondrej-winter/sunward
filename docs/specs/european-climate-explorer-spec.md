@@ -207,8 +207,7 @@ hours. Average each temperature field independently over its valid dates.
 
 The live Sanremo diagnostic, full 2025 import and cached December comparison
 passed against the Tuks archive on 2026-12-16. The [deployment plan](../plans/open-meteo-deployment-plan.md#handoff)
-records the response and coverage. Ubuntu inspection and the before-and-after
-recreation check remain open.
+records the response, coverage and the operator’s endpoint-based acceptance.
 
 The [Open-Meteo Historical Weather API documentation](https://open-meteo.com/en/docs/historical-weather-api)
 describes the daily variables and response format. The Sanremo diagnostic
