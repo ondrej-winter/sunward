@@ -1,0 +1,45 @@
+name: sunward
+
+x-open-meteo: &open-meteo
+  image: ghcr.io/open-meteo/open-meteo@${OPEN_METEO_IMAGE_DIGEST:?}
+  platform: linux/amd64
+  user: "999:999"
+  environment:
+    DATA_DIRECTORY: /app/data/
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  open-meteo:
+    <<: *open-meteo
+    restart: unless-stopped
+    ports:
+      - target: 8080
+        published: "${OPEN_METEO_PORT:?}"
+        host_ip: "${OPEN_METEO_BIND_ADDRESS:?}"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: "${OPEN_METEO_DATA_DIR:?}"
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+
+  open-meteo-bootstrap:
+    <<: *open-meteo
+    profiles: [bootstrap]
+    entrypoint: ["/bin/sh", "/app/archive.sh"]
+    command: [sync, sample]
+    volumes:
+      - type: bind
+        source: "${OPEN_METEO_STAGING_DIR:?}"
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./archive.sh
+        target: /app/archive.sh
+        read_only: true
+        bind:
+          create_host_path: false

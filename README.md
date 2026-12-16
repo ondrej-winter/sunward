@@ -4,6 +4,12 @@ Sunward is a CLI project for comparing sunny, dry and mild winter days across
 European locations. The [European Climate Explorer specification](docs/specs/european-climate-explorer-spec.md)
 describes the pilot. The current CLI supports help and version output.
 
+## Open-Meteo pilot deployment
+
+The [deployment runbook](open_meteo_deployment/README.md) covers staging the
+ERA5 archive on Ubuntu and checking it from macOS. The
+[client environment example](.env.example) gives the endpoint setting.
+
 ## Local setup
 
 Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository
