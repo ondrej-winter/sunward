@@ -4,7 +4,7 @@
 | --- | --- |
 | Specification ID | SUNWARD-SPEC-001 |
 | Revision | 3 · 2026-12-15 |
-| Status | Pilot behavior accepted by the user on 2026-12-15. Live archive verification pending. |
+| Status | Pilot behavior accepted by the user on 2026-12-15. Live CLI diagnostic, import and offline comparison verified on 2026-12-16. |
 | Basis | [European Climate Explorer brief](../ideas/european-climate-explorer.md) and the user's follow-up to deploy Compose and connect using `OPEN_METEO_BASE_URL`. |
 
 ## Objective and scope
@@ -205,13 +205,10 @@ hours. Average each temperature field independently over its valid dates.
 
 ## Live archive verification
 
-Pending for R4, R14 and AC10. After the operator deploys Compose, populates the
-archive and configures `OPEN_METEO_BASE_URL`, run the Sanremo diagnostic.
-Record the requested dates and coordinates, returned grid coordinates, units,
-and valid and expected days for each of the six fields. A complete diagnostic
-establishes coverage for the sampled dates. The full import checks coverage for
-all three locations over 2025. Fixture-based verification can proceed before
-deployment.
+The live Sanremo diagnostic, full 2025 import and cached December comparison
+passed against the Tuks archive on 2026-12-16. The [deployment plan](../plans/open-meteo-deployment-plan.md#handoff)
+records the response and coverage. Ubuntu inspection and the before-and-after
+recreation check remain open.
 
 The [Open-Meteo Historical Weather API documentation](https://open-meteo.com/en/docs/historical-weather-api)
 describes the daily variables and response format. The Sanremo diagnostic
