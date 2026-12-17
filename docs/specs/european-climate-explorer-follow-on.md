@@ -40,7 +40,8 @@ the same rules and show its coverage alongside the comparison.
 
 For IFS, compute each temperature minimum and maximum from the 24 hourly
 temperature values on that UTC date. Apply that method throughout the
-study. A day with any missing hour has unavailable extrema. Keep the IFS
+study. A day with a missing or ambiguous hour has unavailable extrema.
+Preserve extrema for other days with 24 verifiable observations. Keep the IFS
 daily mean temperature, sunshine duration, daylight duration and
 precipitation from the same API response.
 

@@ -109,6 +109,13 @@ def ifs_tile_reports(monkeypatch, tmp_path, capsys) -> tuple[Path, Path, Path]:
     assert "another endpoint or archive revision" in capsys.readouterr().err
     monkeypatch.delenv("OPEN_METEO_BASE_URL")
 
+    # A shortlist can spell the same IFS Float centres with more digits than the import used.
+    with cells.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("location_id", "name", "latitude", "longitude"))
+        for cell_id, name, centre in zip((REFERENCE, NICE), ("Sanremo", "Nice"), CENTRES, strict=True):
+            writer.writerow((cell_id, name, *IfsCell.nearest(*centre).centre))
+
     ranks = tmp_path / "ranks.csv"
     assert (
         run_cli(

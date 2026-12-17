@@ -181,14 +181,21 @@ def _hourly_extrema(payload: dict[str, object], period: Period, issues: list[str
     hourly = payload.get("hourly")
     temperatures = hourly.get("temperature_2m") if isinstance(hourly, dict) else None
     times = hourly.get("time") if isinstance(hourly, dict) else None
-    days = period.dates()
-    expected = [f"{day.isoformat()}T{hour:02}:00" for day in days for hour in range(_HOURS_PER_DAY)]
-    if not isinstance(temperatures, list) or len(temperatures) != len(expected) or times != expected:
+    if not isinstance(temperatures, list) or not isinstance(times, list) or len(temperatures) != len(times):
         issues.append("IFS hourly temperatures do not align with the requested UTC hours.")
         return {}
     values = [observation(value) for value in temperatures]
     if any(value is None and raw is not None for value, raw in zip(values, temperatures, strict=True)):
         issues.append("IFS hourly temperatures contain a value that is not a finite number.")
+    days = period.dates()
+    expected = [f"{day.isoformat()}T{hour:02}:00" for day in days for hour in range(_HOURS_PER_DAY)]
+    if times != expected:
+        issues.append("IFS hourly temperatures do not align with the requested UTC hours.")
+        by_hour: dict[str, float | None] = {}
+        for timestamp, value in zip(times, values, strict=True):
+            if isinstance(timestamp, str):
+                by_hour[timestamp] = None if timestamp in by_hour else value
+        values = [by_hour.get(timestamp) for timestamp in expected]
     extrema = {}
     for day, offset in zip(days, range(0, len(values), _HOURS_PER_DAY), strict=True):
         finite = [value for value in values[offset : offset + _HOURS_PER_DAY] if value is not None]

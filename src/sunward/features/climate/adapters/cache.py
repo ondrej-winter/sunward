@@ -37,11 +37,24 @@ CREATE TABLE observations (
 _UPSERT_COLUMNS = ", ".join(["unnest(?)"] * 18)
 UPSERT = f"INSERT OR REPLACE INTO observations SELECT {_UPSERT_COLUMNS}"
 _OVERLAPPING_ROWS = f"""
-SELECT date, source, model, utc_offset_seconds, requested_latitude, requested_longitude,
-       returned_latitude, returned_longitude, units, {", ".join(UNITS)}
+SELECT date, source, model, utc_offset_seconds, returned_latitude, returned_longitude, units, {", ".join(UNITS)}
 FROM observations WHERE date IN (SELECT unnest(?::DATE[]))
 ORDER BY date
 """  # noqa: S608
+_COORDINATE_CONFLICT = """
+WITH shortlist AS (
+    SELECT unnest(?::VARCHAR[]) AS location_id, unnest(?::DOUBLE[]) AS latitude, unnest(?::DOUBLE[]) AS longitude
+)
+SELECT shortlist.location_id
+FROM shortlist JOIN observations USING (location_id)
+WHERE dataset = ? AND CASE WHEN ? THEN
+    requested_latitude::FLOAT IS DISTINCT FROM latitude::FLOAT OR
+    requested_longitude::FLOAT IS DISTINCT FROM longitude::FLOAT
+ELSE
+    requested_latitude IS DISTINCT FROM latitude OR requested_longitude IS DISTINCT FROM longitude
+END
+LIMIT 1
+"""
 _COMPLETE_LOCATIONS = f"""
 SELECT location_id FROM read_parquet(?)
 WHERE dataset = ? AND date BETWEEN ? AND ? AND {" AND ".join(f"{field} IS NOT NULL" for field in UNITS)}
@@ -175,6 +188,27 @@ class ParquetCache:
         """List the published files for the requested locations."""
         return [str(path) for location in locations if (path := self._location_path(location)).is_file()]
 
+    def check_requested_coordinates(self, database: duckdb.DuckDBPyConnection, locations: Sequence[Location]) -> None:
+        """Check each shortlisted ID against all of its stored observations."""
+        # Native IFS centres can be written with several equivalent Float representations.
+        native_ifs_grid = self._grid_marker.exists() and self.model == IFS_MODEL
+        conflict = database.execute(
+            _COORDINATE_CONFLICT,
+            [
+                [location.location_id for location in locations],
+                [location.latitude for location in locations],
+                [location.longitude for location in locations],
+                self.dataset,
+                native_ifs_grid,
+            ],
+        ).fetchone()
+        if conflict is not None:
+            msg = (
+                f"Cached coordinates differ for {conflict[0]!r}. Use the original coordinates if they are consistent, "
+                "or import into a new --dataset."
+            )
+            raise CacheProvenanceConflictError(msg)
+
     def files(self) -> list[str]:
         """List the published Parquet files in this dataset."""
         return [str(file) for file in sorted(self.directory.glob("*.parquet"))]
@@ -202,6 +236,7 @@ class ParquetCache:
                 database.execute(SCHEMA)
                 if path.exists():
                     database.execute("INSERT INTO observations SELECT * FROM read_parquet(?)", [str(path)])
+                    self.check_requested_coordinates(database, [location])
                 rows = self._merge(database, location, source, result)
                 database.execute(UPSERT, list(zip(*rows, strict=True)))
                 database.execute(
@@ -214,7 +249,8 @@ class ParquetCache:
     def _merge(
         self, database: duckdb.DuckDBPyConnection, location: Location, source: str, result: ArchiveResult
     ) -> list[tuple[object, ...]]:
-        provenance = (source, self.model, 0, location.latitude, location.longitude, *result.coordinates)
+        model = self.model
+        provenance = (source, model, 0, *result.coordinates)
         overlap = {}
         for day, *stored in database.execute(_OVERLAPPING_ROWS, [list(result.rows)]).fetchall():
             if tuple(stored[: len(provenance)]) != provenance:
@@ -239,7 +275,12 @@ class ParquetCache:
                     location.location_id,
                     location.name,
                     day,
-                    *provenance,
+                    source,
+                    model,
+                    0,
+                    location.latitude,
+                    location.longitude,
+                    *result.coordinates,
                     json.dumps(units, ensure_ascii=False),
                     *(values[field] for field in UNITS),
                 )

@@ -12,12 +12,12 @@ IFS_DATES = ("2017-01-01", "2017-01-02")
 DATE_ARGS = ("--start", IFS_DATES[0], "--end", IFS_DATES[1])
 
 
-def ifs_reply() -> dict[str, object]:
-    reply = synthetic_reply(list(IFS_DATES))
+def ifs_reply(dates: tuple[str, str] = IFS_DATES) -> dict[str, object]:
+    reply = synthetic_reply(list(dates))
     reply.update(
         hourly_units={"temperature_2m": "°C"},
         hourly={
-            "time": [f"{date}T{hour:02}:00" for date in IFS_DATES for hour in range(24)],
+            "time": [f"{date}T{hour:02}:00" for date in dates for hour in range(24)],
             "temperature_2m": list(range(-3, 21)) + list(range(2, 26)),
         },
     )
@@ -128,7 +128,9 @@ def test_ifs_town_import_rejects_a_different_endpoint_for_new_dates(
         ("gap", "incomplete_coverage", 1),
         ("number", "invalid_response", 1),
         ("units", "invalid_response", 0),
-        ("timestamp", "invalid_response", 0),
+        ("duplicate timestamp", "invalid_response", 1),
+        ("missing timestamp and value", "invalid_response", 1),
+        ("unpaired timestamp", "invalid_response", 0),
     ],
 )
 def test_ifs_diagnostic_requires_complete_utc_temperature_samples(monkeypatch, capsys, issue, state, valid) -> None:
@@ -143,8 +145,13 @@ def test_ifs_diagnostic_requires_complete_utc_temperature_samples(monkeypatch, c
             hourly["temperature_2m"][0] = "invalid"
         case "units":
             units["temperature_2m"] = "°F"
-        case "timestamp":
+        case "duplicate timestamp":
             hourly["time"][0] = hourly["time"][1]
+        case "missing timestamp and value":
+            del hourly["time"][0]
+            del hourly["temperature_2m"][0]
+        case "unpaired timestamp":
+            del hourly["time"][0]
 
     mock_http(monkeypatch, httpx.MockTransport(lambda _: httpx.Response(200, json=reply)))
     assert run_cli(monkeypatch, "diagnose", *DATE_ARGS, "--model", "ecmwf_ifs") == 1
@@ -152,6 +159,74 @@ def test_ifs_diagnostic_requires_complete_utc_temperature_samples(monkeypatch, c
     assert report["status"] == state
     assert report["coverage"]["temperature_2m_max"] == {"valid": valid, "expected": 2}
     assert report["coverage"]["precipitation_sum"] == {"valid": 2, "expected": 2}
+
+
+def test_ifs_town_rejects_changed_coordinates_on_disjoint_dates(monkeypatch, tmp_path, capsys) -> None:
+    shortlist = tmp_path / "shortlist.csv"
+    shortlist.write_text("location_id,name,latitude,longitude\nsanremo,Sanremo,43.81725,7.7772\n")
+    cache = tmp_path / "cache"
+    options = (str(shortlist), "--cache-dir", str(cache), "--model", "ecmwf_ifs", "--archive-revision", "test")
+    reply = ifs_reply()
+    mock_http(monkeypatch, httpx.MockTransport(lambda _: httpx.Response(200, json=reply)))
+
+    assert run_cli(monkeypatch, "import", *options, *DATE_ARGS) == 0
+    capsys.readouterr()
+    (parquet,) = cache.rglob("*.parquet")
+    before = parquet.read_bytes()
+
+    shortlist.write_text("location_id,name,latitude,longitude\nsanremo,Moved town,54,12\n")
+    dates = ("2017-02-01", "2017-02-02")
+    reply = ifs_reply(dates)
+    reply.update(latitude=54, longitude=12)
+    later = ("--start", dates[0], "--end", dates[-1])
+    assert run_cli(monkeypatch, "import", *options, *later) == 1
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["rows_written"] == 0
+    assert summary["locations"][0]["status"] == "provenance_conflict"
+    assert parquet.read_bytes() == before
+
+    assert run_cli(monkeypatch, "import", *options, *later, "--dataset", "moved-town") == 0
+
+
+@pytest.mark.parametrize(
+    "command", [("compare", *DATE_ARGS), ("compare-history", "--end-year", "2017", "--window-years", "1")]
+)
+@pytest.mark.parametrize("legacy_mixed_coordinates", [False, True])
+def test_comparison_rejects_conflicting_cached_coordinates(
+    monkeypatch, tmp_path, capsys, command, legacy_mixed_coordinates
+) -> None:
+    shortlist = tmp_path / "shortlist.csv"
+    shortlist.write_text("location_id,name,latitude,longitude\nsanremo,Sanremo,43.81725,7.7772\n")
+    cache = tmp_path / "cache"
+    options = (str(shortlist), "--cache-dir", str(cache))
+    mock_http(monkeypatch, httpx.MockTransport(lambda _: httpx.Response(200, json=ifs_reply())))
+    assert run_cli(monkeypatch, "import", *options, *DATE_ARGS, "--model", "ecmwf_ifs") == 0
+    capsys.readouterr()
+    monkeypatch.delenv("OPEN_METEO_BASE_URL")
+
+    if legacy_mixed_coordinates:
+        (parquet,) = cache.rglob("*.parquet")
+        mixed = tmp_path / "mixed.parquet"
+        with duckdb.connect() as database:
+            database.execute(
+                """
+                COPY (SELECT * REPLACE (
+                    CASE WHEN date = DATE '2017-01-02' THEN 54 ELSE requested_latitude END AS requested_latitude
+                ) FROM read_parquet(?)) TO ? (FORMAT PARQUET)
+                """,
+                [str(parquet), str(mixed)],
+            )
+        mixed.replace(parquet)
+    else:
+        shortlist.write_text("location_id,name,latitude,longitude\nsanremo,Same ID,54,12\n")
+
+    export = tmp_path / "comparison.csv"
+    name, *period = command
+    with pytest.raises(SystemExit) as exc_info:
+        run_cli(monkeypatch, name, *options, *period, "--csv", str(export))
+    assert exc_info.value.code == USAGE_ERROR_EXIT_CODE
+    assert "coordinates" in capsys.readouterr().err
+    assert not export.exists()
 
 
 def test_ifs_diagnostic_rejects_dates_before_2017(monkeypatch, capsys) -> None:

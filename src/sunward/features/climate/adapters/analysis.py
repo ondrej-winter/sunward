@@ -160,6 +160,7 @@ def aggregate_windows(
             if not files:
                 continue
             database.read_parquet(files).create_view("observations", replace=True)
+            cache.check_requested_coordinates(database, batch)
             cursor = database.execute(_WINDOW_SUMMARY, [*arguments, [location.location_id for location in batch]])
             while rows := cursor.fetchmany(2048):
                 for group_id, key, sources, cells, present, missing_input, zero_daylight, *values in rows:
@@ -186,6 +187,7 @@ def compare(
     if files:
         with duckdb.connect() as database:
             database.read_parquet(files).create_view("observations")
+            cache.check_requested_coordinates(database, locations)
             rows = database.execute(
                 _COMPARE, [*astuple(thresholds), cache.dataset, period.start, period.end]
             ).fetchall()

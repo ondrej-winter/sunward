@@ -42,8 +42,9 @@ pytest and Ruff are preferred tooling from the brief.
   work with the variable unset.
 - **R3 — Shortlist and archive contract.** Accept a CSV with columns
   `location_id`, `name`, `latitude` and `longitude`, plus an inclusive start and
-  end date supplied to the CLI. Use the same `location_id` for a place across
-  imports. Reject blank IDs or names, duplicate IDs, coordinates outside
+  end date supplied to the CLI. Use the same `location_id` and requested
+  coordinates for a place across imports and comparisons in a dataset.
+  Reject blank IDs or names, duplicate IDs, coordinates outside
   latitude ±90° or longitude ±180°, non-finite coordinates, and invalid or
   reversed dates before retrieval. Query only the configured
   `/v1/archive` endpoint with

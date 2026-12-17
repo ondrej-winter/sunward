@@ -34,7 +34,11 @@ on Ubuntu when you need newer published IFS files.
 
 The example adds one year for the towns in the input CSV. Supply only the
 towns and dates you need to import. Keep Sanremo in the comparison CSV to
-show it as the reference.
+show it as the reference. Keep the requested coordinates for each location
+ID consistent across imports and comparisons. If a location moves, give it
+a new ID or import it into a new dataset. For an older cache that already
+mixes coordinates under one ID, reimport the affected location into a new
+dataset.
 
 ```sh
 export OPEN_METEO_BASE_URL=https://meteo.tuks.cz
@@ -81,8 +85,16 @@ uv run sunward compare-history .tmp/pilot-ifs-cells.csv --dataset ifs-grid-pilot
   --csv .tmp/pilot-ifs-ranks.csv
 ```
 
-[GeoNames candidate preparation](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
-is available when you need to build a cell list from towns.
+To build an IFS cell list from towns, place the
+[GeoNames inputs](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
+in `.tmp/geonames/` and export the candidate lists. Select the cells for your
+area from `.tmp/ifs-candidate-cells.csv` before importing.
+
+```sh
+uv run python scripts/probe_geonames_cells.py \
+  .tmp/geonames/cities500.zip .tmp/geonames/countryInfo.txt --model ecmwf_ifs \
+  --cells-csv .tmp/ifs-candidate-cells.csv --towns-csv .tmp/ifs-candidate-towns.csv
+```
 
 ## Export towns from ranked cells
 

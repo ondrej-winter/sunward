@@ -25,8 +25,8 @@ class ArchiveError(Exception):
         self.retryable = retryable
 
 
-class CacheProvenanceConflictError(Exception):
-    """Signal that an overlapping response cannot update the published location."""
+class CacheProvenanceConflictError(ValueError):
+    """Signal a conflict with stored observation provenance."""
 
 
 class ImportCache(Protocol):
