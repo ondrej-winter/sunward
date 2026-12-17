@@ -147,7 +147,7 @@ The 2025 script enumerates just the pilot chunks. The pinned reader looks
 for yearly files and then reads chunks for the remaining dates.
 [Open-Meteo Open Data](https://github.com/open-meteo/open-data) ·
 [Pinned archive reader](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Helper/OmFileSplitter.swift) ·
-[Pilot archive evidence](../plans/open-meteo-deployment-plan.md#t1-evidence)
+[Live ERA5 pilot evidence](european-climate-explorer-spec.md#live-archive-verification)
 
 | Daily fields | Inputs at the pinned revision |
 | --- | --- |

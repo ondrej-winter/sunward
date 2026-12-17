@@ -21,8 +21,8 @@ and ten-year windows are follow-on work. Prague as a reference, gloomy streaks,
 year-to-year reliability, SARAH-3, station checks and an interactive map are also
 outside the pilot scope.
 
-The [implementation plan](../plans/european-climate-explorer-plan.md) tracks
-the remaining pilot acceptance work and sequences the follow-on work.
+The [implementation plan](../plans/european-climate-explorer-plan.md) records
+the pilot closeout and tracks the follow-on work.
 
 The repository will contain the Compose configuration and Python CLI. The
 operator handles Ubuntu provisioning, deployment and archive synchronization.
@@ -208,9 +208,17 @@ hours. Average each temperature field independently over its valid dates.
 
 ## Live archive verification
 
-The live Sanremo diagnostic, full 2025 import and cached December comparison
-passed against the Tuks archive on 2026-12-16. The [deployment plan](../plans/open-meteo-deployment-plan.md#handoff)
-records the response, coverage and the operator’s endpoint-based acceptance.
+On 2026-12-16, the operator accepted the ERA5 deployment based on live
+endpoint checks. Both Sanremo requests to `https://meteo.tuks.cz/v1/archive`
+returned HTTP 200 and the grid cell `43.75,7.75`. All six fields matched
+their expected units and had complete coverage for January 1 and December
+29–31, 2025.
+
+The full 2025 import wrote 1,095 unique daily rows across Nice, Sanremo and
+Genoa, with complete coverage for every field. An equivalent import left the
+three Parquet files byte-for-byte identical. The offline December report and
+CSV export had complete coverage for all 31 days. Nice and Sanremo each had
+22 sunny days and Genoa had 13. [Pilot replay workflow](../../README.md#run-the-2025-pilot)
 
 The [Open-Meteo Historical Weather API documentation](https://open-meteo.com/en/docs/historical-weather-api)
 describes the daily variables and response format. The Sanremo diagnostic

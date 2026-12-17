@@ -129,7 +129,7 @@ needed. [IFS storage evidence](../specs/european-climate-explorer-follow-on.md#a
 
 Endpoint acceptance on 2026-12-16 included complete Sanremo boundary diagnostics
 and 1,095 unique rows across Nice, Sanremo and Genoa.
-[Deployment handoff](open-meteo-deployment-plan.md#handoff)
+[Live archive verification](../specs/european-climate-explorer-spec.md#live-archive-verification)
 
 The December report and CSV were
 replayed from the existing Mac cache with `OPEN_METEO_BASE_URL` unset. Nice and
@@ -298,7 +298,7 @@ README synthetic import, offline comparison and export passed.
 | AC7 | P3 isolated every threshold and zero-daylight behavior, asserted every count and temperature average, and verified partial and unavailable results and an offline threshold override. |
 | AC8 | The complete A/B/C results and the incomplete C fixture matched the expected rankings under all three choices. |
 | AC9 | The report and CSV preserved both identities and requested coordinates for a shared cell and showed ERA5 estimate attribution. |
-| AC10 | The clean-checkout workflow passed locally. The live Sanremo diagnostic and full 2025 import were accepted in the [deployment handoff](open-meteo-deployment-plan.md#handoff). Replaying the Mac cache offline reproduced the December scores of 22, 22 and 13 sunny days and complete coverage in the report and export. |
+| AC10 | The clean-checkout workflow passed locally. Replaying the Mac cache offline reproduced the December scores of 22, 22 and 13 sunny days and complete coverage in the report and export. See [live archive verification](../specs/european-climate-explorer-spec.md#live-archive-verification) for the diagnostic, import and acceptance evidence. |
 
 Ruff format and lint, ty, five import contracts, 73 tests at 100% measured
 branch coverage and `git diff --check` passed. The focused archive CLI and
