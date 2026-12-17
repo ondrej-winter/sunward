@@ -1,166 +1,84 @@
-# Open-Meteo pilot deployment
+# Open-Meteo IFS deployment
 
-The pilot runs on Ubuntu amd64 with Docker Engine and the Compose plugin.
-Install `curl` and `jq` on Ubuntu and macOS for the smoke check. The image
-is pinned to the Open-Meteo 1.9.0 amd64 digest, and its Skylake build
-requires AVX2, BMI and FMA support. Both containers run as UID and GID
-`999:999`. The API reads the archive from its read-only `/app/data` bind
-mount with the remote backend disabled.
-[Docker Engine for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) ·
-[Open-Meteo 1.9.0](https://github.com/open-meteo/open-meteo/releases/tag/v1.9.0)
-
-## Configure the Ubuntu host
-
-Run the Ubuntu commands from `open_meteo_deployment/`. Copy the server
-settings to the ignored `.env.open-meteo`. Set the archive and staging
-paths to distinct absolute paths outside the checkout, on the same
-filesystem. Clear inherited overrides so the two settings files control
-Compose. The pinned image digest is in `.version.env`.
+On an Ubuntu amd64 host with Docker and Compose, run these commands from
+`open_meteo_deployment/`. Set `OPEN_METEO_DATA_DIR` in
+`.env.open-meteo` to a dedicated IFS directory on the archive disk.
 
 ```sh
 cp -n .env.example .env.open-meteo
-unset OPEN_METEO_DATA_DIR OPEN_METEO_STAGING_DIR OPEN_METEO_BIND_ADDRESS OPEN_METEO_PORT OPEN_METEO_IMAGE_DIGEST
-docker version
-docker compose version
-docker compose --env-file .version.env --env-file .env.open-meteo --profile bootstrap config
-docker compose --env-file .version.env --env-file .env.open-meteo --profile bootstrap config --quiet
-```
-
-Confirm the image, the two bind sources and the published address. Confirm
-that the address belongs to the host and the port is free. Allow 1.36 GiB
-for the boundary sample and 10.64 GiB per full archive, plus space for
-image layers, auxiliary files and unfinished downloads. During refresh
-both the serving and staged copies can occupy disk space.
-The [archive inventory](../docs/plans/open-meteo-deployment-plan.md#t1-evidence)
-lists the paths and date boundaries.
-
-## Stage and test the boundary sample
-
-For the initial pilot, run the sample before the full transfer. The
-bootstrap creates the staging directory and checks all eight required
-files. Rerun the same command after an interruption. Native sync compares
-local file sizes and modification times and reuses completed downloads.
-A compatible existing archive can be copied into staging using the same
-relative paths. UID 999 must be able to traverse its directories and read
-its files. [Open-Meteo Open Data](https://github.com/open-meteo/open-data#data-organization)
-
-```sh
-./start.sh --sync sample
-docker compose --env-file .version.env --env-file .env.open-meteo \
-  run --rm --entrypoint /bin/sh open-meteo-bootstrap \
-  -ec 'id; command -v flock; exec ./openmeteo-api sync --help'
-```
-
-On an unused standalone deployment, serve the sample through a temporary
-read-only bind and check both date windows from Ubuntu. The temporary
-sample server stops when the block exits. Update the smoke URL if the
-configured bind address or port differs.
-
-```sh
-(
-  set -eu
-  . ./.env.open-meteo
-  export OPEN_METEO_DATA_DIR="$OPEN_METEO_STAGING_DIR"
-  compose() {
-    docker compose --env-file .version.env --env-file .env.open-meteo "$@"
-  }
-
-  compose run --rm -T --entrypoint /bin/sh open-meteo -s -- check sample < archive.sh
-  compose up --detach open-meteo
-  trap 'compose stop open-meteo' EXIT
-  compose ps
-  compose logs --tail=100 open-meteo
-  export OPEN_METEO_BASE_URL=http://127.0.0.1:8080
-  sh smoke.sh december
-  sh smoke.sh january
-)
-```
-
-## Start or refresh the full archive
-
-After the sample passes, use `./start.sh` to install the full archive and
-start the API. Startup syncs and verifies all 56 required files in staging
-when the serving archive is absent. With an existing serving archive, it
-checks the files through the read-only mount before starting. The explicit
-`./start.sh --sync full` command syncs and checks staging for inspection.
-
-```sh
 ./start.sh
-docker compose --env-file .version.env --env-file .env.open-meteo ps
-docker compose --env-file .version.env --env-file .env.open-meteo logs --tail=100 open-meteo
 ```
 
-Run `./refresh.sh` to pull the pinned image and sync the archive. It checks
-the staged files through the read-only mount, switches the serving
-directory and recreates the container. After a successful switch, the old
-archive becomes staging for the next refresh. Update `.version.env` before
-refreshing to a new image. Run the smoke checks after either command.
+Startup creates the archive directory and syncs it if needed. Use
+`./refresh.sh` for every planned restart. It syncs Open-Meteo's 9 km
+ECMWF IFS archive from January 2017 through
+the current UTC year, using the European bounds 27°–82° N and
+32° W–60° E. It fetches hourly temperature, precipitation and direct
+radiation plus static files. Open-Meteo reuses the downloaded files
+on later runs. [Open-Meteo Open Data](https://github.com/open-meteo/open-data)
 
-If a download or staged check fails, the serving archive is still in place.
-Retry the same command to reuse the staged files. If a directory switch
-was interrupted, run `./start.sh` to recover. For a failed upgrade, restore
-the previous image digest and configure distinct serving and staging
-paths with the previous archive as the serving source. Recreate with
-`./start.sh --force-recreate` and repeat the smoke checks.
+The API mounts the same archive read-only. The refresh recreates the
+API only after the sync and historical file checks pass. Rerun the same
+command after an interruption. Docker's automatic crash recovery opens
+the files already on disk. Use `./start.sh --sync sample` to fetch only
+2017 or `./start.sh --sync full` to fetch the full archive without
+starting the API.
 
-## Connect from macOS
+Measure the first regional sync against the available disk space. The
+pinned downloader counts whole source objects in its overall progress.
+`Downloaded bbox` lines show actual transferred bytes, including any
+merged gaps fetched and discarded on write. The downloader can copy
+a whole object if its layout cannot be cropped. Check installed size on
+the archive filesystem. [Pinned regional sync implementation](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Commands/SyncCommand.swift)
 
-Use the Ubuntu loopback bind and an SSH tunnel. Use Docker Engine 28.0.0
-or newer for this setup. Older versions can expose loopback-published ports
-to hosts on the same layer-2 network.
-[Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+## Verify the archive
+
+Use these checks for troubleshooting or to measure Ubuntu disk usage.
+
+On Ubuntu, check whether the bootstrap container is running and confirm
+which directory the API is serving. Use project `open-meteo-prod` on
+Tuks or `sunward` for the standalone deployment.
 
 ```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8080:127.0.0.1:8080 user@ubuntu-host
+project=open-meteo-prod
+docker ps --filter "label=com.docker.compose.project=$project" \
+  --filter label=com.docker.compose.service=open-meteo-bootstrap
+api_id=$(docker ps -q --filter "label=com.docker.compose.project=$project" \
+  --filter label=com.docker.compose.service=open-meteo)
+docker inspect --format '{{.Config.Image}} started {{.State.StartedAt}}{{range .Mounts}}{{if eq .Destination "/app/data"}}{{printf "\n%s -> %s writable=%t" .Source .Destination .RW}}{{end}}{{end}}' "$api_id"
 ```
 
-The first port is the Mac listener and the last port is the published
-Ubuntu port. In a separate Mac shell, enter `open_meteo_deployment/` and
-export the base URL from the [client example](../.env.example). If you
-change the Mac listener, update the URL accordingly. The check appends
-`/v1/archive` to the URL.
+If the bootstrap filter is empty, check the refresh command's exit status
+to tell whether it finished successfully. The mount should show the IFS
+directory at `/app/data` with `writable=false`.
+
+After refresh exits successfully, use the mounted source from that
+output for `archive_dir` and record the installed size, free space and IFS
+inventory. The example uses the Tuks path.
 
 ```sh
-export OPEN_METEO_BASE_URL=http://127.0.0.1:8080
-sh smoke.sh december && sh smoke.sh january
+archive_dir=/home/ondrej/no-backup-data/open-meteo/data-ifs-europe-2017-v1
+sudo du -sh "$archive_dir"
+df -h "$archive_dir"
+sudo find "$archive_dir/ecmwf_ifs" -maxdepth 2 -type f -name '*.om' -print | sort > ifs-inventory.txt
 ```
 
-For direct private access, set `OPEN_METEO_BIND_ADDRESS` to a specific
-Ubuntu private interface reachable from the Mac and use its address and
-published port in the URL. Restrict access to the intended network and
-verify that restriction from both sides. Docker's forwarding rules can
-bypass UFW, so apply the restriction through the controls for the host's
-Docker firewall backend.
-[Docker firewall behavior](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
+The default endpoint is bound to Ubuntu's loopback interface. From
+another machine, forward it with
+`ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 user@ubuntu-host`.
+Use `http://127.0.0.1:8080` for that tunnel or `https://meteo.tuks.cz` for
+Tuks. For the client checks, shortlist import and offline comparison, see
+[Import and compare ECMWF IFS from 2017](../README.md#import-and-compare-ecmwf-ifs-from-2017).
 
-## Record the smoke checks
-
-The pilot uses these GeoNames city points. Reuse the same IDs for imports.
-[Nice](https://www.geonames.org/2990440/nice.html) ·
-[Sanremo](https://www.geonames.org/3167777/sanremo.html) ·
-[Genoa](https://www.geonames.org/3176219/genoa.html)
-
-```csv
-location_id,name,latitude,longitude
-nice,Nice,43.70313,7.26608
-sanremo,Sanremo,43.81725,7.77720
-genoa,Genoa,44.40478,8.94439
-```
-
-The Sanremo check prints the HTTP status, returned coordinates, dates,
-units and valid observation counts. A transport failure points to the
-bind, route or tunnel. An HTTP or API failure reports the response body or
-reason. An invalid response or incomplete coverage exits with an error.
-For coverage gaps, check the archive mount, permissions and boundary files.
-[Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
-
-Record the archive identity, image digest, read-only mount, published
-address, Mac route and complete smoke results from the Mac before and after
-another Ubuntu service recreation.
+If recent data appears delayed after refresh, choose a completed UTC date
+and check that the hosted archive serves it before testing the same date
+on Tuks. Both diagnostics should show six fields with complete coverage.
+December 15, 2026 passed on the hosted archive.
 
 ```sh
-docker compose --env-file .version.env --env-file .env.open-meteo ps
-container=$(docker compose --env-file .version.env --env-file .env.open-meteo ps -q open-meteo)
-docker inspect --format '{{.Config.Image}} {{json .Mounts}} {{json .NetworkSettings.Ports}}' "$container"
-./start.sh --force-recreate
+recent_date=2026-12-15
+OPEN_METEO_BASE_URL=https://archive-api.open-meteo.com \
+  uv run sunward diagnose --model ecmwf_ifs --start "$recent_date" --end "$recent_date"
+OPEN_METEO_BASE_URL=https://meteo.tuks.cz \
+  uv run sunward diagnose --model ecmwf_ifs --start "$recent_date" --end "$recent_date"
 ```

@@ -2,12 +2,14 @@
 
 Sunward is a CLI project for comparing sunny, dry and mild winter days across
 European locations. The [European Climate Explorer specification](docs/specs/european-climate-explorer-spec.md)
-describes the pilot. The CLI imports daily ERA5 data and compares the cached results offline.
+describes the ERA5 pilot. The historical comparison uses ECMWF IFS from
+2017 and runs offline after import.
 
-## Open-Meteo pilot deployment
+## Open-Meteo IFS deployment
 
-The [deployment runbook](open_meteo_deployment/README.md) covers staging the
-ERA5 archive on Ubuntu and checking it from macOS. The
+The [deployment runbook](open_meteo_deployment/README.md) covers fetching
+the European IFS archive from 2017 and restarting the Ubuntu service with
+`./refresh.sh`. The
 [client environment example](.env.example) gives the endpoint setting.
 
 ## Local setup
@@ -21,16 +23,96 @@ uv run sunward --help
 uv run sunward --version
 ```
 
-## Run the 2025 pilot
+## Import and compare ECMWF IFS from 2017
 
-The [pilot shortlist](examples/pilot.csv) contains Nice, Sanremo and Genoa.
-Set `OPEN_METEO_BASE_URL` to the base URL of the archive service. The CLI
-appends `/v1/archive`. The current Tuks deployment is reachable over HTTPS.
+Use the existing Tuks archive and import the shortlist and dates you need.
+The CLI appends `/v1/archive` to `OPEN_METEO_BASE_URL`. To add towns or
+dates, use the same endpoint, dataset and archive revision. Start a fresh
+dataset when the endpoint or archive revision changes. Use `./refresh.sh`
+on Ubuntu when you need newer published IFS files.
+[Deployment runbook](open_meteo_deployment/README.md)
+
+The example adds one year for the towns in the input CSV. Supply only the
+towns and dates you need to import. Keep Sanremo in the comparison CSV to
+show it as the reference.
 
 ```sh
 export OPEN_METEO_BASE_URL=https://meteo.tuks.cz
-uv run sunward diagnose
-uv run sunward import examples/pilot.csv --start 2025-01-01 --end 2025-12-31
+archive_revision=tuks-ifs-observed-2026-12-17
+dataset="ifs-shortlist-$archive_revision"
+uv run sunward import examples/pilot.csv --model ecmwf_ifs --dataset "$dataset" \
+  --archive-revision "$archive_revision" --start 2025-01-01 --end 2025-12-31
+```
+
+With the corresponding years cached, compare 2017–2025 and 2021–2025
+offline. The windows contain eight and four complete December–February
+winters, labelled by their January year. Each metric averages over complete
+periods and reports coverage. The import summary identifies missing data
+if a requested date is unavailable.
+
+```sh
+mkdir -p .tmp
+uv run sunward compare-history examples/pilot.csv --dataset "$dataset" \
+  --end-year 2025 --window-years 9 --window-years 5 \
+  --rank-by sunny-days --csv .tmp/ifs-history.csv
+```
+
+## Import a bounded IFS tile
+
+For a requested discovery area, use a CSV of native O1280 cell centres.
+This example ranks two cells for one year. Reuse the dataset and archive
+revision to add cells or years. `import-grid` skips cells that already
+have complete coverage for the requested period. `--progress` reports
+status on stderr and leaves the JSON summary on stdout.
+
+```sh
+export OPEN_METEO_BASE_URL=https://meteo.tuks.cz
+archive_revision=tuks-ifs-observed-2026-12-17
+mkdir -p .tmp
+cat > .tmp/pilot-ifs-cells.csv <<'CSV'
+location_id,name,latitude,longitude
+ecmwf_ifs:o1280:656:57,Sanremo reference cell,43.83128,7.760968
+ecmwf_ifs:o1280:658:54,Nice cell,43.690685,7.330317
+CSV
+uv run sunward import-grid .tmp/pilot-ifs-cells.csv --model ecmwf_ifs --dataset ifs-grid-pilot \
+  --archive-revision "$archive_revision" --start 2025-01-01 --end 2025-12-31 --progress
+uv run sunward compare-history .tmp/pilot-ifs-cells.csv --dataset ifs-grid-pilot \
+  --end-year 2025 --window-years 1 --reference-id ecmwf_ifs:o1280:656:57 \
+  --csv .tmp/pilot-ifs-ranks.csv
+```
+
+[GeoNames candidate preparation](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
+is available when you need to build a cell list from towns.
+
+## Export towns from ranked cells
+
+Select a historical window, period and rank limit for the cached grid
+ranking. The export includes ties at the limit and preserves distinct
+towns that share a cell.
+
+```sh
+uv run sunward shortlist-towns examples/pilot.csv .tmp/pilot-ifs-ranks.csv \
+  --end-year 2025 --window-years 1 --period 12 --max-rank 2 --max-distance-km 25 \
+  --csv .tmp/ranked-towns.csv --evidence .tmp/town-matches.csv
+```
+
+If you have a town comparison from the same endpoint and archive revision,
+you can supply it with `--verify-with` to match returned cells and coverage.
+The evidence CSV records the result for each candidate.
+
+## Run the 2025 pilot
+
+The [pilot shortlist](examples/pilot.csv) contains Nice, Sanremo and Genoa.
+This earlier workflow uses ERA5. The commands below use the hosted
+ERA5 archive and a separate dataset. To replay an existing pilot cache
+offline, run the comparison with the dataset you originally imported.
+
+```sh
+export OPEN_METEO_BASE_URL=https://archive-api.open-meteo.com
+era5_dataset=era5-hosted-pilot
+uv run sunward diagnose --model era5
+uv run sunward import examples/pilot.csv --model era5 --dataset "$era5_dataset" \
+  --start 2025-01-01 --end 2025-12-31
 ```
 
 The diagnostic checks Sanremo on December 29–31, 2025. Use `--start` and
@@ -40,7 +122,12 @@ with code one and report coverage or the error for each affected location.
 
 The import writes Parquet under the ignored `.sunward-cache/` directory.
 Successful locations remain available after an interrupted import.
-Rerunning the import merges days by dataset and location ID. Use the same
+Rerunning the import merges days by dataset and location ID. A refresh with
+matching provenance keeps previously validated observations when the incoming
+values are unavailable. The import summary reports coverage of the incoming
+response. An overlapping response with conflicting provenance leaves the
+published location intact and reports `provenance_conflict`. Retry with the
+original source and coordinates or select a new dataset. Use the same
 `--dataset` and `--cache-dir` on import and comparison to select a different
 cache. The defaults are `pilot` and `.sunward-cache/`.
 
@@ -48,8 +135,8 @@ The December comparison and its CSV export run offline.
 
 ```sh
 unset OPEN_METEO_BASE_URL
-uv run sunward compare examples/pilot.csv --month 2025-12 --rank-by sunny-days \
-  --csv .sunward-cache/december-2025.csv
+uv run sunward compare examples/pilot.csv --dataset "$era5_dataset" --month 2025-12 \
+  --rank-by sunny-days --csv .sunward-cache/december-2025-era5.csv
 ```
 
 Use `--year YYYY` or `--start YYYY-MM-DD --end YYYY-MM-DD` for other
@@ -61,7 +148,47 @@ for each metric. Locations with incomplete coverage for the ranking metric
 appear without a rank. The software tests use explicitly synthetic weather
 responses and shortlists.
 
+## Replay a bounded ERA5 pilot tile
+
+The following ERA5 example replays the pilot. For the IFS archive,
+use the [IFS discovery workflow](#import-a-bounded-ifs-tile).
+
+After the archive passes its diagnostics, use a shortlist CSV of exact ERA5
+centres with native cell IDs. Use a separate dataset for cells. The archive
+revision identifies the snapshot served by your endpoint, and the same
+revision and dataset allow an interrupted import to resume. Each request
+covers up to 20 cells and the selected interval can be at most 366 days.
+
+```sh
+export OPEN_METEO_BASE_URL=https://archive-api.open-meteo.com
+mkdir -p .tmp
+cat > .tmp/pilot-cells.csv <<'CSV'
+location_id,name,latitude,longitude
+copernicus_era5:535:751,Sanremo reference cell,43.75,7.75
+copernicus_era5:535:752,Adjacent cell,43.75,8.0
+CSV
+uv run sunward import-grid .tmp/pilot-cells.csv --model era5 --dataset era5-hosted-grid-pilot \
+  --archive-revision hosted-era5-2025 --start 2025-01-01 --end 2025-12-31
+unset OPEN_METEO_BASE_URL
+uv run sunward compare-history .tmp/pilot-cells.csv --dataset era5-hosted-grid-pilot \
+  --end-year 2025 --window-years 1 --reference-id copernicus_era5:535:751 \
+  --csv .tmp/pilot-cell-ranks.csv
+```
+
+The import reports complete, incomplete and failed batches. Run the same
+command again to retry cells with coverage gaps. A changed endpoint or
+archive revision needs a new dataset. The GeoNames discovery probe can
+export candidate cells using `--cells-csv` and their towns using `--towns-csv`.
+
 ## Verification
+
+To walk through the import, offline reports and CSV exports with synthetic
+weather, run this test from the project root. It uses a temporary cache and
+shortlist and checks the full CLI workflow with a controlled archive response.
+
+```sh
+uv run pytest --no-cov tests/unit/test_archive_cli.py -k synthetic_offline_report_and_export
+```
 
 Run the quality gate with `make quality`, or run its checks individually.
 

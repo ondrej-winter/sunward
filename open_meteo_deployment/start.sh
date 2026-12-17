@@ -2,154 +2,109 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-
-compose() {
-  docker compose \
-    --env-file "$SCRIPT_DIR/.version.env" \
-    --env-file "$SCRIPT_DIR/.env.open-meteo" \
-    --file "$SCRIPT_DIR/compose.yaml" \
-    "$@"
-}
-
-usage() {
-  printf '%s\n' "Usage: $0 [docker-compose-up-options]" "       $0 --sync {sample|full}" \
-    'Startup installs the full archive when missing. --sync downloads to staging only.'
-}
+settings="$SCRIPT_DIR/.env.open-meteo"
 
 fail() {
   printf '%s\n' "$1" >&2
   exit 1
 }
 
-configure_archive_paths() {
-  archive_override=${OPEN_METEO_DATA_DIR-}
-  staging_override=${OPEN_METEO_STAGING_DIR-}
-  . "$SCRIPT_DIR/.env.open-meteo"
-
-  archive_dir=${archive_override:-${OPEN_METEO_DATA_DIR-}}
-  staging_dir=${staging_override:-${OPEN_METEO_STAGING_DIR-}}
-  if [ "${archive_dir#/}" = "$archive_dir" ] || [ "${staging_dir#/}" = "$staging_dir" ]; then
-    fail "The archive and staging directories must use absolute paths."
-  fi
-
-  archive_dir=$(realpath -m -- "$archive_dir")
-  staging_dir=$(realpath -m -- "$staging_dir")
-  if [ "$archive_dir" = / ] || [ "$staging_dir" = / ]; then
-    fail "The archive and staging directories must be below the filesystem root."
-  fi
-  case "$staging_dir/" in "$archive_dir/"*) fail "The archive and staging directories must not overlap.";; esac
-  case "$archive_dir/" in "$staging_dir/"*) fail "The archive and staging directories must not overlap.";; esac
-
-  export OPEN_METEO_DATA_DIR="$archive_dir" OPEN_METEO_STAGING_DIR="$staging_dir"
+usage() {
+  printf '%s\n' "Usage: $0 [docker-compose-up-options]" "       $0 --sync {sample|full}" \
+    'Use refresh.sh to update the European IFS archive and recreate the API.'
 }
 
-path_exists() {
-  [ -e "$1" ] || [ -L "$1" ]
-}
-
-move_archive() {
-  sudo mv -T --no-clobber -- "$1" "$2"
-  if path_exists "$1"; then
-    fail "Could not move $1 to $2."
-  fi
-}
-
-prepare_staging() {
-  if ! path_exists "$staging_dir"; then
-    sudo install -d -m 0755 -o 999 -g 999 -- "$staging_dir"
-    if [ "$1" = full ] && [ -d "$archive_dir" ]; then
-      sudo cp -a --reflink=auto -- "$archive_dir/." "$staging_dir/"
-    fi
-  fi
-  sudo chown -hR 999:999 -- "$staging_dir"
-}
-
-check_archive() {
-  compose run --rm -T --entrypoint /bin/sh \
-    open-meteo -s -- check full < "$SCRIPT_DIR/archive.sh"
-}
-
-recreate_with_archive() {
-  compose up --detach --force-recreate "$@" open-meteo
-  if path_exists "$previous_dir"; then
-    move_archive "$previous_dir" "$staging_dir"
-  fi
-}
-
+[ "${1-}:${2-}" != "--refresh:--help" ] || { usage; exit 0; }
 mode=start
 case "${1-}" in
   --help) usage; exit 0 ;;
   --refresh) mode=refresh; shift ;;
   --sync)
     case "$#:${2-}" in
-      2:sample|2:full) mode=sync ;;
+      2:sample|2:full) mode="$2" ;;
       *) usage >&2; exit 2 ;;
     esac
     ;;
 esac
 
-configure_archive_paths
-archive_parent=$(dirname -- "$archive_dir")
-previous_dir="$archive_dir.previous"
-case "$staging_dir/" in "$previous_dir/"*) fail "The staging path overlaps $previous_dir.";; esac
-case "$previous_dir/" in "$staging_dir/"*) fail "The staging path overlaps $previous_dir.";; esac
+compose() {
+  docker compose --env-file "$SCRIPT_DIR/.version.env" --env-file "$settings" \
+    --file "$SCRIPT_DIR/compose.yaml" "$@"
+}
 
-sudo mkdir -p -- "$archive_parent"
-exec 9< "$archive_parent"
-flock -n 9 || fail "An Open-Meteo archive operation is already running in $archive_parent."
+[ -f "$settings" ] || fail "Copy .env.example to .env.open-meteo and set the IFS archive directory."
+archive_override=${OPEN_METEO_DATA_DIR-}
+. "$settings"
+archive_dir=${archive_override:-${OPEN_METEO_DATA_DIR-}}
+case "$archive_dir" in
+  /*) ;;
+  *) fail "OPEN_METEO_DATA_DIR must be an absolute path." ;;
+esac
+archive_dir=$(realpath -m -- "$archive_dir")
+[ "$archive_dir" != / ] || fail "Use a dedicated IFS directory below the filesystem root."
+export OPEN_METEO_DATA_DIR="$archive_dir"
 
-# Recover an interruption between parking the old archive and installing the new one.
-if path_exists "$previous_dir" && ! path_exists "$archive_dir"; then
-  move_archive "$previous_dir" "$archive_dir"
+if [ ! -d "$archive_dir" ]; then
+  sudo install -d -m 0755 -o 999 -g 999 -- "$archive_dir"
 fi
-if path_exists "$archive_dir" && [ ! -d "$archive_dir" ]; then
-  fail "Open-Meteo archive path is not a directory: $archive_dir"
-fi
+exec 9< "$archive_dir"
+flock -n 9 || fail "An Open-Meteo refresh is already running in $archive_dir."
+[ ! -e "$archive_dir/copernicus_era5" ] ||
+  fail "Set OPEN_METEO_DATA_DIR to a separate IFS directory. The configured path contains ERA5."
 
-if [ "$mode" = sync ]; then
-  if path_exists "$previous_dir"; then
-    fail "Run start.sh to finish the pending archive activation before syncing."
+sync_archive() {
+  compose run --rm -T open-meteo-bootstrap ecmwf_ifs static,temperature_2m,precipitation,direct_radiation \
+    --year "$1" --bounding-box 27,-32,82,60 --concurrent 1 --max-concurrent-reads 2
+}
+
+start_year=2017
+current_year=$(date -u +%Y)
+last_complete_year=$((current_year - 1))
+
+check_file() {
+  if [ ! -s "$1" ] || [ ! -r "$1" ]; then
+    printf 'Expected a nonempty readable IFS file at %s.\n' "$1" >&2
+    return 1
   fi
-  prepare_staging "$2"
-  compose run --rm open-meteo-bootstrap sync "$2"
-  exit 0
-fi
+}
 
-if [ "$mode" = refresh ]; then
-  compose pull open-meteo
-fi
+check_archive() {
+  ifs="$archive_dir/ecmwf_ifs"
+  check_file "$ifs/static/HSURF.om" || return 1
+  # Completed years may be published as annual files or 21-day chunks.
+  chunk_seconds=$((21 * 24 * 60 * 60))
+  for year in $(seq "$start_year" "$1"); do
+    first_chunk=$(($(date -u -d "$year-01-01" +%s) / chunk_seconds))
+    last_chunk=$(($(date -u -d "$year-12-31" +%s) / chunk_seconds))
+    for field in temperature_2m precipitation direct_radiation; do
+      directory="$ifs/$field"
+      if [ -e "$directory/year_$year.om" ]; then
+        check_file "$directory/year_$year.om" || return 1
+        continue
+      fi
+      for chunk in $(seq "$first_chunk" "$last_chunk"); do
+        check_file "$directory/chunk_$chunk.om" || return 1
+      done
+    done
+  done
+}
 
-# Keep the old archive until Compose has switched the container's bind mount.
-if path_exists "$previous_dir"; then
-  if path_exists "$staging_dir"; then
-    fail "Cannot finish archive activation while staging exists at $staging_dir."
-  fi
-  check_archive
-  recreate_with_archive "$@"
-  [ "$mode" = refresh ] || exit 0
-fi
+case "$mode" in
+  sample)
+    sync_archive "$start_year"
+    check_archive "$start_year"
+    exit 0
+    ;;
+  full)
+    sync_archive "$start_year-$current_year"
+    check_archive "$last_complete_year"
+    exit 0
+    ;;
+esac
 
-if [ "$mode" = refresh ] || [ ! -d "$archive_dir" ]; then
-  prepare_staging full
-  filesystem=$(stat -c %d -- "$archive_parent")
-  [ "$(stat -c %d -- "$staging_dir")" = "$filesystem" ] ||
-    fail "Place archive and staging on the same filesystem."
-  if [ -d "$archive_dir" ]; then
-    [ "$(stat -c %d -- "$archive_dir")" = "$filesystem" ] ||
-      fail "Place the serving archive on the same filesystem as its parent."
-  fi
-  compose run --rm open-meteo-bootstrap sync full
-  (
-    export OPEN_METEO_DATA_DIR="$staging_dir"
-    check_archive
-  )
-
-  if [ -d "$archive_dir" ]; then
-    move_archive "$archive_dir" "$previous_dir"
-  fi
-  move_archive "$staging_dir" "$archive_dir"
-  recreate_with_archive "$@"
-else
-  check_archive
-  compose up --detach "$@" open-meteo
+if [ "$mode" = refresh ] || ! check_archive "$last_complete_year" 2>/dev/null; then
+  sync_archive "$start_year-$current_year"
+  check_archive "$last_complete_year"
+  set -- --force-recreate "$@"
 fi
+compose up --detach "$@" open-meteo

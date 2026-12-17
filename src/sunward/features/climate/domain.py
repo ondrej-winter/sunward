@@ -15,6 +15,8 @@ UNITS = {
     "precipitation_sum": "mm",
 }
 MODEL = "era5"
+IFS_MODEL = "ecmwf_ifs"
+IFS_START = date(2017, 1, 1)
 
 
 def parse_date(value: str) -> date:
@@ -174,4 +176,5 @@ class ComparisonRow:
     zero_daylight_days: int
     grid_cells: list[tuple[float, float]]
     shared_grid: bool
+    archive_sources: list[str]
     rank: int | None = None

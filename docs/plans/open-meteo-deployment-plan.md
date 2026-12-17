@@ -8,7 +8,9 @@
 
 **Verification scope** · Per the operator’s instruction on 2026-12-16, a successful live archive check is sufficient to accept the service. Host-side container and mount inspection, the missing-bind probe, `sync --help` in the running image, the pre-transfer standalone sample, and before-and-after recreation testing were skipped. The repository checks and the live client results are recorded below.
 
-The [deployment directory](../../open_meteo_deployment/README.md) contains the Compose services, pinned image settings, server settings example, startup and refresh scripts, archive script, Sanremo smoke check and operator runbook. The root [endpoint example](../../.env.example) contains the client setting. Python diagnostics, import, caches, comparison and export are separate implementation work. Ubuntu provisioning, deployment and archive synchronization belong to the operator.
+This plan records the ERA5 pilot. Its deployment scripts are in commit
+`540fd1d`. The current deployment uses the
+[IFS refresh runbook](../../open_meteo_deployment/README.md).
 
 | Specification | Scope in this plan | Tasks |
 | --- | --- | --- |
@@ -31,7 +33,7 @@ The [deployment directory](../../open_meteo_deployment/README.md) contains the C
 **Entry** · Published image metadata, pinned source and the Open Data inventory. **Size** · M. **Targets** · Results in this plan, then the T2 and T3 configuration and documentation.
 
 - [x] `T1-AC1` Verify the official `ghcr.io/open-meteo/open-meteo:1.9.0` image and record the selected platform, CPU flags, digests, source revision, user, serving command, port and data root. See [T1 evidence](#t1-evidence) for the registry and image layer inspection.
-- [x] `T1-AC2` Record stable IDs and sourced coordinates for Nice, Sanremo and Genoa. Trace the pinned source for all six daily fields, terrain and boundary reads. See [T1 evidence](#t1-evidence) for the files and [pilot CSV](../../open_meteo_deployment/README.md#record-the-smoke-checks) for the coordinates.
+- [x] `T1-AC2` Record stable IDs and sourced coordinates for Nice, Sanremo and Genoa. Trace the pinned source for all six daily fields, terrain and boundary reads. See [T1 evidence](#t1-evidence) for the files and [pilot CSV](../../examples/pilot.csv) for the coordinates.
 - [x] `T1-V1` Record the pinned-source sync command and Open Data inventory, including required relative paths, chunk ranges, transfer size and the extra temperature boundary chunk. The inventory and source trace are in [T1 evidence](#t1-evidence).
 - [x] `T1-V2` Check coverage at both ends of 2025 against the live archive. Both Sanremo windows passed. See [live response evidence](#handoff).
 
@@ -88,7 +90,7 @@ through January 8, 2025, and chunk `973` covers December 11–31, 2025. The
 temperature extrema read across the endpoints for Hermite interpolation,
 so keep `956` at the start and add temperature chunk `974` for
 January 1, 2026. A stock `sync --year 2025` overlaps chunks `956`–`973`
-and omits `974`. The Compose bootstrap uses Open-Meteo’s native `sync` with explicit object paths and `--year 2025-2026` to include `974` while keeping the request limited to the pilot files. Open-Meteo also selects all objects in the domain’s `static/` directory, which include `HSURF_safe_copy.om`, `meta.json` and `soil_type.om` in the observed listing. The totals below count the required files. The [archive script](../../open_meteo_deployment/archive.sh) checks each required path after sync and can repeat the same check through the read-only serving mount. [Open Data layout](https://github.com/open-meteo/open-data#data-organization) ·
+and omits `974`. The Compose bootstrap uses Open-Meteo’s native `sync` with explicit object paths and `--year 2025-2026` to include `974` while keeping the request limited to the pilot files. Open-Meteo also selects all objects in the domain’s `static/` directory, which include `HSURF_safe_copy.om`, `meta.json` and `soil_type.om` in the observed listing. The totals below count the required files. The pilot archive script checks each required path after sync and can repeat the same check through the read-only serving mount. [Open Data layout](https://github.com/open-meteo/open-data#data-organization) ·
 [Year and chunk filter](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Commands/SyncCommand.swift#L703-L730) ·
 [Hermite read window](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Helper/HermiteIntervalExtrema.swift#L50-L58)
 
@@ -120,7 +122,7 @@ and omits `974`. The Compose bootstrap uses Open-Meteo’s native `sync` with ex
 - [x] `T3-AC2` Document Compose validation, image pull, detached startup, status, logs and recreation using the pinned `.version.env` and local `.env.open-meteo` consistently. Preflight the absolute host path, archive readability and bind address before startup. For upgrades, retain the previous Compose configuration and matching archive directory. If the archive check fails, restore that pair, recreate the service and rerun the check. For a failed first deployment, stop the service and retain the staged files for diagnosis and retry.
 - [x] `T3-AC3` Give the Mac an SSH tunnel example such as `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8080:127.0.0.1:8080 user@ubuntu-host` and set `OPEN_METEO_BASE_URL=http://127.0.0.1:8080` in the credential-free `.env.example`. Explain how the Ubuntu published port maps to the tunnel target and the Mac local port to the base URL. For direct private access, document the explicit Ubuntu bind address, a Mac-reachable private network, access restrictions that account for Docker’s firewall rules, and the matching Mac base URL. Cover Docker’s loopback publishing caveat on Engine versions older than 28.0.0. Export the base URL in the Mac shell for the smoke request. It contains the scheme, host and optional port. The client appends `/v1/archive`. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) · [Docker firewall behavior](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
 - [x] `T3-V1` Walk through the runbook from a fresh checkout through Compose config and Mac endpoint setup. Check the variables and paths, that Git ignores the local dotenv files, and that the documented archive directories are outside the checkout. Verify both `.env.example` files contain no credentials and that `.version.env` pins the same image as the deployment reference. Check the final diff with `git diff --check`.
-- [x] `T3-V2` Put the `T1-AC2` shortlist in the runbook as copyable CSV. Use its Sanremo row in [smoke.sh](../../open_meteo_deployment/smoke.sh) with finite connection and request timeouts and the T4 query parameters. Document how to see the HTTP status, inspect the response body and apply the T4 checks. Check compatibility with Ubuntu and macOS. Walk through a complete response, a connection failure, an HTTP error and a successful response with gaps using controlled responses or the `T1-V2` sample where applicable. Reuse this request contract in the later CLI diagnostic. [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+- [x] `T3-V2` Put the `T1-AC2` shortlist in the runbook as copyable CSV. Use its Sanremo row in the pilot `smoke.sh` with finite connection and request timeouts and the T4 query parameters. Document how to see the HTTP status, inspect the response body and apply the T4 checks. Check compatibility with Ubuntu and macOS. Walk through a complete response, a connection failure, an HTTP error and a successful response with gaps using controlled responses or the `T1-V2` sample where applicable. Reuse this request contract in the later CLI diagnostic. [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
 
 ## T4 — Verify the live archive endpoint from macOS
 
@@ -135,7 +137,7 @@ and omits `974`. The Compose bootstrap uses Open-Meteo’s native `sync` with ex
 ## Handoff
 
 - [x] `CP1` Repository handoff. `T1`–`T3` checks have passed and the runbook gives the operator the exact archive layout, sync commands, smoke request and settings for either private connection. Record the selected image and platform and the Compose version used for configuration validation.
-- [x] `CP2` Deployment handoff. Confirm the live Tuks URL in the [pilot workflow](../../README.md#run-the-2025-pilot) and record the endpoint acceptance evidence below.
+- [x] `CP2` Deployment handoff. The pilot confirmed the Tuks ERA5 endpoint as recorded below. The [ERA5 replay workflow](../../README.md#run-the-2025-pilot) uses the hosted archive for new imports.
 
 **CLI pilot** · The [pilot workflow](../../README.md#run-the-2025-pilot) now covers the diagnostic, import, offline comparison and CSV export. The synthetic fixtures and Git ignore check cover AC2–AC9, including retries, interruption recovery, threshold boundaries and incomplete rankings.
 

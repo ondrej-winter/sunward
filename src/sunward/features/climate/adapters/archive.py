@@ -1,8 +1,10 @@
-"""Request and validate daily ERA5 data from Open-Meteo."""
+"""Request and validate archived weather from Open-Meteo."""
 
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
+from functools import partial
 from os import getenv
 from time import sleep
 from typing import TYPE_CHECKING
@@ -10,12 +12,18 @@ from typing import TYPE_CHECKING
 import httpx
 
 from sunward.features.climate.application import ArchiveError
-from sunward.features.climate.domain import MODEL, UNITS, ArchiveResult, coordinate, observation, parse_date
+from sunward.features.climate.domain import IFS_MODEL, MODEL, UNITS, ArchiveResult, coordinate, observation, parse_date
+from sunward.features.climate.grid import grid_cell_type
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import date
 
     from sunward.features.climate.domain import Location, Period
+
+
+_EXTREMA = ("temperature_2m_min", "temperature_2m_max")
+_HOURS_PER_DAY = 24
 
 
 def endpoint_url() -> httpx.URL:
@@ -35,20 +43,71 @@ def endpoint_url() -> httpx.URL:
     return url.copy_with(path="/v1/archive")
 
 
-def fetch_archive(client: httpx.Client, endpoint: httpx.URL, location: Location, period: Period) -> ArchiveResult:
+def fetch_archive(
+    client: httpx.Client, endpoint: httpx.URL, location: Location, period: Period, *, model: str = MODEL
+) -> ArchiveResult:
     """Fetch one location and retain observations with verifiable provenance."""
+    payload, status = _request(
+        client,
+        endpoint,
+        period,
+        {"latitude": str(location.latitude), "longitude": str(location.longitude), "elevation": "nan"},
+        model=model,
+    )
+    return decode_archive(payload, period, status, hourly_extrema=model == IFS_MODEL)
+
+
+def fetch_grid_tile(
+    client: httpx.Client, endpoint: httpx.URL, locations: tuple[Location, ...], period: Period, *, model: str = MODEL
+) -> dict[tuple[float, float], ArchiveResult]:
+    """Fetch native centres and verify the complete set of returned cell identities."""
+    payload, status = _request(
+        client,
+        endpoint,
+        period,
+        {
+            "latitude": ",".join(str(location.latitude) for location in locations),
+            "longitude": ",".join(str(location.longitude) for location in locations),
+            "elevation": ",".join(["nan"] * len(locations)),
+            "cell_selection": "nearest",
+        },
+        model=model,
+    )
+    if isinstance(payload, dict) and (len(locations) == 1 or payload.get("error") is True):
+        payload = [payload]
+    if not isinstance(payload, list):
+        msg = "Expected an archive response for each requested cell."
+        raise ArchiveError(msg, status="invalid_response", http_status=status)
+    results = [decode_archive(item, period, status, hourly_extrema=model == IFS_MODEL) for item in payload]
+    cell_type = grid_cell_type(model)
+    expected = {location.location_id: (location.latitude, location.longitude) for location in locations}
+    by_id = {}
+    for result in results:
+        cell = cell_type.nearest(*result.coordinates)
+        if cell.matches_centre(*result.coordinates):
+            by_id[cell.cell_id] = replace(result, coordinates=cell.centre)
+    if by_id.keys() != expected.keys() or len(results) != len(expected):
+        msg = "The archive returned missing, unexpected or duplicate grid coordinates."
+        raise ArchiveError(msg, status="invalid_response", http_status=status)
+    return {coordinates: by_id[cell_id] for cell_id, coordinates in expected.items()}
+
+
+def _request(
+    client: httpx.Client, endpoint: httpx.URL, period: Period, selection: dict[str, str], *, model: str = MODEL
+) -> tuple[object, int]:
+    weather = {"daily": ",".join(UNITS)}
+    if model == IFS_MODEL:
+        weather = {"daily": ",".join(field for field in UNITS if field not in _EXTREMA), "hourly": "temperature_2m"}
     try:
         response = client.get(
             endpoint,
             params={
-                "latitude": location.latitude,
-                "longitude": location.longitude,
-                "models": MODEL,
+                **selection,
+                "models": model,
                 "timezone": "UTC",
-                "elevation": "nan",
                 "start_date": period.start.isoformat(),
                 "end_date": period.end.isoformat(),
-                "daily": ",".join(UNITS),
+                **weather,
             },
         )
     except httpx.RequestError as exc:
@@ -62,14 +121,14 @@ def fetch_archive(client: httpx.Client, endpoint: httpx.URL, location: Location,
             retryable=response.status_code == 429 or response.status_code >= 500,  # noqa: PLR2004
         )
     try:
-        payload = response.json()
+        return response.json(), response.status_code
     except ValueError as exc:
         msg = "The archive response is not valid JSON."
         raise ArchiveError(msg, status="invalid_response", http_status=response.status_code) from exc
-    return _decode(payload, period, response.status_code)
 
 
-def _decode(payload: object, period: Period, status: int) -> ArchiveResult:
+def decode_archive(payload: object, period: Period, status: int, *, hourly_extrema: bool = False) -> ArchiveResult:
+    """Apply the daily archive contract to one returned location."""
     if not isinstance(payload, dict):
         msg = "Expected an archive JSON object."
         raise ArchiveError(msg, status="invalid_response", http_status=status)
@@ -100,6 +159,9 @@ def _decode(payload: object, period: Period, status: int) -> ArchiveResult:
                 if issue not in issues:
                     issues.append(issue)
             rows[day][field] = number
+    if hourly_extrema:
+        _apply_extrema(rows, _hourly_extrema(payload, period, issues))
+        units = units | {field: UNITS[field] for field in _EXTREMA}
     return ArchiveResult(
         (latitude, longitude),
         dates,
@@ -109,6 +171,36 @@ def _decode(payload: object, period: Period, status: int) -> ArchiveResult:
         issues,
         period.days,
     )
+
+
+def _hourly_extrema(payload: dict[str, object], period: Period, issues: list[str]) -> dict[date, tuple[float, float]]:
+    units = payload.get("hourly_units")
+    if not isinstance(units, dict) or units.get("temperature_2m") != "°C":
+        issues.append("Expected hourly temperature_2m in °C for the IFS daily extrema.")
+        return {}
+    hourly = payload.get("hourly")
+    temperatures = hourly.get("temperature_2m") if isinstance(hourly, dict) else None
+    times = hourly.get("time") if isinstance(hourly, dict) else None
+    days = period.dates()
+    expected = [f"{day.isoformat()}T{hour:02}:00" for day in days for hour in range(_HOURS_PER_DAY)]
+    if not isinstance(temperatures, list) or len(temperatures) != len(expected) or times != expected:
+        issues.append("IFS hourly temperatures do not align with the requested UTC hours.")
+        return {}
+    values = [observation(value) for value in temperatures]
+    if any(value is None and raw is not None for value, raw in zip(values, temperatures, strict=True)):
+        issues.append("IFS hourly temperatures contain a value that is not a finite number.")
+    extrema = {}
+    for day, offset in zip(days, range(0, len(values), _HOURS_PER_DAY), strict=True):
+        finite = [value for value in values[offset : offset + _HOURS_PER_DAY] if value is not None]
+        if len(finite) == _HOURS_PER_DAY:
+            extrema[day] = (min(finite), max(finite))
+    return extrema
+
+
+def _apply_extrema(rows: dict[date, dict[str, float | None]], extrema: dict[date, tuple[float, float]]) -> None:
+    low, high = _EXTREMA
+    for day, daily in rows.items():
+        daily[low], daily[high] = extrema.get(day, (None, None))
 
 
 def _daily_object(value: object, status: int) -> tuple[dict[str, object], list[object]]:
@@ -155,13 +247,26 @@ def _date_positions(values: list[object], period: Period, issues: list[str]) -> 
     return {day: index for day, index in indexed if counts[day] == 1}
 
 
-def fetch_with_retries(client: httpx.Client, endpoint: httpx.URL, location: Location, period: Period) -> ArchiveResult:
+def fetch_with_retries(
+    client: httpx.Client, endpoint: httpx.URL, location: Location, period: Period, *, model: str = MODEL
+) -> ArchiveResult:
     """Retry transient failures twice before leaving the location pending."""
+    return _retry_transient(partial(fetch_archive, client, endpoint, location, period, model=model))
+
+
+def fetch_grid_tile_with_retries(
+    client: httpx.Client, endpoint: httpx.URL, locations: tuple[Location, ...], period: Period, *, model: str = MODEL
+) -> dict[tuple[float, float], ArchiveResult]:
+    """Retry transient tile failures twice before leaving the tile pending."""
+    return _retry_transient(partial(fetch_grid_tile, client, endpoint, locations, period, model=model))
+
+
+def _retry_transient[T](fetch: Callable[[], T]) -> T:
     for delay in (0.25, 0.5):
         try:
-            return fetch_archive(client, endpoint, location, period)
+            return fetch()
         except ArchiveError as exc:
             if not exc.retryable:
                 raise
             sleep(delay)
-    return fetch_archive(client, endpoint, location, period)
+    return fetch()

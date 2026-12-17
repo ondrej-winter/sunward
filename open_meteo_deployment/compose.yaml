@@ -29,17 +29,11 @@ services:
   open-meteo-bootstrap:
     <<: *open-meteo
     profiles: [bootstrap]
-    entrypoint: ["/bin/sh", "/app/archive.sh"]
-    command: [sync, sample]
+    entrypoint: ["/app/openmeteo-api", "sync"]
+    command: []
     volumes:
       - type: bind
-        source: "${OPEN_METEO_STAGING_DIR:?}"
+        source: "${OPEN_METEO_DATA_DIR:?}"
         target: /app/data
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./archive.sh
-        target: /app/archive.sh
-        read_only: true
         bind:
           create_host_path: false
