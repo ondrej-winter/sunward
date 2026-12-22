@@ -16,8 +16,32 @@ records the comparison method and the completed verification.
    files. Import the requested dates once they are available.
    [IFS deployment runbook](../../open_meteo_deployment/README.md)
 4. Use the grid ranking and town shortlist commands for a requested
-   discovery area. A Europe-wide scan is a separate follow-on.
+   discovery area. Exclude towns in France and Spain before selecting
+   cells. Keep cross-border cells reached by an eligible town. A
+   Europe-wide scan is a separate follow-on.
    [Town shortlist workflow](../../README.md#export-towns-from-ranked-cells)
+
+### Discovery traffic estimate
+
+Filtering the dated GeoNames Europe inputs by country code (`FR`, `ES`)
+leaves 77,099 towns in 30,401 IFS cells, saving 8,760 cells and 3,942
+requests over 2017–2025. The estimates use the two measured Tuks annual
+response sizes per cell-day and serial batches of up to 20 cells. They
+cover response bodies for an empty cache, before retries, request
+overhead, or individual town verification.
+[Tuks measurements](../specs/european-climate-explorer-follow-on.md#self-hosted-ifs-discovery)
+
+| Scope | Full calendar years | Grid requests | Response traffic |
+| --- | --- | ---: | ---: |
+| GeoNames Europe excluding France and Spain | 2017–2025 | 13,689 | ~9.7 GB |
+| GeoNames Europe excluding France and Spain | 2021–2025 | 7,605 | ~5.4 GB |
+| Italy | 2017–2025 | 1,413 | ~1.0 GB |
+
+For a December ranking, import December 1–31 for each year. This uses
+the same number of grid requests. Trimming the two captured Tuks
+responses to December and recompressing them locally gives a rough
+2017–2025 estimate of 0.4–0.7 GB for the filtered Europe scope and
+40–70 MB for Italy.
 
 The archive is available for this workflow. The live checks, fixtures,
 and run estimates below are rollout evidence. Use the diagnostics if

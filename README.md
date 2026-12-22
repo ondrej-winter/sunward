@@ -76,7 +76,7 @@ mkdir -p .tmp
 cat > .tmp/pilot-ifs-cells.csv <<'CSV'
 location_id,name,latitude,longitude
 ecmwf_ifs:o1280:656:57,Sanremo reference cell,43.83128,7.760968
-ecmwf_ifs:o1280:658:54,Nice cell,43.690685,7.330317
+ecmwf_ifs:o1280:648:65,Genoa cell,44.393673,8.958652
 CSV
 uv run sunward import-grid .tmp/pilot-ifs-cells.csv --model ecmwf_ifs --dataset ifs-grid-pilot \
   --archive-revision "$archive_revision" --start 2025-01-01 --end 2025-12-31 --progress
@@ -87,12 +87,15 @@ uv run sunward compare-history .tmp/pilot-ifs-cells.csv --dataset ifs-grid-pilot
 
 To build an IFS cell list from towns, place the
 [GeoNames inputs](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
-in `.tmp/geonames/` and export the candidate lists. Select the cells for your
-area from `.tmp/ifs-candidate-cells.csv` before importing.
+in `.tmp/geonames/` and export the candidate lists. The current discovery
+scope excludes France and Spain, including their islands. Select the cells
+for your area from `.tmp/ifs-candidate-cells.csv` before importing and use
+the corresponding towns CSV for the shortlist.
 
 ```sh
 uv run python scripts/probe_geonames_cells.py \
   .tmp/geonames/cities500.zip .tmp/geonames/countryInfo.txt --model ecmwf_ifs \
+  --exclude-country FR --exclude-country ES \
   --cells-csv .tmp/ifs-candidate-cells.csv --towns-csv .tmp/ifs-candidate-towns.csv
 ```
 
@@ -103,7 +106,8 @@ ranking. The export includes ties at the limit and preserves distinct
 towns that share a cell.
 
 ```sh
-uv run sunward shortlist-towns examples/pilot.csv .tmp/pilot-ifs-ranks.csv \
+awk -F, 'NR == 1 || $1 == "sanremo" || $1 == "genoa"' examples/pilot.csv > .tmp/pilot-ifs-towns.csv
+uv run sunward shortlist-towns .tmp/pilot-ifs-towns.csv .tmp/pilot-ifs-ranks.csv \
   --end-year 2025 --window-years 1 --period 12 --max-rank 2 --max-distance-km 25 \
   --csv .tmp/ranked-towns.csv --evidence .tmp/town-matches.csv
 ```

@@ -110,6 +110,9 @@ def main() -> None:
     parser.add_argument(
         "--include-country", default=[], action="append", help="Additional country code. Repeat as needed."
     )
+    parser.add_argument(
+        "--exclude-country", default=[], action="append", help="Country code to omit. Repeat as needed."
+    )
     parser.add_argument("--max-distance-km", type=float, default=25.0)
     parser.add_argument("--cells-csv", type=Path, help="Write candidate native centres to a new shortlist CSV.")
     parser.add_argument("--towns-csv", type=Path, help="Write in-bounds candidate towns with their GeoNames IDs.")
@@ -122,7 +125,7 @@ def main() -> None:
     outputs = [path.resolve() for path in (args.cells_csv, args.towns_csv, args.evidence_csv) if path is not None]
     if len(set(outputs)) != len(outputs) or any(output.exists() for output in outputs):
         parser.error("Choose distinct output paths that do not already exist.")
-    countries = _european_codes(args.country_info) | set(args.include_country)
+    countries = (_european_codes(args.country_info) | set(args.include_country)) - set(args.exclude_country)
     cells, unmatched, distances = _match_towns(
         args.cities, countries, args.max_distance_km, args.model, (args.towns_csv, args.evidence_csv)
     )
