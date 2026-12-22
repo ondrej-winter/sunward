@@ -164,6 +164,38 @@ class HistoryReport:
     reference_id: str
     archive_revision: str
     model: str
+    reliability: bool = False
+
+
+_RELIABILITY_HEADERS = ("Worst", "Worst years", "Median", "Std dev", "Longest gloomy run (days)", "Streak periods")
+
+
+def _reliability_summary(row: HistoryRow, expected: int) -> tuple[str, ...]:
+    stats = row.reliability
+    if stats is None:
+        return ("—", "—", "—", "—", "—", f"0/{expected}")
+    return (
+        _display(stats.worst) or "—",
+        ", ".join(map(str, stats.worst_years)) or "—",
+        _display(stats.median) or "—",
+        _display(stats.stddev) or "—",
+        _display(stats.longest_streak) or "—",
+        f"{len(stats.streaks)}/{expected}",
+    )
+
+
+def _reliability_record(row: HistoryRow) -> dict[str, object]:
+    stats = row.reliability
+    return {
+        "worst": _display(stats.worst) if stats else "",
+        "worst_years": json.dumps(stats.worst_years if stats else []),
+        "median": _display(stats.median) if stats else "",
+        "population_stddev": _display(stats.stddev) if stats else "",
+        "yearly_totals": json.dumps(stats.totals if stats else {}),
+        "longest_gloomy_streak_days": stats.longest_streak if stats else None,
+        "streak_eligible_periods": len(stats.streaks) if stats else 0,
+        "yearly_gloomy_streak_days": json.dumps(stats.streaks if stats else {}),
+    }
 
 
 def render_history_report(report: HistoryReport, export: Path | None) -> None:
@@ -177,7 +209,10 @@ def render_history_report(report: HistoryReport, export: Path | None) -> None:
         "Thresholds  " + ", ".join(f"{key}={value:g}" for key, value in settings.items()) + "\n"
     )
     overview = [
-        _history_summary(group, row, metric, report.reference_id) for group in report.groups for row in group.rows
+        _history_summary(group, row, metric, report.reference_id)
+        + (_reliability_summary(row, group.expected_periods) if report.reliability else ())
+        for group in report.groups
+        for row in group.rows
     ]
     sys.stdout.write(
         _table(
@@ -194,6 +229,7 @@ def render_history_report(report: HistoryReport, export: Path | None) -> None:
                 "Missing dates",
                 "Missing inputs",
                 "Zero daylight",
+                *(_RELIABILITY_HEADERS if report.reliability else ()),
             ),
             overview,
         )
@@ -251,6 +287,8 @@ def _history_records(report: HistoryReport, metric: str) -> Iterator[dict[str, o
                 **settings,
             }
             for name, measurement in row.metrics.items():
+                if report.reliability and name != metric:
+                    continue
                 yield {
                     **identity,
                     "metric": name,
@@ -265,6 +303,7 @@ def _history_records(report: HistoryReport, metric: str) -> Iterator[dict[str, o
                     "missing_days": group.expected_days - row.present_days,
                     "missing_input_days": row.missing_input_days,
                     "zero_daylight_days": row.zero_daylight_days,
+                    **(_reliability_record(row) if report.reliability else {}),
                 }
 
 

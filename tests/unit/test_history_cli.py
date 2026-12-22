@@ -1,4 +1,5 @@
 import csv
+import json
 from datetime import date, timedelta
 
 import httpx
@@ -31,10 +32,13 @@ def history_args(monkeypatch, tmp_path, capsys) -> tuple[str, ...]:
         payload["latitude"] = latitude
         daily = payload["daily"]
         assert isinstance(daily, dict)
-        daily["sunshine_duration"] = [
+        sunshine: list[int | None] = [
             3600 if day.year == end.year and (latitude, day) != (nice_latitude, zero_daylight) else 0
             for day in returned
         ]
+        if latitude == genoa_latitude:
+            sunshine[returned.index(date(2023, 5, 15))] = None
+        daily["sunshine_duration"] = sunshine
         daily["daylight_duration"] = [
             0 if (latitude, day) == (nice_latitude, zero_daylight) else 3600 for day in returned
         ]
@@ -134,3 +138,99 @@ def test_one_year_history_and_invalid_windows(monkeypatch, tmp_path, capsys) -> 
         with pytest.raises(SystemExit) as exc_info:
             run_cli(monkeypatch, *args, "--end-year", end, "--window-years", length)
         assert exc_info.value.code == USAGE_ERROR_EXIT_CODE
+
+
+def test_december_reliability_uses_complete_years_and_preserves_ties(
+    monkeypatch, tmp_path, capsys, history_args
+) -> None:
+    destination = tmp_path / "december.csv"
+    args = (
+        *history_args,
+        "--end-year",
+        "2024",
+        "--window-years",
+        "3",
+        "--window-years",
+        "2",
+        "--reliability",
+        "12",
+        "--rank-by",
+        "pleasant-winter-days",
+        "--csv",
+        str(destination),
+    )
+    assert run_cli(monkeypatch, *args) == 0
+    console = capsys.readouterr().out
+    assert "Worst years" in console
+    assert "Longest gloomy run (days)" in console
+    sanremo = [" ".join(line.split()) for line in console.splitlines() if "Sanremo" in line]
+    assert sanremo[0].endswith("0 2022, 2023 0 14.61354 31 3/3")
+    assert sanremo[1].endswith("0 2023 15.5 15.5 31 2/2")
+    with destination.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert {(row["period"], row["metric"]) for row in rows} == {("12", "pleasant_winter_days")}
+    assert len(rows) == 2 * 4
+    result = {(row["window_years"], row["location_id"]): row for row in rows}
+    full = result["3", "sanremo"]
+    assert json.loads(full["yearly_totals"]) == {"2022": 0, "2023": 0, "2024": 31}
+    assert json.loads(full["yearly_gloomy_streak_days"]) == {"2022": 31, "2023": 31, "2024": 0}
+    assert (full["worst"], full["worst_years"], full["median"], full["rank"]) == ("0", "[2022, 2023]", "0", "1")
+    recent = result["2", "sanremo"]
+    assert (recent["median"], recent["population_stddev"], recent["longest_gloomy_streak_days"]) == (
+        "15.5",
+        "15.5",
+        "31",
+    )
+    absent = result["3", "absent"]
+    assert (absent["worst"], absent["median"], absent["longest_gloomy_streak_days"]) == ("", "", "")
+    assert (absent["yearly_totals"], absent["streak_eligible_periods"], absent["rank"]) == ("{}", "0", "")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("winter", "sanremo", {"2023": 0, "2024": 60}, {"2023": 90, "2024": 31}),
+        ("winter", "nice", {"2023": 0}, {"2023": 90, "2024": 31}),
+        ("02", "nice", {"2022": 0, "2023": 0}, {"2022": 28, "2023": 28, "2024": 1}),
+        ("06", "genoa", {"2022": 0, "2023": 0}, {"2022": 30, "2023": 30}),
+        ("05", "genoa", {"2022": 0, "2024": 31}, {"2022": 31, "2024": 0}),
+    ],
+)
+def test_reliability_respects_period_boundaries_and_separate_coverage(
+    monkeypatch, tmp_path, history_args, case
+) -> None:
+    period, location, scores, streaks = case
+    destination = tmp_path / "period.csv"
+    args = (
+        *history_args,
+        "--end-year",
+        "2024",
+        "--window-years",
+        "3",
+        "--rank-by",
+        "pleasant-winter-days",
+        "--reliability",
+        period,
+        "--csv",
+        str(destination),
+    )
+    assert run_cli(monkeypatch, *args) == 0
+    with destination.open() as stream:
+        row = next(item for item in csv.DictReader(stream) if item["location_id"] == location)
+    assert json.loads(row["yearly_totals"]) == scores
+    assert json.loads(row["yearly_gloomy_streak_days"]) == streaks
+    assert int(row["streak_eligible_periods"]) == len(streaks)
+    assert bool(row["rank"]) == (len(scores) == int(row["expected_periods"]))
+    if len(scores) == 1:
+        assert row["population_stddev"] == "0"
+
+
+def test_reliability_one_year_has_no_winter(monkeypatch, tmp_path, history_args) -> None:
+    destination = tmp_path / "winter.csv"
+    args = (*history_args, "--end-year", "2024", "--window-years", "1", "--reliability", "winter")
+    assert run_cli(monkeypatch, *args, "--csv", str(destination)) == 0
+    with destination.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert {row["status"] for row in rows} == {"unavailable"}
+    assert {row["expected_periods"] for row in rows} == {"0"}
+    assert {row["longest_gloomy_streak_days"] for row in rows} == {""}

@@ -72,6 +72,33 @@ all expected periods. Zero daylight leaves sunshine fraction undefined
 and can exclude a period from fraction-based rankings. Those days still
 contribute usable observations to sunshine hours and gloomy days.
 
+### Year-to-year reliability
+
+The December 2026 follow-up requests X2 for the cached December study.
+The following reporting choices apply to the offline comparison.
+
+- **X2-R1** For a selected calendar month or winter, show the selected
+  ranking metric's complete period totals by year, minimum and all years
+  attaining it, median and population standard deviation. Keep the existing
+  mean, coverage and rank rules. Label winters by their January year.
+- **X2-R2** Report each complete sunshine period's longest run of consecutive
+  UTC days below the gloomy threshold (default one hour of sunshine) and
+  the maximum across those periods. Reset at each period boundary. A run
+  may cross New Year within one winter. An absent date or missing sunshine
+  excludes that period from streak statistics. Zero daylight still permits
+  a streak measurement when sunshine is present.
+- **X2-R3** Show both sample sizes and leave unavailable statistics blank
+  in CSV. One complete period has zero observed spread. Include the
+  reference, thresholds and archive metadata for offline reuse.
+
+**X2-AC1** Check known totals, tied worst years, even and odd medians,
+single-period spread, and a fully missing location. Check the same results
+in the console and CSV. **X2-AC2** Exercise a date gap, missing inputs,
+zero daylight, an exact threshold, and a gloomy run across December and
+January. Confirm the month and winter boundaries and independent coverage.
+**X2-AC3** Replay the filtered European December cache offline, reconcile
+the means with the historical export and compare both windows to Sanremo.
+
 ## Archive feasibility
 
 The selected Open-Meteo API model is `ecmwf_ifs`. The Tuks image at

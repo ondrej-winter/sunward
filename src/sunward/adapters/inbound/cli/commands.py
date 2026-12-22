@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 
 
 _GRID_PROGRESS_INTERVAL = 25
+_PERIODS = ("winter", *(f"{month:02}" for month in range(1, 13)))
 
 
 def configure_commands(parser: argparse.ArgumentParser) -> None:
@@ -77,6 +78,26 @@ def configure_commands(parser: argparse.ArgumentParser) -> None:
     history = commands.add_parser(
         "compare-history", help="Compare archived months and winters across calendar windows."
     )
+    _history_arguments(history)
+    history.set_defaults(run=_compare_history)
+
+    towns = commands.add_parser("shortlist-towns", help="Export towns served by ranked grid cells.")
+    towns.add_argument("towns", type=Path, help="Candidate towns using the shortlist CSV schema.")
+    towns.add_argument("rankings", type=Path, help="Cell rankings from compare-history.")
+    towns.add_argument("--end-year", type=int, required=True)
+    towns.add_argument("--window-years", type=int, required=True)
+    towns.add_argument("--period", choices=_PERIODS, required=True)
+    towns.add_argument(
+        "--max-rank", type=int, required=True, help="Include all eligible towns at this cell rank or better."
+    )
+    towns.add_argument("--max-distance-km", type=float, required=True)
+    towns.add_argument("--csv", type=Path, required=True, help="Output shortlist.")
+    towns.add_argument("--evidence", type=Path, required=True, help="Write matching evidence for all candidate towns.")
+    towns.add_argument("--verify-with", type=Path, help="Town results from a bounded compare CSV.")
+    towns.set_defaults(run=_shortlist_towns)
+
+
+def _history_arguments(history: argparse.ArgumentParser) -> None:
     _shortlist_arguments(history)
     _ranking_arguments(history)
     history.add_argument("--end-year", type=int, required=True, help="Final calendar year shared by all windows.")
@@ -90,22 +111,11 @@ def configure_commands(parser: argparse.ArgumentParser) -> None:
     history.add_argument(
         "--reference-id", default=SANREMO.location_id, help="Location or native-cell ID to mark as the reference."
     )
-    history.set_defaults(run=_compare_history)
-
-    towns = commands.add_parser("shortlist-towns", help="Export towns served by ranked grid cells.")
-    towns.add_argument("towns", type=Path, help="Candidate towns using the shortlist CSV schema.")
-    towns.add_argument("rankings", type=Path, help="Cell rankings from compare-history.")
-    towns.add_argument("--end-year", type=int, required=True)
-    towns.add_argument("--window-years", type=int, required=True)
-    towns.add_argument("--period", choices=("winter", *(f"{month:02}" for month in range(1, 13))), required=True)
-    towns.add_argument(
-        "--max-rank", type=int, required=True, help="Include all eligible towns at this cell rank or better."
+    history.add_argument(
+        "--reliability",
+        choices=_PERIODS,
+        help="Show yearly totals, worst, median, spread and longest gloomy spell for one month or winter.",
     )
-    towns.add_argument("--max-distance-km", type=float, required=True)
-    towns.add_argument("--csv", type=Path, required=True, help="Output shortlist.")
-    towns.add_argument("--evidence", type=Path, required=True, help="Write matching evidence for all candidate towns.")
-    towns.add_argument("--verify-with", type=Path, help="Town results from a bounded compare CSV.")
-    towns.set_defaults(run=_shortlist_towns)
 
 
 def _shortlist_towns(args: argparse.Namespace) -> int:
@@ -262,10 +272,17 @@ def _compare_history(args: argparse.Namespace) -> int:
         msg = f"ECMWF IFS comparison windows must start on or after {IFS_START}."
         raise ValueError(msg)
     thresholds = _thresholds(args)
-    groups = compare_history(cache, locations, windows, thresholds, args.rank_by)
+    groups = compare_history(cache, locations, windows, thresholds, args.rank_by, reliability_period=args.reliability)
     render_history_report(
         HistoryReport(
-            groups, cache.dataset, thresholds, args.rank_by, args.reference_id, cache.archive_revision, model
+            groups,
+            cache.dataset,
+            thresholds,
+            args.rank_by,
+            args.reference_id,
+            cache.archive_revision,
+            model,
+            reliability=args.reliability is not None,
         ),
         args.csv,
     )

@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import astuple, dataclass
 from itertools import batched
-from typing import TYPE_CHECKING
+from statistics import median, pstdev
+from typing import TYPE_CHECKING, TypedDict
 
 import duckdb
 
@@ -97,16 +98,71 @@ _WINDOW_SUMMARY = f"""
 ), period_totals AS (
     SELECT start_date, end_date, expected_days, location_id, list(DISTINCT source) AS sources,
            list(DISTINCT [returned_latitude, returned_longitude]) AS cells, {_OBSERVATION_COUNTS}, {_PERIOD_TOTALS}
+           {{daily_flags}}
     FROM daily_metrics JOIN periods ON day BETWEEN start_date AND end_date
     WHERE location_id IN (SELECT unnest(?::VARCHAR[]))
     GROUP BY start_date, end_date, expected_days, location_id
 )
 SELECT group_id, location_id, list_sort(list_distinct(flatten(list(sources)))),
        list_sort(list_distinct(flatten(list(cells)))),
-       sum(present_days), sum(missing_input_days), sum(zero_daylight_days), {_WINDOW_TOTALS}
+       sum(present_days), sum(missing_input_days), sum(zero_daylight_days), {{yearly}}, {_WINDOW_TOTALS}
 FROM period_totals JOIN group_periods USING (start_date, end_date, expected_days)
 GROUP BY group_id, location_id
 """  # noqa: S608
+
+
+def _window_query(metric: str | None) -> str:
+    if metric is None:
+        return _WINDOW_SUMMARY.format(daily_flags="", yearly="NULL")
+    if metric not in METRICS:
+        msg = f"Unknown metric {metric!r}."
+        raise ValueError(msg)
+    # One ordered string per period. Only complete periods can contribute a run.
+    flags = ", string_agg(gloomy_days::VARCHAR, '' ORDER BY day) AS gloomy_flags"
+    yearly = f"""
+        list(struct_pack(
+            season := year(end_date),
+            score := CASE WHEN {metric}_days = expected_days THEN {metric} END,
+            flags := CASE WHEN gloomy_days_days = expected_days THEN gloomy_flags END
+        ) ORDER BY end_date)
+    """
+    return _WINDOW_SUMMARY.format(daily_flags=flags, yearly=yearly)
+
+
+@dataclass(frozen=True, slots=True)
+class Reliability:
+    """Selected metric totals and longest gloomy spells for independently complete periods."""
+
+    totals: dict[int, float]
+    streaks: dict[int, int]
+    worst: float | None
+    worst_years: list[int]
+    median: float | None
+    stddev: float | None
+    longest_streak: int | None
+
+
+class _AnnualPeriod(TypedDict):
+    season: int
+    score: float | None
+    flags: str | None
+
+
+def _reliability(periods: list[_AnnualPeriod]) -> Reliability:
+    totals = {period["season"]: period["score"] for period in periods if period["score"] is not None}
+    streaks = {
+        period["season"]: max(map(len, period["flags"].split("0"))) for period in periods if period["flags"] is not None
+    }
+    worst = min(totals.values(), default=None)
+    return Reliability(
+        totals,
+        streaks,
+        worst,
+        [year for year, value in totals.items() if value == worst],
+        median(totals.values()) if totals else None,
+        pstdev(totals.values()) if totals else None,
+        max(streaks.values(), default=None),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,13 +190,21 @@ class WindowMetrics:
     present_days: int
     missing_input_days: int
     zero_daylight_days: int
+    reliability: Reliability | None
 
 
 def aggregate_windows(
-    cache: ParquetCache, groups: list[list[Period]], locations: list[Location], thresholds: Thresholds
+    cache: ParquetCache,
+    groups: list[list[Period]],
+    locations: list[Location],
+    thresholds: Thresholds,
+    reliability_metric: str | None = None,
 ) -> dict[tuple[int, str], WindowMetrics]:
     """Aggregate complete periods in bounded location batches before returning results to Python."""
     memberships = [(index, period) for index, periods in enumerate(groups) for period in periods]
+    if not memberships:
+        return {}
+    query = _window_query(reliability_metric)
     starts = [period.start for _, period in memberships]
     ends = [period.end for _, period in memberships]
     results = {}
@@ -161,9 +225,9 @@ def aggregate_windows(
                 continue
             database.read_parquet(files).create_view("observations", replace=True)
             cache.check_requested_coordinates(database, batch)
-            cursor = database.execute(_WINDOW_SUMMARY, [*arguments, [location.location_id for location in batch]])
+            cursor = database.execute(query, [*arguments, [location.location_id for location in batch]])
             while rows := cursor.fetchmany(2048):
-                for group_id, key, sources, cells, present, missing_input, zero_daylight, *values in rows:
+                for group_id, key, sources, cells, present, missing_input, zero_daylight, yearly, *values in rows:
                     metrics = {
                         name: HistoryMetric(value, days, complete)
                         for name, value, days, complete in zip(
@@ -171,7 +235,13 @@ def aggregate_windows(
                         )
                     }
                     results[group_id, key] = WindowMetrics(
-                        metrics, sources, [tuple(cell) for cell in cells], present, missing_input, zero_daylight
+                        metrics,
+                        sources,
+                        [tuple(cell) for cell in cells],
+                        present,
+                        missing_input,
+                        zero_daylight,
+                        _reliability(yearly) if yearly is not None else None,
                     )
     return results
 

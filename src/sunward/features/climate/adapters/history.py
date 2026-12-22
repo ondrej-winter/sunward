@@ -11,6 +11,7 @@ from sunward.features.climate.adapters.analysis import METRICS, HistoryMetric, W
 from sunward.features.climate.domain import Period
 
 if TYPE_CHECKING:
+    from sunward.features.climate.adapters.analysis import Reliability
     from sunward.features.climate.adapters.cache import ParquetCache
     from sunward.features.climate.domain import Location, Thresholds
 
@@ -27,6 +28,7 @@ class HistoryRow:
     missing_input_days: int = 0
     zero_daylight_days: int = 0
     rank: int | None = None
+    reliability: Reliability | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ def _summarize(location: Location, measured: WindowMetrics | None) -> HistoryRow
         measured.present_days,
         measured.missing_input_days,
         measured.zero_daylight_days,
+        reliability=measured.reliability,
     )
 
 
@@ -92,12 +95,30 @@ def calendar_windows(end_year: int, lengths: list[int]) -> list[Period]:
     return [Period(date(end_year - length + 1, 1, 1), end) for length in dict.fromkeys(lengths)]
 
 
-def compare_history(
-    cache: ParquetCache, locations: list[Location], windows: list[Period], thresholds: Thresholds, ranking: str
+def compare_history(  # noqa: PLR0913 - keep period selection optional for existing comparison callers
+    cache: ParquetCache,
+    locations: list[Location],
+    windows: list[Period],
+    thresholds: Thresholds,
+    ranking: str,
+    *,
+    reliability_period: str | None = None,
 ) -> list[HistoryGroup]:
     """Rank locations independently within each historical window and period type."""
-    groups = [(window, kind, periods) for window in windows for kind, periods in _periods(window).items()]
-    measured = aggregate_windows(cache, [periods for _, _, periods in groups], locations, thresholds)
+    metric = ranking.replace("-", "_")
+    groups = [
+        (window, kind, periods)
+        for window in windows
+        for kind, periods in _periods(window).items()
+        if reliability_period is None or kind == reliability_period
+    ]
+    measured = aggregate_windows(
+        cache,
+        [periods for _, _, periods in groups],
+        locations,
+        thresholds,
+        reliability_metric=metric if reliability_period else None,
+    )
     return [
         HistoryGroup(
             window,
@@ -106,7 +127,7 @@ def compare_history(
             sum(period.days for period in periods),
             _rank(
                 [_summarize(location, measured.get((index, location.location_id))) for location in locations],
-                ranking.replace("-", "_"),
+                metric,
                 len(periods),
             ),
         )

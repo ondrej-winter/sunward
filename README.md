@@ -61,6 +61,35 @@ uv run sunward compare-history examples/pilot.csv --dataset "$dataset" \
   --rank-by sunny-days --csv .tmp/ifs-history.csv
 ```
 
+## Compare year-to-year reliability offline
+
+Use `--reliability 12` to see how December varies from year to year.
+The example uses the local December discovery cache for Europe excluding
+France and Spain. For another cache, supply its shortlist, dataset and
+reference ID.
+
+```sh
+run=.sunward-cache/discovery-europe-no-fr-es-december
+uv run sunward compare-history "$run/cells.csv" --dataset ifs-europe-no-fr-es-december \
+  --end-year 2025 --window-years 9 --window-years 5 \
+  --reference-id ecmwf_ifs:o1280:656:57 --rank-by pleasant-winter-days \
+  --reliability 12 --csv "$run/analysis/december-reliability.csv"
+```
+
+The rank uses the mean count of pleasant days per December. The default
+requires at least 50% of daylight with sunshine, under 1 mm of precipitation
+and a high of at least 15 °C. Compare the minimum, median and population
+standard deviation to see how much the count varies. The CSV includes all
+years tied for the minimum and annual totals for the selected metric.
+
+The longest gloomy run counts consecutive days with under one hour of
+sunshine. It uses its own sample of periods with complete sunshine data.
+The CSV gives each year's longest run. Use `01` through `12` for one month
+or `winter` for December through February, labelled by January year.
+Each period starts a new run. Only complete periods contribute to each
+statistic. Partial samples show their counts and receive no rank for an
+incomplete ranking metric. [Reliability rules](docs/specs/european-climate-explorer-follow-on.md#year-to-year-reliability)
+
 ## Import a bounded IFS tile
 
 For a requested discovery area, use a CSV of native O1280 cell centres.

@@ -21,6 +21,21 @@ records the comparison method and the completed verification.
    Europe-wide scan is a separate follow-on.
    [Town shortlist workflow](../../README.md#export-towns-from-ranked-cells)
 
+### December reliability (X2)
+
+The filtered December study covers 77,099 towns in 30,401 IFS cells.
+The 2017–2025 cache holds 8,481,879 daily observations. Run the
+[offline comparison](../../README.md#compare-year-to-year-reliability-offline)
+to compare the two windows using the
+[X2 rules](../specs/european-climate-explorer-follow-on.md#year-to-year-reliability).
+
+On 2026-12-22 both windows reproduced the earlier pleasant-day means and
+coverage across 60,802 results. An independent pass over the daily rows
+confirmed each yearly count and longest gloomy spell. In each window
+30,284 cells qualified for a pleasant-day rank. The other 117 had days
+with zero daylight. All 30,401 cells had complete sunshine observations
+for measuring gloomy spells.
+
 ### Discovery traffic estimate
 
 Filtering the dated GeoNames Europe inputs by country code (`FR`, `ES`)
@@ -689,6 +704,6 @@ These items can be scoped as separate slices as their inputs become available.
 | ID | Follow-on | Entry and decisions | Verification evidence |
 | --- | --- | --- | --- |
 | X1 | Prague reference | H2's proven import workflow. Agree whether Prague is an additional or selectable reference. | Import a sourced location, then check both reference identities and their coverage in the report and export. |
-| X2 | Gloomy streaks and year-to-year reliability | H3's window and coverage definitions. Specify streak handling across gaps and season boundaries and how reliability is summarized. | Use synthetic years with consecutive gloomy days, a missing day and a cross-year streak. Assert streak lengths, eligible years and sample sizes. |
+| X2 | Gloomy streaks and year-to-year reliability | [Implemented rules](../specs/european-climate-explorer-follow-on.md#year-to-year-reliability) | [December replay](#december-reliability-x2) and calendar boundary tests in `tests/unit/test_history_cli.py`. |
 | X3 | SARAH-3 and station checks | H3's ERA5 baseline. Establish compatible variables, overlap dates, station selection, data rights and how each source is compared. | Compare like dates and units at a documented sample of locations and report coverage, disagreement and representativeness limits. |
 | X4 | Interactive map | G3's stable town and cell exports. Agree the offline delivery format and controls. | Load the same result offline and check that selected windows, thresholds, displayed ranks and shared cells agree with the export. |
