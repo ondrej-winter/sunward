@@ -25,3 +25,43 @@ p { color: var(--muted); line-height: 1.5 }
 button, select, input { font: inherit; color: inherit }
 button { cursor: pointer }
 :focus-visible { outline: 3px solid #1978b3; outline-offset: 3px }
+main { max-width: 1360px; margin: 2rem auto; padding: 0 3vw }
+.toolbar, .switch, .definition, label, button, .paging, .measure {
+  display: flex; align-items: center; gap: .55rem;
+}
+.toolbar, .definition { flex-wrap: wrap }
+.toolbar { justify-content: space-between; gap: 1rem }
+.toolbar p { margin: .6rem 0; font-size: .9rem }
+.switch { background: #e7edeb; padding: 4px; gap: 0; border-radius: .6rem }
+.switch button { border: 0; background: transparent; padding: .6rem 1rem; font-weight: 580 }
+.switch button[aria-pressed=true] { color: white; background: var(--sea) }
+.definition { margin: 1rem 0 1.8rem; color: #644724; font-size: .9rem; gap: .7rem }
+.definition svg { color: #bc6a0a }
+.definition span { padding-left: .9rem; border-left: 1px solid #d5c9b8 }
+section { padding: 1.3rem; background: white; border-radius: 12px; border: 1px solid var(--line) }
+label, button { background: white; border-radius: 7px; padding: .6rem; border: 1px solid #cbd6d3 }
+label { min-width: 0; font-size: .93rem }
+input, select { min-width: 0; border: none; background: transparent }
+button:hover:not(:disabled) { background: #e6f4f1; color: #12403b }
+button:disabled { opacity: .5; cursor: default }
+.paging { margin: .6rem 0; color: var(--muted); font-size: .88rem }
+table { width: 100%; text-align: left; border-collapse: collapse }
+td, th { padding: .75rem; border-bottom: 1px solid var(--line) }
+th { background: #f2f6f5; font-size: .82rem; font-weight: 580 }
+td { font-size: .92rem }
+td:first-child, .country, small { color: var(--muted) }
+.country { font-size: .8rem; margin-left: .3rem }
+small { display: block; margin-top: .2rem }
+.measure { color: var(--sea); font-weight: 660 }
+meter { width: 8vw; height: 1rem; accent-color: var(--sea) }
+meter::-webkit-meter-optimum-value { background: var(--sea) }
+@media (max-width: 680px) {
+  section { padding: .8rem }
+  .toolbar { gap: .45rem }
+  .definition span { border: 0; padding: 0 }
+  td, th { padding: .6rem .25rem; overflow-wrap: anywhere; font-size: .77rem }
+  table { table-layout: fixed }
+  :is(th,td):first-child { width: 14% }
+  :is(th,td):nth-child(2) { width: 36% }
+  meter { display: none }
+}

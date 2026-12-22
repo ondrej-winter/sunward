@@ -7,8 +7,11 @@ from pathlib import Path
 from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
+from sunward.adapters.inbound.web.results import results_api
+from sunward.features.explorer.application import Searches
 
-def application(assets: Path, origin: str, coverage: Callable[[], bool]) -> FastAPI:
+
+def application(assets: Path, origin: str, coverage: Callable[[], bool], searches: Searches) -> FastAPI:
     """Serve the built application and its same-origin API."""
     if not (assets / "index.html").is_file():
         msg = "Missing browser assets. Run cd web && npm ci && npm run build from the repository root."
@@ -35,5 +38,6 @@ def application(assets: Path, origin: str, coverage: Callable[[], bool]) -> Fast
     def status() -> dict[str, bool]:
         return {"sanremo": coverage()}
 
+    app.include_router(results_api(searches))
     app.mount("/", StaticFiles(directory=assets, html=True))
     return app

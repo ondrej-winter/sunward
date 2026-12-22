@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T03. The owner confirmed the stack below for planning.
+**Next action** — T04. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -122,25 +122,39 @@ with no unexpected requests or console errors. See the [commands](../../README.m
 M · T02 working shell · R1, R7, R9, R13, AC10 · Explorer query adapter, list,
 `climate/adapters/{analysis,history,cache}.py`.
 
-- [ ] `T03` — Run the two unfiltered December windows locally with no preferences.
-  - [ ] `T03-A` — Read observations in bounded batches, compute once per cell,
+- [x] `T03` — Run the two unfiltered December windows locally with no preferences.
+  - [x] `T03-A` — Read observations in bounded batches, compute once per cell,
     join towns and page the list with deterministic ties. Show mean pleasant
     winter days, coverage, metric rank, distinct cells and town totals. Reference
     Sanremo by GeoNames ID `3167777` and cell `ecmwf_ifs:o1280:656:57`.
-  - [ ] `T03-V` — Time one cold search, repeat, page and sort on the Mac.
+  - [x] `T03-V` — Time one cold search, repeat, page and sort on the Mac.
     Record latency, peak memory and payload sizes. Switch windows mid-request
     and confirm the later choice wins. If repeated scans block browsing, reuse
     bounded per-occurrence results and invalidate on file replacement, including
     CLI writes. Compare cold and warm outputs before retaining that optimization.
 
+**T03 evidence · December 22.** The opt-in API replay measured 8.037 s
+cold, 0.009 s warm and 6,044 bytes for the first page. Peak process RSS
+including pytest and the comparison CSV was 627,572,736 bytes. Reuse the
+last generation in memory and invalidate on published file replacements.
+Four Chromium checks passed including paging, name sort, keyboard lookup,
+a corrected singular count, and a delayed response after changing windows.
+
 **CP1 · T01–T03**
 
-- [ ] `CP1` — Compare the browser's underlying result with T01 by cell and
+- [x] `CP1` — Compare the browser's underlying result with T01 by cell and
   window, allowing only CLI display rounding. Expect 77,099 towns, 30,401
   cells and 8,481,879 unique cell-days across the nine Decembers. In each
   window expect 30,284 ranked cells and 117 with undefined fractions.
   Sanremo totals are 11 and 6 days. A changed revision
   reports separate coverage. Record zero weather attempts throughout.
+
+**CP1 evidence · December 22.** The offline API replay matched all
+60,802 cell/window keys against the CLI export across 77,099 distinct towns
+per window. Both windows returned 30,284 ranked cells, Sanremo totals 11/6
+and no weather attempts. A separate bounded DuckDB scan counted 279 unique
+UTC dates per cell, 8,481,879 rows in all. A changed marker returned a
+separate-coverage error in the isolated API test.
 
 ## Search rules and explanations
 

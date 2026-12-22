@@ -5,6 +5,7 @@ import csv
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 import httpx
 import pytest
@@ -116,4 +117,49 @@ def test_real_status(offline) -> None:
             assert (await client.get("/api/status")).json() == {"sanremo": True}
 
     asyncio.run(read_status())
+    assert offline == []
+
+
+def test_web_replay(offline) -> None:
+    app = build_app(Settings())
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+            start = monotonic()
+            cold = await client.get("/api/results")
+            elapsed = monotonic() - start
+            start = monotonic()
+            warm = await client.get("/api/results")
+            assert cold.json() == warm.json()
+            print(f"cold={elapsed:.3f}s warm={monotonic() - start:.3f}s size={len(warm.content)}")  # noqa: T201 - replay timing
+            expected = keyed(STUDY / "analysis/december-reliability.csv")
+            for years in (9, 5):
+                seen = set()
+                observed = set()
+                sample = (await client.get(f"/api/results?years={years}&name=Sanremo")).json()
+                sanremo = next(r for r in sample["rows"] if r["id"] == "3167777")
+                assert sanremo["value"] * years == pytest.approx({9: 11, 5: 6}[years])
+                ranked = 30284
+                for offset in range(0, TOWN_COUNT, 500):
+                    reply = await client.get(f"/api/results?years={years}&limit=500&offset={offset}&sort=name")
+                    data = reply.json()
+                    assert (data["total"], data["cells"], data["ranked"]) == (TOWN_COUNT, CELL_COUNT, ranked)
+                    for row in data["rows"]:
+                        key = (str(years), row["cell"])
+                        observed.add(key)
+                        match = expected[key]
+                        assert row["id"] not in seen
+                        seen.add(row["id"])
+                        assert row["rank"] == (int(match["rank"]) if match["rank"] else None)
+                        assert row["days"] == int(match["valid_days"])
+                        assert row["occurrences"] == int(match["eligible_periods"])
+                        assert row["zero_daylight"] == int(match["zero_daylight_days"])
+                        if match["value"]:
+                            assert row["value"] == pytest.approx(float(match["value"]), abs=0.00000051)
+                        else:
+                            assert row["value"] is None
+                assert len(seen) == TOWN_COUNT
+                assert observed == {key for key in expected if key[0] == str(years)}
+
+    asyncio.run(verify())
     assert offline == []

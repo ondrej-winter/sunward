@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import { Coverage } from './Coverage'
+import { Results } from "./Results"
 
 function Explorer() {
   const [complete, setComplete] = useState<boolean>()
@@ -25,8 +26,7 @@ function Explorer() {
         : <Coverage complete={complete} />}
     </header>
     <main>
-      <h1>Climate explorer</h1>
-      <p>European towns · ECMWF IFS historical estimates</p>
+      <Results />
     </main>
   </>
 }

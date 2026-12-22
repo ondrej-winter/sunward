@@ -50,7 +50,9 @@ From `web/`, run `npm run typecheck`, `npm test`, `npm run build` and
 The browser tests start their own Python server on port 18765. From the
 repository root, `uv run pytest --no-cov tests/replay_december.py` runs
 the optional full study comparison using the local December files and
-the saved reliability export. No archive connection is needed.
+the saved reliability export. With those files present, use
+`SUNWARD_STUDY=1 npm run e2e` in `web/` to include the full browser replay.
+No archive connection is needed.
 
 ## Import and compare ECMWF IFS from 2017
 

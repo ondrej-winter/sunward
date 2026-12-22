@@ -16,6 +16,8 @@ from sunward.adapters.inbound.web.app import application
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import SANREMO, Location, Period
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.study import DecemberStudy
+from sunward.features.explorer.application import Searches
 
 if TYPE_CHECKING:
     from socket import socket
@@ -49,7 +51,8 @@ def build_app(settings: Settings) -> FastAPI:
         location = Location(cell.cell_id, SANREMO.name, *cell.centre)
         return bool(cache.complete_locations([location], Period(date(2025, 12, 1), date(2025, 12, 31))))
 
-    return application(settings.assets, settings.origin, coverage)
+    study = DecemberStudy(cache, settings.cache / "discovery-europe-no-fr-es-december")
+    return application(settings.assets, settings.origin, coverage, Searches(study))
 
 
 def launch(settings: Settings, *, browser: bool) -> int:

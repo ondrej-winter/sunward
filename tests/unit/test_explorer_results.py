@@ -1,0 +1,90 @@
+import asyncio
+import json
+from http import HTTPStatus
+
+import httpx
+import pytest
+
+from sunward.bootstrap.explorer import Settings, build_app
+from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.domain import IFS_MODEL
+
+
+@pytest.fixture
+def study(tmp_path) -> Settings:
+    (tmp_path / "index.html").write_text("Sunward")
+    directory = tmp_path / "discovery-europe-no-fr-es-december"
+    directory.mkdir()
+    cell = "ecmwf_ifs:o1280:656:57"
+    (directory / "cells.csv").write_text(f"location_id,name,latitude,longitude\n{cell},Test,43.83128,7.760968\n")
+    (directory / "evidence.csv").write_text(
+        "location_id,name,latitude,longitude,country_code,feature_code,cell_id,distance_km,status\n"
+        f"3166848,Seborga,43.8273,7.69585,IT,PPLA3,{cell},5.242,matched\n"
+        f"3167777,Sanremo,43.81725,7.7772,IT,PPLA3,{cell},2.032,matched\n"
+        "333,Unknown,70,80,RU,PPL,,,outside_archive\n"
+    )
+    settings = Settings(assets=tmp_path, cache=tmp_path)
+    cache = ParquetCache(tmp_path, settings.dataset)
+    with cache.lock_import():
+        cache.bind_grid("https://meteo.tuks.cz/v1/archive", "tuks-ifs-observed-2026-12-17", model=IFS_MODEL)
+    return settings
+
+
+def test_december_paging_and_invalidation(study) -> None:
+    app = build_app(study)
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results?years=9&limit=1")
+            assert response.status_code == HTTPStatus.OK
+            result = response.json()
+            assert result["total"] == len(["Sanremo", "Seborga"])
+            assert result["cells"] == 1
+            assert result["ranked"] == 0
+            assert result["rows"][0]["id"] == "3167777"
+            assert result["rows"][0]["rank"] is None
+            assert result["rows"][0]["value"] is None
+            page = (await client.get("/api/results?years=9&limit=1&offset=1")).json()
+            assert page["result"] == result["result"]
+            assert page["rows"][0]["id"] == "3166848"
+            assert (await client.get("/api/results?limit=-1")).is_error
+            marker = ParquetCache(study.cache, study.dataset).directory / "grid-archive.json"
+            marker.write_text(json.dumps({**json.loads(marker.read_text()), "archive_revision": "changed"}))
+            assert (await client.get("/api/results?years=9")).status_code == HTTPStatus.CONFLICT
+
+    asyncio.run(exercise())
+
+
+def test_missing_study(tmp_path) -> None:
+    (tmp_path / "index.html").write_text("Sunward")
+    settings = Settings(assets=tmp_path, cache=tmp_path)
+    app = build_app(settings)
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=settings.origin) as client:
+            response = await client.get("/api/results")
+            assert response.status_code == HTTPStatus.CONFLICT
+            assert "missing" in response.json()["detail"].lower()
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_refresh(study) -> None:
+    data = study.cache / "discovery-europe-no-fr-es-december" / "evidence.csv"
+    app = build_app(study)
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results?name=sanREMO")
+            assert response.json()["total"] == 1
+            prev = response.json()["result"]
+            text = data.read_text()
+            data.write_text(text.replace("Sanremo", "New name"))
+            updated = (await client.get("/api/results?sort=name&name=sanREMO")).json()
+            assert updated["result"] != prev
+            assert updated["rows"] == []
+            assert (await client.get("/api/results?years=11")).is_error
+            data.write_text(text.replace("656:57", "656:56"))
+            assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
+
+    asyncio.run(verify())
