@@ -5,6 +5,11 @@ European locations. The [European Climate Explorer specification](docs/specs/eur
 describes the ERA5 pilot. The historical comparison uses ECMWF IFS from
 2017 and runs offline after import.
 
+The proposed browser app uses online maps and reuses local weather data.
+See [B · Interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md)
+and [C · Full product](docs/specs/interactive-climate-explorer-full-spec.md)
+for the agreed scope and draft acceptance checks.
+
 ## Open-Meteo IFS deployment
 
 The [deployment runbook](open_meteo_deployment/README.md) covers fetching
