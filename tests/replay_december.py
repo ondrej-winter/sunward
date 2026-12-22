@@ -1,0 +1,107 @@
+"""Opt-in acceptance on the real December study. Run from the repository root."""
+
+import csv
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import httpx
+import pytest
+
+from sunward.features.climate.adapters.cache import ParquetCache
+from tests.unit.test_pilot_failures import run_cli
+
+STUDY = Path(".sunward-cache/discovery-europe-no-fr-es-december")
+DATASET = "ifs-europe-no-fr-es-december"
+SOURCE = "https://meteo.tuks.cz/v1/archive"
+REVISION = "tuks-ifs-observed-2026-12-17"
+REFERENCE = "ecmwf_ifs:o1280:656:57"
+CELL_COUNT = 30401
+TOWN_COUNT = 77099
+CELL_DAYS = 8481879
+
+
+@pytest.fixture
+def offline(monkeypatch) -> list[str]:
+    attempts: list[str] = []
+
+    def intercept(_transport, request):
+        attempts.append(str(request.url))
+        msg = "Offline replay"
+        raise httpx.ConnectError(msg, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", intercept)
+    monkeypatch.delenv("OPEN_METEO_BASE_URL", raising=False)
+    return attempts
+
+
+def test_transport_detects_attempt(offline) -> None:
+    with pytest.raises(httpx.ConnectError, match="Offline replay"):
+        httpx.get("https://archive.invalid/v1/archive")
+    assert offline == ["https://archive.invalid/v1/archive"]
+
+
+def test_study_inputs() -> None:
+    cache = ParquetCache(STUDY.parent, DATASET)
+    scope = json.loads((STUDY / "scope.json").read_text())
+    audit = json.loads((STUDY / "analysis/cache-audit.json").read_text())
+    marker = json.loads((cache.directory / "grid-archive.json").read_text())
+    assert marker == {"source": SOURCE, "grid": "ecmwf_ifs:o1280", "archive_revision": REVISION}
+    assert (scope["model"], scope["max_distance_km"], scope["archive_bounds"]) == ("ecmwf_ifs", 25, [27, -32, 82, 60])
+    assert scope["cities_sha256"] == "6083a3621e21cfbfaddcae58afdbca580d363a2e87aee452c83438c815a988aa"
+    assert scope["country_info_sha256"] == "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
+    assert marker.items() <= audit.items()
+    assert audit["dataset"] == DATASET
+    assert audit["cached_days"] == CELL_DAYS
+    with (STUDY / "cells.csv").open() as stream:
+        cells = {r["location_id"] for r in csv.DictReader(stream)}
+    with (STUDY / "evidence.csv").open() as stream:
+        towns = {r["location_id"]: r["cell_id"] for r in csv.DictReader(stream) if r["status"] == "matched"}
+    assert towns["3167777"] == towns["3166848"] == REFERENCE
+    assert len(towns) == TOWN_COUNT
+    assert set(towns.values()) == cells
+    assert len(cells) == len(cache.files()) == CELL_COUNT
+
+
+def keyed(path: Path) -> dict[tuple[str, str], dict[str, str]]:
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    data = {(r["window_years"], r["location_id"]): r for r in rows}
+    assert len(data) == len(rows) == CELL_COUNT * 2
+    return data
+
+
+def test_cli_replay(monkeypatch, offline) -> None:
+    Path(".tmp").mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=".tmp") as work:
+        target = Path(work) / "replay.csv"
+        assert (
+            run_cli(
+                monkeypatch,
+                "compare-history",
+                str(STUDY / "cells.csv"),
+                "--dataset",
+                DATASET,
+                "--end-year",
+                "2025",
+                "--window-years",
+                "9",
+                "--window-years",
+                "5",
+                "--reference-id",
+                REFERENCE,
+                "--rank-by",
+                "pleasant-winter-days",
+                "--reliability",
+                "12",
+                "--csv",
+                str(target),
+            )
+            == 0
+        )
+        assert offline == []
+        expected = keyed(STUDY / "analysis/december-reliability.csv")
+        actual = keyed(target)
+        assert expected.keys() == actual.keys()
+        for key, row in actual.items():
+            assert row == expected[key], key
