@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import date
 from http import HTTPStatus
 
 import httpx
@@ -7,7 +8,8 @@ import pytest
 
 from sunward.bootstrap.explorer import Settings, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
-from sunward.features.climate.domain import IFS_MODEL
+from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location
+from sunward.features.climate.grid import IfsCell
 
 
 @pytest.fixture
@@ -131,5 +133,42 @@ def test_measure_options_and_user_expression(study) -> None:
             assert row["missing_dates"] == 9 * 31
             assert row["missing_inputs"] == 0
             assert (await client.get("/api/results", params={"measure": '{"key":"invalid"}'})).is_error
+
+    asyncio.run(verify())
+
+
+def test_statistics_api(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results", params={"stat": '{"method":"frequency","target":3}'})
+            assert response.json()["stat"]["method"] == "frequency"
+            assert response.json()["rows"][0]["summary"]["annual"] == [None] * 9
+            assert (await client.get("/api/results", params={"stat": '{"method":"unsupported"}'})).is_error
+
+    asyncio.run(verify())
+
+
+def test_partial_summary_unranked(study) -> None:
+    cache = ParquetCache(study.cache, study.dataset)
+    cell = IfsCell(656, 57)
+    point = Location(cell.cell_id, "Sanremo", *cell.centre)
+    rows: dict[date, dict[str, float | None]] = {
+        date(year, 12, 1): dict.fromkeys(UNITS, 0.0) for year in range(2021, 2025)
+    }
+    with cache.lock_import():
+        cache.save(
+            point,
+            "https://meteo.tuks.cz/v1/archive",
+            ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], len(rows)),
+        )
+
+    async def verify() -> None:
+        app = build_app(study)
+        params = {"years": 5, "start": "12-01", "end": "12-01", "measure": '{"key":"precipitation_mm"}'}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results", params=params)
+            row = response.json()["rows"][0]
+            assert (row["value"], row["occurrences"], row["rank"]) == (0, 4, None)
 
     asyncio.run(verify())

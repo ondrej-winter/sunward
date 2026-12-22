@@ -42,7 +42,10 @@ def _expression(measure: Measure) -> str:
     required = " AND ".join(f"({_COLUMNS[f]}) IS NOT NULL" for f in set(measure.inputs))
     if measure.conditions:
         predicate = " AND ".join(f"({_COLUMNS[c.field]}) {c.operator} ?" for c in measure.conditions)
-        value = f"sum(({predicate})::INTEGER)"
+        if measure.definition.aggregation == "run":
+            value = f"string_agg(({predicate})::INTEGER::VARCHAR, '' ORDER BY date)"
+        else:
+            value = f"sum(({predicate})::INTEGER)"
     else:
         value = f"{measure.definition.aggregation}({_COLUMNS[measure.inputs[0]]})"
     missing = required.replace(
@@ -78,7 +81,11 @@ def observe(
                 for key, start, end, days, zero, *fields in rows:
                     period = Period(start, end)
                     for m, (valid, missing, value) in zip(measures, batched(fields, 3, strict=True), strict=True):
+                        if m.definition.aggregation == "run" and value is not None:
+                            total = max(map(len, value.split("0")))
+                        else:
+                            total = value
                         output[key, period, m] = Reading(
-                            value if valid == period.days else None, valid, period.days - days, missing, zero
+                            total if valid == period.days else None, valid, period.days - days, missing, zero
                         )
     return output

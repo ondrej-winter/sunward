@@ -63,6 +63,7 @@ DEFINITIONS = {
     "sun_fraction": Definition("Mean daily sunshine fraction", "%", "avg", ("fraction",)),
     "sunny_days": _days("Sunny days", Condition("fraction", ">=", 70)),
     "mostly_sunny_days": _days("Mostly sunny days", Condition("fraction", ">=", 50)),
+    "gloomy_run": Definition("Longest gloomy spell", "days", "run", ("sunshine",), (Condition("sunshine", "<", 1),)),
     "gloomy_days": _days("Gloomy days", Condition("sunshine", "<", 1)),
     "mean_temperature_c": Definition("Mean temperature", "°C", "avg", ("temperature",)),
     "mean_low_c": Definition("Mean daily low", "°C", "avg", ("low",)),

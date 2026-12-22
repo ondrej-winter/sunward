@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T07. The owner confirmed the stack below for planning.
+**Next action** — T08. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -237,17 +237,24 @@ longest-run measure on its own sunshine sample.
 
 M · T06 daily values · R6–R7, P2, AC5–AC6 · Explorer statistics and annual detail.
 
-- [ ] `T07` — Offer mean, median, favourable and unfavourable extremes,
+- [x] `T07` — Offer mean, median, favourable and unfavourable extremes,
   percentile and target frequency for each measure.
-  - [ ] `T07-A` — Weight complete occurrences equally. Show annual values,
+  - [x] `T07-A` — Weight complete occurrences equally. Show annual values,
     all tied years, direction, population deviation, counts, percentages and
     sample/expected sizes as historical evidence. Show partial summaries
     without deciding incomplete criteria. Empty samples are unavailable.
     Count gloomy runs on their own continuous sunshine evidence.
-  - [ ] `T07-V` — For AC5 verify 2, 2, both minima, √3.6, 3/5 and p90 of
+  - [x] `T07-V` — For AC5 verify 2, 2, both minima, √3.6, 3/5 and p90 of
     4.2, reverse rainfall direction and remove a year. For AC6 verify a run
     of two across New Year versus one in each month, zero daylight and a
     missing sunshine day per [X2](../specs/european-climate-explorer-follow-on.md#year-to-year-reliability).
+
+**T07 evidence · December 22.** The AC5 case passed all six summaries,
+including p90 of 4.2 and tied minima. A four-of-five sample retained
+its zero total without a rank. The AC6 fixture produced 2/1/1 days
+and withheld the incomplete run. The full API replay agreed with the
+CLI annual series. Chromium displayed Sanremo at 4/9 (44.44%), all
+three worst years and population deviation.
 
 ### T08 · Explain qualification and ranking
 

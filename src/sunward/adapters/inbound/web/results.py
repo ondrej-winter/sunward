@@ -13,7 +13,9 @@ from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
 from sunward.features.explorer.domain.measures import DEFINITIONS, FIELDS, OPERATORS, Measure
+from sunward.features.explorer.domain.statistics import Metric, Statistic
 
+STAT = TypeAdapter(Statistic)
 MEASURE = TypeAdapter(Measure)
 
 
@@ -31,6 +33,7 @@ class ListQuery(DateQuery):
     sort: Literal["rank", "name"] = "rank"
     name: str = ""
     measure: str = "{}"
+    stat: str = "{}"
     exclude: list[str] | None = None
     country: list[str] = Field(default_factory=list)
     bounds: list[float] = Field(default_factory=list)
@@ -74,10 +77,15 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
             exclusions = workspace.exclusions() if exclude is None else tuple(sorted(set(exclude) - {""}))
             area = Area(exclusions, tuple(q.country), tuple(q.bounds))
             measure = MEASURE.validate_json(q.measure)
-            key, window = searches.window(area, calendar.batch, measure, calendar.groups[calendar.part])
+            stat = STAT.validate_json(q.stat)
+            key, window = searches.window(area, calendar.batch, Metric(measure, stat), calendar.groups[calendar.part])
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
-        return _page(q, key, area, window) | {"calendar": calendar.response(), "measure": asdict(measure)}
+        return _page(q, key, area, window) | {
+            "calendar": calendar.response(),
+            "measure": asdict(measure),
+            "stat": asdict(stat),
+        }
 
     return router
 

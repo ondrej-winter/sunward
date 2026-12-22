@@ -156,6 +156,8 @@ def test_web_replay(offline, tmp_path) -> None:
                         assert row["days"] == int(match["valid_days"])
                         assert row["occurrences"] == int(match["eligible_periods"])
                         assert row["zero_daylight"] == int(match["zero_daylight_days"])
+                        annual = json.loads(match["yearly_totals"])
+                        assert row["summary"]["annual"] == [annual.get(str(y)) for y in range(2026 - years, 2026)]
                         if match["value"]:
                             assert row["value"] == pytest.approx(float(match["value"]), abs=0.00000051)
                         else:

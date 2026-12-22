@@ -88,3 +88,19 @@ if (process.env.SUNWARD_STUDY) {
     await expect(page.getByText('Daily low ≥ 8 °C')).toBeVisible()
   })
 }
+
+if (process.env.SUNWARD_STUDY) {
+  test('inspect the years that met a target',async ({page})=>{
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByText('Weather measure',{exact:true}).click()
+    await page.getByLabel('Window statistic').selectOption('frequency',{timeout:2000})
+    await page.getByRole('button',{name:'Apply measure'}).click()
+    await page.getByLabel('Find a town').fill('Sanremo')
+    const row=page.getByRole('row',{name:/Sanremo/})
+    await expect(row).toContainText('4/9 · 44.44%',{timeout:60000})
+    await row.getByText('Annual values').click()
+    await expect(row).toContainText('2017, 2020, 2022')
+    await expect(row).toContainText('Population deviation')
+  })
+}

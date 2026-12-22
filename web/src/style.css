@@ -84,3 +84,6 @@ summary, a { color: var(--sea); cursor: pointer; font-weight: 580 }
 .preview div { display: flex; flex-wrap: wrap; gap: .3rem 1rem }
 form > button, form > label { margin: .7rem 0; width: fit-content; max-width: 100% }
 form > label { flex-wrap: wrap }
+.annual { margin-top: .35rem; font-size: .85rem }
+.annual[open] { max-width: 22rem }
+.annual small { font-size: .95em }

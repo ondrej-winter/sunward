@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
     from sunward.features.explorer.domain import Area, Town
     from sunward.features.explorer.domain.calendar import Occurrences
-    from sunward.features.explorer.domain.measures import Measure
+    from sunward.features.explorer.domain.statistics import Metric, Summary
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +26,7 @@ class CellResult:
     zero_daylight: int
     missing_dates: int
     missing_inputs: int
+    summary: Summary
 
 
 @dataclass(frozen=True)
@@ -55,7 +56,7 @@ class Study(Protocol):
         """Resolve names independently of candidate filters."""
         ...
 
-    def read(self, area: Area, groups: tuple[Occurrences, ...], measure: Measure) -> dict[Occurrences, Results]:
+    def read(self, area: Area, groups: tuple[Occurrences, ...], metric: Metric) -> dict[Occurrences, Results]:
         """Aggregate related windows together."""
         ...
 
@@ -71,13 +72,13 @@ class Searches:
         self._id = ""
 
     def window(
-        self, area: Area, groups: tuple[Occurrences, ...], measure: Measure, selected: Occurrences
+        self, area: Area, groups: tuple[Occurrences, ...], metric: Metric, selected: Occurrences
     ) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
         with self._lock:
-            generation = (self.study.generation(), area, groups, measure)
+            generation = (self.study.generation(), area, groups, metric)
             if generation != self._generation:
-                windows = self.study.read(area, groups, measure)
+                windows = self.study.read(area, groups, metric)
                 if self.study.generation() != generation[0]:
                     msg = "Weather data changed during analysis. Retry the search."
                     raise ValueError(msg)

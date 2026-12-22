@@ -1,3 +1,4 @@
+import {StatisticEditor, type Statistic} from './Statistics'
 import { useEffect, useRef, useState } from 'react'
 import { Sun } from 'lucide-react'
 
@@ -51,15 +52,17 @@ export function MeasureFields({registry,value,onChange}:{registry:Registry,value
   </>
 }
 
-export function MeasureEditor({registry,current,apply}:{registry:Registry,current:Measure,apply:(m:Measure)=>void}) {
+export function MeasureEditor({registry,current,stat,apply}:{registry:Registry,current:Measure,stat:Statistic,apply:(m:Measure,s:Statistic)=>void}) {
   const details=useRef<HTMLDetailsElement>(null)
+  const [options,setOptions]=useState(stat)
   const [draft,setDraft]=useState(current)
   return <>
     <details ref={details} className="date-editor">
       <summary>Weather measure</summary>
-      <form onSubmit={e=>{ e.preventDefault(); apply(draft); if(details.current) details.current.open=false }}>
+      <form onSubmit={e=>{ e.preventDefault(); apply(draft,options); if(details.current) details.current.open=false }}>
         <p>Daily conditions must all hold on the same UTC day. Each stay needs complete inputs for its measure.</p>
         <MeasureFields registry={registry} value={draft} onChange={setDraft}/>
+        <StatisticEditor stat={options} change={setOptions} unit={registry.definitions[draft.key].unit} operators={registry.operators}/>
         <button className="primary" type="submit">Apply measure</button>
       </form>
     </details>

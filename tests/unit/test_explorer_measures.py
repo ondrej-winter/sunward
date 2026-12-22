@@ -81,3 +81,23 @@ def test_bad_definition() -> None:
         Condition("fraction", "or 1", 30)
     with pytest.raises(ValueError, match="field"):
         Condition("bogus", ">", 30)
+
+
+def test_gloom_is_independent_and_resets(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "fixture")
+    full = Period(date(2024, 12, 30), date(2025, 1, 2))
+    december = Period(full.start, date(2024, 12, 31))
+    january = Period(date(2025, 1, 1), full.end)
+    run = Measure("gloomy_run")
+    with cache.lock_import():
+        cache.bind_grid("archive", "v1", model=IFS_MODEL)
+        for missing in (True, False):
+            rows: dict[date, dict[str, float | None]] = {
+                day: dict(zip(UNITS, [sun, 0, 10, 5, 15, 0], strict=True))
+                for day, sun in zip(full.dates(), [3600, 0, None if missing else 0, 3600], strict=True)
+            }
+            cache.save(POINT, "archive", ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], full.days))
+            data = observe(cache, [POINT], [full, december, january], (run,))
+            assert [data[POINT.location_id, p, run].value for p in (full, december, january)] == (
+                [None, 1, None] if missing else [2, 1, 1]
+            )
