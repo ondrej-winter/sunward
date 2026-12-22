@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T02. The owner confirmed the stack below for planning.
+**Next action** — T03. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -97,18 +97,25 @@ French or Spanish towns. Missing study files block exact replay only.
 M · T01 sample and counter · R1, R13, AC1 · CLI, bootstrap, web adapter, `web/`,
 `pyproject.toml`, generated locks, `.gitignore` and README.
 
-- [ ] `T02` — Install and build once, then launch the local app in one action.
-  - [ ] `T02-A` — Bind only to loopback, open after readiness, show a usable URL
+- [x] `T02` — Install and build once, then launch the local app in one action.
+  - [x] `T02-A` — Bind only to loopback, open after readiness, show a usable URL
     if browser opening fails and release the port on stop. Enforce local host
     and same-origin mutation checks. Expose no arbitrary file or URL inputs.
     Display cached Sanremo December coverage or a specific missing-input message.
-  - [ ] `T02-V` — Cold launch on the Mac without a Node process or Tuks,
+  - [x] `T02-V` — Cold launch on the Mac without a Node process or Tuks,
     stop and relaunch. Check CLI help, invalid host/origin rejection, a missing
     build with repair instructions and zero weather calls.
-  - [ ] `T02-TOOLS` — Define, run and document locked install, typecheck,
+  - [x] `T02-TOOLS` — Define, run and document locked install, typecheck,
     production build, component tests and a Playwright smoke test against the
-    Python-served build. Exact commands unknown — discover in T02 before CP1.
+    Python-served build. Use the README commands recorded below.
     Use simulated tiles in automation. Retain a real Mac browser check.
+
+**T02 evidence · December 22.** Three web tests, CLI help and an offline
+real-cache status check passed. A cold launch opened Safari with 31/31
+Sanremo days. Fixed the Control-C traceback and verified same-port restart
+and exit 0. In web/, npm ci, npm run typecheck, npm test, npm run build
+and npm run e2e passed. Chromium showed the status at 390 and 1440 px
+with no unexpected requests or console errors. See the [commands](../../README.md#run-the-local-explorer).
 
 ### T03 · Rank the December study in the browser
 

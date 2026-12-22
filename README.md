@@ -5,7 +5,7 @@ European locations. The [European Climate Explorer specification](docs/specs/eur
 describes the ERA5 pilot. The historical comparison uses ECMWF IFS from
 2017 and runs offline after import.
 
-The proposed browser app uses online maps and reuses local weather data.
+The local browser app is in development and reuses cached weather data.
 See [B · Interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md)
 and [C · Full product](docs/specs/interactive-climate-explorer-full-spec.md)
 for the agreed scope and draft acceptance checks.
@@ -27,6 +27,30 @@ uv sync --locked --group dev
 uv run sunward --help
 uv run sunward --version
 ```
+
+## Run the local explorer
+
+From the repository root install the Python environment above and build
+the UI with Node and npm. Repeat the build after changing the UI.
+
+```sh
+(cd web && npm ci && npm run build)
+uv run sunward explore
+```
+
+The Python process serves the built files on `http://127.0.0.1:8765` and
+opens the default browser. If the browser stays closed, open the printed
+URL. Stop with Control-C. Use `--no-browser` for a manual launch or
+`--port` to choose another available port. No Node process runs alongside
+the app. By default the local cache is `.sunward-cache/` and the dataset
+is `ifs-europe-no-fr-es-december`. See `uv run sunward explore --help`.
+
+From `web/`, run `npm run typecheck`, `npm test`, `npm run build` and
+`npm run e2e`. Install the test browser once with `npx playwright install chromium`.
+The browser tests start their own Python server on port 18765. From the
+repository root, `uv run pytest --no-cov tests/replay_december.py` runs
+the optional full study comparison using the local December files and
+the saved reliability export. No archive connection is needed.
 
 ## Import and compare ECMWF IFS from 2017
 

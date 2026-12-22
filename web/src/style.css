@@ -1,0 +1,27 @@
+:root {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  color: #172f32;
+  background: #f7f8f6;
+  --sea: #13695f;
+  --muted: #516969;
+  --line: #dce4e1;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+header, .brand, .coverage { display: flex; align-items: center; gap: .6rem }
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 3vw;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.brand { font-size: 1.45rem; letter-spacing: -.05em; font-weight: 720 }
+.coverage { font-size: .82rem; color: var(--muted) }
+main { margin: 2rem 3vw }
+h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.045em; margin: 0 }
+p { color: var(--muted); line-height: 1.5 }
+button, select, input { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 3px solid #1978b3; outline-offset: 3px }

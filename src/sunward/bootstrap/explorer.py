@@ -1,0 +1,67 @@
+"""Compose the single-process Sunward explorer."""
+
+from __future__ import annotations
+
+import asyncio
+import webbrowser
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import uvicorn
+
+from sunward.adapters.inbound.web.app import application
+from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.domain import SANREMO, Location, Period
+from sunward.features.climate.grid import IfsCell
+
+if TYPE_CHECKING:
+    from socket import socket
+
+    from fastapi import FastAPI
+
+HOST = "127.0.0.1"
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Paths and address supplied by the local operator."""
+
+    assets: Path = Path("web/dist")
+    cache: Path = Path(".sunward-cache")
+    dataset: str = "ifs-europe-no-fr-es-december"
+    port: int = 8765
+
+    @property
+    def origin(self) -> str:
+        """Return the sole accepted browser origin."""
+        return f"http://{HOST}:{self.port}"
+
+
+def build_app(settings: Settings) -> FastAPI:
+    """Connect the local cache to the HTTP adapter."""
+    cache = ParquetCache(settings.cache, settings.dataset)
+
+    def coverage() -> bool:
+        cell = IfsCell.nearest(SANREMO.latitude, SANREMO.longitude)
+        location = Location(cell.cell_id, SANREMO.name, *cell.centre)
+        return bool(cache.complete_locations([location], Period(date(2025, 12, 1), date(2025, 12, 31))))
+
+    return application(settings.assets, settings.origin, coverage)
+
+
+def launch(settings: Settings, *, browser: bool) -> int:
+    """Open the browser only after the loopback socket is listening."""
+
+    class LocalServer(uvicorn.Server):
+        async def startup(self, sockets: list[socket] | None = None) -> None:
+            await super().startup(sockets)
+            if self.started and browser:
+                await asyncio.to_thread(webbrowser.open, settings.origin)
+
+    config = uvicorn.Config(build_app(settings), host=HOST, port=settings.port, proxy_headers=False, access_log=False)
+    with suppress(KeyboardInterrupt):
+        LocalServer(config).run()
+    return 0

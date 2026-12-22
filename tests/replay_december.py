@@ -1,5 +1,6 @@
 """Opt-in acceptance on the real December study. Run from the repository root."""
 
+import asyncio
 import csv
 import json
 from pathlib import Path
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 import httpx
 import pytest
 
+from sunward.bootstrap.explorer import Settings, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from tests.unit.test_pilot_failures import run_cli
 
@@ -105,3 +107,13 @@ def test_cli_replay(monkeypatch, offline) -> None:
         assert expected.keys() == actual.keys()
         for key, row in actual.items():
             assert row == expected[key], key
+
+
+def test_real_status(offline) -> None:
+    async def read_status() -> None:
+        app = build_app(Settings())
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+            assert (await client.get("/api/status")).json() == {"sanremo": True}
+
+    asyncio.run(read_status())
+    assert offline == []

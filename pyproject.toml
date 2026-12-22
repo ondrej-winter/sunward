@@ -10,7 +10,9 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "duckdb>=2.0.1",
+    "fastapi>=0.168.4",
     "httpx>=0.29.0",
+    "uvicorn>=0.58.0",
 ]
 
 [project.urls]
@@ -71,11 +73,12 @@ root_package = "sunward"
 
 [[tool.importlinter.contracts]]
 id = "features-do-not-import-product-cli-or-bootstrap"
-name = "Feature slices must not import product CLI or bootstrap"
+name = "Feature slices must not import product adapters or bootstrap"
 type = "forbidden"
 source_modules = ["sunward.features"]
 forbidden_modules = [
     "sunward.adapters.inbound.cli",
+    "sunward.adapters.inbound.web",
     "sunward.bootstrap",
 ]
 

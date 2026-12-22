@@ -20,3 +20,8 @@ htmlcov/
 
 .sunward-cache/
 *.om
+
+# Local browser dependencies and Playwright artifacts
+web/node_modules/
+web/test-results/
+web/playwright-report/

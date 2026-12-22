@@ -42,6 +42,9 @@ _PERIODS = ("winter", *(f"{month:02}" for month in range(1, 13)))
 def configure_commands(parser: argparse.ArgumentParser) -> None:
     """Install commands for archive diagnostics and the offline workflow."""
     commands = parser.add_subparsers()
+    explore = commands.add_parser("explore", help="Open the local climate explorer.")
+    _explore_arguments(explore)
+
     diagnostic = commands.add_parser("diagnose", help="Check the Sanremo daily archive response.")
     diagnostic.add_argument("--model", choices=(MODEL, IFS_MODEL), default=MODEL)
     diagnostic.add_argument("--start", type=parse_date, default=date(2025, 12, 29))
@@ -295,3 +298,18 @@ def _thresholds(args: argparse.Namespace) -> Thresholds:
 
 def _write_json(report: object) -> None:
     sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+
+
+def _explore(args: argparse.Namespace) -> int:
+    from sunward.bootstrap.explorer import Settings, launch  # noqa: PLC0415 - keep browser imports off CLI paths
+
+    return launch(Settings(args.assets, args.cache_dir, args.dataset, args.port), browser=not args.no_browser)
+
+
+def _explore_arguments(explore: argparse.ArgumentParser) -> None:
+    explore.add_argument("--assets", type=Path, default=Path("web/dist"))
+    explore.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"))
+    explore.add_argument("--dataset", default="ifs-europe-no-fr-es-december")
+    explore.add_argument("--port", type=int, default=8765)
+    explore.add_argument("--no-browser", action="store_true")
+    explore.set_defaults(run=_explore)
