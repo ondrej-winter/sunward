@@ -16,7 +16,8 @@ from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
 from sunward.features.explorer.domain.measures import Reading
-from sunward.features.explorer.domain.statistics import Metric, summarize
+from sunward.features.explorer.domain.scoring import Criteria, assess, evaluate
+from sunward.features.explorer.domain.statistics import summarize
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -45,6 +46,8 @@ class DecemberStudy:
         self.marker = cache.directory / "grid-archive.json"
         self._catalogue: Catalogue | None = None
         self._stamp: tuple[int, ...] = ()
+        self._observation_key: object = None
+        self._observations: Observations = {}
 
     def generation(self) -> tuple[int, ...]:
         """Track atomic publishes by directory timestamp and the source files."""
@@ -100,7 +103,7 @@ class DecemberStudy:
             msg = "Use --geonames with the full catalogue to include France or Spain."
             raise ValueError(msg)
 
-    def read(self, area: Area, groups: tuple[Occurrences, ...], metric: Metric) -> dict[Occurrences, Results]:
+    def read(self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria) -> dict[Occurrences, Results]:
         """Apply town exclusions before aggregating and ranking cells."""
         self.validate(area)
         data = self.catalogue()
@@ -108,18 +111,30 @@ class DecemberStudy:
         towns = [t for t in selected if t.status == "matched"]
         unmatched = dict(Counter(t.status for t in selected if t.status != "matched"))
         locations = self._locations(towns)
-        measured = observe(self.cache, locations, [p for g in groups for p in g.periods], (metric.measure,))
+        measures = tuple(dict.fromkeys([criteria.display.measure, *(r.metric.measure for r in criteria.rules)]))
+        identity = (self.generation(), area, groups, measures)
+        if self._observation_key != identity:
+            self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
+            self._observation_key = identity
         windows = {}
         for group in groups:
-            cells = {loc.location_id: _cell(loc.location_id, group, metric, measured) for loc in locations}
-            ranked = _rank(cells, len(group.periods), higher=metric.statistic.higher)
+            cells = {loc.location_id: _cell(loc.location_id, group, criteria, self._observations) for loc in locations}
+            ranked = _rank(cells, len(group.periods), higher=criteria.display.statistic.higher)
             windows[group] = Results(towns, cells, ranked, unmatched, data.metadata, data.countries)
         return windows
 
 
-def _cell(key: str, group: Occurrences, metric: Metric, measured: Observations) -> CellResult:
+def _cell(key: str, group: Occurrences, criteria: Criteria, measured: Observations) -> CellResult:
+    metric = criteria.display
     rows = [measured.get((key, p, metric.measure)) or Reading(None, 0, p.days, 0, 0) for p in group.periods]
     stats = summarize(tuple(p.end.year for p in group.periods), tuple(r.value for r in rows), metric.statistic)
+    outcomes = tuple(
+        evaluate(
+            rule,
+            tuple(row.value if (row := measured.get((key, p, rule.metric.measure))) else None for p in group.periods),
+        )
+        for rule in criteria.rules
+    )
     return CellResult(
         stats.value,
         None,
@@ -129,17 +144,24 @@ def _cell(key: str, group: Occurrences, metric: Metric, measured: Observations) 
         sum(t.missing_dates for t in rows),
         sum(t.missing_inputs for t in rows),
         stats,
+        assess(outcomes),
     )
+
+
+def _ranks(values: list[float], *, higher: bool) -> dict[float, int]:
+    ranks = {}
+    for index, value in enumerate(sorted(values, reverse=higher), 1):
+        ranks.setdefault(value, index)
+    return ranks
 
 
 def _rank(cells: dict[str, CellResult], expected: int, *, higher: bool) -> int:
-    ordered = sorted(
-        (c.value for c in cells.values() if c.value is not None and c.occurrences == expected), reverse=higher
-    )
-    ranks = {}
-    for index, value in enumerate(ordered, 1):
-        ranks.setdefault(value, index)
-    for key, c in cells.items():
-        if c.value is not None and c.occurrences == expected:
-            cells[key] = replace(c, rank=ranks[c.value])
-    return len(ordered)
+    eligible = {key: c for key, c in cells.items() if c.assessment.status == "eligible"}
+    values = [c.value for c in eligible.values() if c.value is not None and c.occurrences == expected]
+    direct = _ranks(values, higher=higher)
+    preferences = _ranks([c.assessment.score for c in eligible.values() if c.assessment.score is not None], higher=True)
+    for key, c in eligible.items():
+        rank = direct[c.value] if c.value is not None and c.occurrences == expected else None
+        score = c.assessment.score
+        cells[key] = replace(c, rank=rank, preference_rank=preferences[score] if score is not None else None)
+    return len(values)

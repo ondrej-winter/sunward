@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T08. The owner confirmed the stack below for planning.
+**Next action** — T09. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -260,17 +260,19 @@ three worst years and population deviation.
 
 M · T07 summaries · R7–R9, P3, AC7 · Rule editor, scoring, list and breakdown.
 
-- [ ] `T08` — Evaluate mandatory rules and binary preferences within one stay.
-  - [ ] `T08-A` — Show actual, target, pass/fail/unknown, importance, earned
+- [x] `T08` — Evaluate mandatory rules and binary preferences within one stay.
+  - [x] `T08-A` — Show actual, target, pass/fail/unknown, importance, earned
     weight and total. A known mandatory failure wins over any unknown.
     Otherwise unknown requirements withhold eligibility. Missing preferences
     preserve eligibility but withhold the score. Support near-miss visibility,
     insufficient evidence and a true empty state. Recompute edits locally.
-  - [ ] `T08-V` — Exercise AC7, including critical preference versus failed
+  - [x] `T08-V` — Exercise AC7, including critical preference versus failed
     requirement, weight reversal, missing inputs, 3/4 = 75 and no preferences.
     Check unrounded competition ranks once per cell, tied towns ordered by
     name then ID, separate town totals and direct metric sorting that preserves
     preference rank. Incomplete metrics get no direct rank.
+
+**T08 evidence · December 22.** 36 focused Python tests passed, including rank reversal, unrounded ties, unknowns and preserved preference ranks. The offline mandatory replay matched all AC13 eligibility counts in both windows. Chromium opened Sanremo’s failed rule at 44.44% after showing 5,909 eligible towns. TypeScript, Vitest and build passed.
 
 ### T09 · Compare with one reference
 

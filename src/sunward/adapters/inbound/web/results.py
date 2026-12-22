@@ -13,8 +13,10 @@ from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
 from sunward.features.explorer.domain.measures import DEFINITIONS, FIELDS, OPERATORS, Measure
+from sunward.features.explorer.domain.scoring import Criteria, Rule, Status
 from sunward.features.explorer.domain.statistics import Metric, Statistic
 
+RULES = TypeAdapter(tuple[Rule, ...])
 STAT = TypeAdapter(Statistic)
 MEASURE = TypeAdapter(Measure)
 
@@ -30,7 +32,9 @@ class ListQuery(DateQuery):
 
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=30, ge=1, le=500)
-    sort: Literal["rank", "name"] = "rank"
+    sort: Literal["rank", "name", "preference"] = "rank"
+    category: Status = "eligible"
+    rules: str = "[]"
     name: str = ""
     measure: str = "{}"
     stat: str = "{}"
@@ -78,7 +82,8 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
             area = Area(exclusions, tuple(q.country), tuple(q.bounds))
             measure = MEASURE.validate_json(q.measure)
             stat = STAT.validate_json(q.stat)
-            key, window = searches.window(area, calendar.batch, Metric(measure, stat), calendar.groups[calendar.part])
+            criteria = Criteria(Metric(measure, stat), RULES.validate_json(q.rules))
+            key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
         return _page(q, key, area, window) | {
@@ -92,13 +97,16 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
 
 def _page(q: ListQuery, key: str, area: Area, window: Results) -> dict[str, object]:
     offset, limit = q.offset, q.limit
-    towns = window.towns
+    towns = window.categories[q.category]
     if q.name.strip():
         needle = q.name.casefold().strip()
         towns = [t for t in towns if needle in t.name.casefold()]
     if q.sort == "rank":
         towns = sorted(towns, key=lambda t: window.cells[t.cell].rank or len(window.cells) + 1)
+    if q.sort == "preference":
+        towns = sorted(towns, key=lambda t: window.cells[t.cell].preference_rank or len(window.cells) + 1)
     return {
+        "counts": window.counts,
         "result": key,
         "total": len(towns),
         "excluded": area.excluded,

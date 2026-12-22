@@ -167,3 +167,32 @@ def test_web_replay(offline, tmp_path) -> None:
 
     asyncio.run(verify())
     assert offline == []
+
+
+def test_mandatory_december_rule(offline, tmp_path) -> None:
+    raw = getenv("SUNWARD_GEONAMES")
+    app = build_app(Settings(geonames=Path(raw) if raw else None, workspace=tmp_path))
+    rule = {
+        "metric": {"measure": {"key": "pleasant_winter_days"}, "statistic": {"method": "frequency", "target": 2}},
+        "operator": ">=",
+        "target": 50,
+        "importance": "mandatory",
+    }
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+            for years, passed, towns, failed in [(9, 2405, 5909, 27879), (5, 2486, 6065, 27798)]:
+                params = {"years": years, "rules": json.dumps([rule])}
+                response = await client.get("/api/results", params=params)
+                body = response.json()
+                assert body["counts"]["eligible"] == {"cells": passed, "towns": towns}
+                assert body["total"] == towns
+                assert body["counts"]["near_miss"]["cells"] == failed
+                assert body["counts"]["insufficient"]["cells"] == CELL_COUNT - passed - failed
+                miss = await client.get("/api/results", params={**params, "name": "Sanremo", "category": "near_miss"})
+                town = miss.json()["rows"][0]
+                assert town["assessment"]["outcomes"][0]["hits"] == {9: 4, 5: 2}[years]
+                assert town["preference_rank"] is None
+
+    asyncio.run(verify())
+    assert offline == []

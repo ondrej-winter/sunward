@@ -87,3 +87,7 @@ form > label { flex-wrap: wrap }
 .annual { margin-top: .35rem; font-size: .85rem }
 .annual[open] { max-width: 22rem }
 .annual small { font-size: .95em }
+fieldset {border:1px solid #c9dcd7;border-radius:10px;padding:1rem;margin:1rem 0;min-width:0}
+legend {font-weight:650}
+.annual div {padding:8px 0; white-space:normal}
+.inputs button[aria-pressed=true] {background:#075e56;color:white}

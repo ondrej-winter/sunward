@@ -5,11 +5,15 @@ import { Area, MissingTown, type Geography } from './Area'
 
 import { DateEditor, datesQuery, initial, title, type Series, type Calendar } from './Dates'
 
-import {configured, MeasureEditor, useRegistry, type Measure} from './Measures'
+import {configured, MeasureEditor, useRegistry, type Measure,type Registry} from './Measures'
 
 import {Annual, standard, statisticLabel, type Statistic, type Summary} from './Statistics'
 
+import {RuleEditor,Reasons,statuses,type Rule,type Assessment} from './Rules'
+
 interface Town {
+  assessment:Assessment
+  preference_rank:number|null
   summary:Summary
   missing_dates:number
   missing_inputs:number
@@ -27,6 +31,7 @@ interface Town {
 }
 interface Page extends Geography {
   calendar:Calendar
+  counts:Record<string,{towns:number,cells:number}>
   total: number
   cells: number
   ranked: number
@@ -35,16 +40,19 @@ interface Page extends Geography {
 const pageSize = 30
 const number = (n: number) => n.toLocaleString('en-GB')
 
-function TownTable({ rows, years,days,label,unit,stat,series }: {series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
+function TownTable({ rules,registry,rows, years,days,label,unit,stat,series }: {rules:Rule[],registry?:Registry,series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
   return <table>
     <thead><tr>
-      <th>Cell rank</th><th>Town</th>
+      <th>Metric rank</th>
+      {rules.some(r=>r.importance!=='mandatory') && <th>Preference rank</th>}<th>Town</th>
       <th>{statisticLabel(stat,unit)} · {label} ({stat.method==='frequency'?'%':unit})</th><th>Coverage</th>
     </tr></thead>
     <tbody>{rows.map(town => <tr key={town.id}>
       <td>{town.rank ?? '—'}</td>
+       {rules.some(r=>r.importance!=='mandatory') && <td>{town.preference_rank??'—'}<small>{town.assessment.score===null?'Unscored':town.assessment.score.toFixed(2)+'%'}</small></td>}
       <td><strong>{town.name}</strong> <span className="country">{town.country}</span>
         <small>{town.latitude?.toFixed(3)}°, {town.longitude?.toFixed(3)}° · Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
+        {!!rules.length && registry && <Reasons rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
       </td>
       <td>
         <span className="measure">
@@ -52,7 +60,7 @@ function TownTable({ rows, years,days,label,unit,stat,series }: {series?:Series,
           {stat.method==='frequency' && town.summary.hits!==null ? town.summary.hits+'/'+town.summary.size+' · '+town.value?.toFixed(2)+'%' : town.value?.toFixed(2) ?? 'Unavailable'}
         </span>
         {series && town.summary && <Annual summary={town.summary} series={series} unit={unit}/>}
-        {town.rank === null && <small>{years?'Incomplete':'No complete stay'} · Unranked</small>}
+        {town.occurrences<years || !years ? <small>{years?'Incomplete':'No complete stay'} · Unranked</small> : null}
       </td>
       <td>{town.occurrences}/{years} stays<small>{town.days}/{days} days</small>
         {!!town.missing_dates && <small>{town.missing_dates} missing dates</small>}
@@ -66,6 +74,8 @@ export function Results() {
   const [dates,setDates] = useState(initial)
   const [part,setPart] = useState(0)
   const years=2026-Number(dates.first)
+  const [rules,setRules]=useState<Rule[]>([])
+  const [category,setCategory]=useState('eligible')
   const [name, setName] = useState('')
   const [sort, setSort] = useState('rank')
   const [offset, setOffset] = useState(0)
@@ -78,6 +88,8 @@ export function Results() {
   const current=measure ?? (registry && configured(registry,'pleasant_winter_days'))
   const definition=current && registry?.definitions[current.key]
   const params=datesQuery(dates)
+  params.set('rules',JSON.stringify(rules))
+  params.set('category',category)
   params.set('stat',JSON.stringify(stat))
   if(measure) params.set('measure',JSON.stringify(measure))
   for(const [k,v] of Object.entries({name,sort,offset,limit:pageSize,part})) params.set(k,String(v))
@@ -120,6 +132,9 @@ export function Results() {
     }}/>}
     {failed && <button onClick={reload}>Reload weather measures</button>}
     {current && registry && <MeasureEditor registry={registry} current={current} stat={stat} apply={(m,s)=>{setOffset(0);setMeasure(m);setStat(s)}}/>}
+    {registry && <RuleEditor rules={rules} registry={registry} apply={next=>{
+      setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
+    }}/>}
     <section aria-label="Search results">
       <div className="toolbar">
         <label><Search size={17} aria-hidden />
@@ -131,6 +146,7 @@ export function Results() {
         </select></label>}
         <label><ArrowDownWideNarrow size={17} aria-hidden />
           <select aria-label="Sort results" value={sort} onChange={event => { setOffset(0); setSort(event.target.value) }}>
+            {rules.some(r=>r.importance!=='mandatory') && <option value="preference">Preference score</option>}
             <option value="rank">{stat.higher?'Highest first':'Lowest first'}</option>
             <option value="name">Town name</option>
           </select>
@@ -139,6 +155,10 @@ export function Results() {
       {!active && <p aria-live="polite">Checking cached weather…</p>}
       {active?.error && <p role="alert">{active.error} <button onClick={() => {setData(undefined); retry(attempt+1)}}>Retry</button></p>}
       {page && <>
+        {!!rules.length && <div className="inputs">{Object.entries(statuses).map(([key,label])=>
+          <button key={key} aria-pressed={category===key} onClick={()=>{setCategory(key);setOffset(0)}}>{label} · {number(page.counts[key].towns)} ({number(page.counts[key].cells)} cells)</button>
+        )}</div>}
+        <small>Equal unrounded results share a cell rank. Tied towns appear by name, then ID.</small>
         <div className="toolbar">
           <p aria-live="polite"><strong>{number(page.total)} {page.total === 1 ? 'town' : 'towns'}</strong> · {number(page.ranked)} of {number(page.cells)} study cells ranked</p>
           <div className="paging">
@@ -147,7 +167,7 @@ export function Results() {
             <button aria-label="Next page" disabled={offset+pageSize>=page.total} onClick={() => setOffset(offset+pageSize)}><ChevronRight size={17}/></button>
           </div>
         </div>
-        {page.rows.length ? <TownTable stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
+        {page.rows.length ? <TownTable rules={rules} registry={registry} stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : rules.length ? <p>{name.trim()?'No matching town in this group. Check the other groups or change the search.':category==='eligible'?'No towns meet all requirements.':'No towns in this group.'}</p> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
       </>}
     </section>
     <p className="credit">Towns from <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells</p>

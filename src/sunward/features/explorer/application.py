@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
+from functools import cached_property
 from threading import Lock
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
@@ -12,7 +14,8 @@ if TYPE_CHECKING:
 
     from sunward.features.explorer.domain import Area, Town
     from sunward.features.explorer.domain.calendar import Occurrences
-    from sunward.features.explorer.domain.statistics import Metric, Summary
+    from sunward.features.explorer.domain.scoring import Assessment, Criteria
+    from sunward.features.explorer.domain.statistics import Summary
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +30,8 @@ class CellResult:
     missing_dates: int
     missing_inputs: int
     summary: Summary
+    assessment: Assessment
+    preference_rank: int | None = None
 
 
 @dataclass(frozen=True)
@@ -39,6 +44,20 @@ class Results:
     unmatched: dict[str, int]
     catalogue: dict[str, object]
     countries: list[str]
+
+    @cached_property
+    def categories(self) -> dict[str, list[Town]]:
+        """Partition the alphabetic catalogue once per search."""
+        groups: dict[str, list[Town]] = {"eligible": [], "near_miss": [], "insufficient": []}
+        for town in self.towns:
+            groups[self.cells[town.cell].assessment.status].append(town)
+        return groups
+
+    @cached_property
+    def counts(self) -> dict[str, dict[str, int]]:
+        """Count cells separately from represented towns."""
+        cells: Counter[str] = Counter(c.assessment.status for c in self.cells.values())
+        return {k: {"towns": len(towns), "cells": cells[k]} for k, towns in self.categories.items()}
 
 
 class Study(Protocol):
@@ -56,7 +75,7 @@ class Study(Protocol):
         """Resolve names independently of candidate filters."""
         ...
 
-    def read(self, area: Area, groups: tuple[Occurrences, ...], metric: Metric) -> dict[Occurrences, Results]:
+    def read(self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria) -> dict[Occurrences, Results]:
         """Aggregate related windows together."""
         ...
 
@@ -72,13 +91,13 @@ class Searches:
         self._id = ""
 
     def window(
-        self, area: Area, groups: tuple[Occurrences, ...], metric: Metric, selected: Occurrences
+        self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria, selected: Occurrences
     ) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
         with self._lock:
-            generation = (self.study.generation(), area, groups, metric)
+            generation = (self.study.generation(), area, groups, criteria)
             if generation != self._generation:
-                windows = self.study.read(area, groups, metric)
+                windows = self.study.read(area, groups, criteria)
                 if self.study.generation() != generation[0]:
                     msg = "Weather data changed during analysis. Retry the search."
                     raise ValueError(msg)

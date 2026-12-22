@@ -10,6 +10,7 @@ from sunward.bootstrap.explorer import Settings, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.domain.measures import Reading
 
 
 @pytest.fixture
@@ -170,5 +171,64 @@ def test_partial_summary_unranked(study) -> None:
             response = await client.get("/api/results", params=params)
             row = response.json()["rows"][0]
             assert (row["value"], row["occurrences"], row["rank"]) == (0, 4, None)
+
+    asyncio.run(verify())
+
+
+def test_unknown_requirements_and_preferences(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        rule = {
+            "metric": {"measure": {"key": "sunshine_hours"}, "statistic": {}},
+            "operator": ">",
+            "target": 0,
+            "importance": "mandatory",
+        }
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results", params={"rules": json.dumps([rule])})
+            assert response.json()["counts"]["insufficient"] == {"cells": 1, "towns": 2}
+            assert response.json()["rows"] == []
+            rule["importance"] = "critical"
+            response = await client.get("/api/results", params={"rules": json.dumps([rule])})
+            town = response.json()["rows"][0]
+            assert town["assessment"]["status"] == "eligible"
+            assert town["preference_rank"] is None
+            assert town["assessment"]["score"] is None
+
+    asyncio.run(verify())
+
+
+def test_sort_does_not_change_preference_ranks(study, monkeypatch) -> None:
+    directory = study.cache / "discovery-europe-no-fr-es-december"
+    other = "ecmwf_ifs:o1280:656:58"
+    with (directory / "cells.csv").open("a") as out:
+        out.write(f"{other},Other,43.83128,7.897\n")
+    with (directory / "evidence.csv").open("a") as out:
+        out.write(f"100,Another,43.82,7.9,IT,PPL,{other},1,matched\n")
+
+    def read(_cache, locations, periods, measures):
+        return {
+            (loc.location_id, p, m): Reading(1 if loc.location_id == other else 2, p.days, 0, 0, 0)
+            for loc in locations
+            for p in set(periods)
+            for m in measures
+        }
+
+    monkeypatch.setattr("sunward.features.explorer.adapters.study.observe", read)
+
+    async def verify() -> None:
+        app = build_app(study)
+        first = {"metric": {"measure": {}, "statistic": {}}, "operator": ">=", "target": 2, "importance": "high"}
+        second = {**first, "operator": "<", "importance": "low"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+
+            async def order(sort):
+                response = await client.get("/api/results", params={"rules": json.dumps([first, second]), "sort": sort})
+                return [(r["name"], r["preference_rank"], r["assessment"]["score"]) for r in response.json()["rows"]]
+
+            assert await order("preference") == [("Sanremo", 1, 75), ("Seborga", 1, 75), ("Another", 2, 25)]
+            first["importance"], second["importance"] = "low", "high"
+            assert await order("preference") == [("Another", 1, 75), ("Sanremo", 2, 25), ("Seborga", 2, 25)]
+            assert await order("rank") == [("Sanremo", 2, 25), ("Seborga", 2, 25), ("Another", 1, 75)]
 
     asyncio.run(verify())

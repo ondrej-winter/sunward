@@ -104,3 +104,20 @@ if (process.env.SUNWARD_STUDY) {
     await expect(row).toContainText('Population deviation')
   })
 }
+
+if (process.env.SUNWARD_STUDY) {
+  test('judge an annual rule and inspect near misses',async ({page})=>{
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByText('Rules and preferences',{exact:true}).click({timeout:3000})
+    await page.getByRole('button',{name:'Add rule'}).click()
+    await page.getByRole('button',{name:'Apply rules'}).click()
+    await expect(page.getByText('5,909 towns',{exact:true})).toBeVisible({timeout:60000})
+    await page.getByRole('button',{name:/Near misses/}).click()
+    await page.getByLabel('Find a town').fill('Sanremo')
+    const row=page.getByRole('row',{name:/Sanremo/})
+    await row.getByText('Why this result').click()
+    await expect(row).toContainText('Failed')
+    await expect(row).toContainText('44.44%')
+  })
+}
