@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T04. The owner confirmed the stack below for planning.
+**Next action** — T05. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -163,17 +163,26 @@ separate-coverage error in the isolated API test.
 M · CP1 identities · R3, R16, AC2 · Catalogue adapter, area controls, preferences,
 [GeoNames probe](../../scripts/probe_geonames_cells.py), `climate/grid.py`.
 
-- [ ] `T04` — Reuse the probe's matching logic in importable code and retain its CLI.
-  - [ ] `T04-A` — Index the full dated European populated-place catalogue by ID,
+- [x] `T04` — Reuse the probe's matching logic in importable code and retain its CLI.
+  - [x] `T04-A` — Index the full dated European populated-place catalogue by ID,
     name, country, feature code and point. Search by name and disambiguate by
     country and coordinates. Attribute GeoNames CC BY 4.0.
     Record hashes, date, archive bounds, grid and 25 km cutoff. Show unmatched
     reasons. Apply Europe, country or supplied bounds and FR/ES exclusions
     including islands to towns before selecting distinct cells.
-  - [ ] `T04-V` — Exercise duplicate names, cross-border cells, excluded islands,
+  - [x] `T04-V` — Exercise duplicate names, cross-border cells, excluded islands,
     out-of-bounds towns and centres, and cutoff edges. Persist changed defaults
     in SQLite. Override once and reopen a fresh query. Reproduce CP1 IDs using
     the original defaults. T13 connects bounds to the live viewport.
+
+**T04 evidence · December 22.** The refactored probe produced byte-identical
+scope JSON and evidence CSV. Matching from the dated inputs reproduced
+all 78,639 ID/cell/status triples, including 77,099 matches. The full
+offline API comparison passed with SUNWARD_GEONAMES set. Unit checks cover
+shared cross-border cells, islands, duplicates, cutoff and bounds. Chromium
+verified inclusion, default changes, reload and visible unmatched reasons
+in an isolated workspace. All five browser cases passed. T13 still owns
+the map's Apply action.
 
 ### T05 · Preview and apply stays
 

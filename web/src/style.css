@@ -65,3 +65,13 @@ meter::-webkit-meter-optimum-value { background: var(--sea) }
   :is(th,td):nth-child(2) { width: 36% }
   meter { display: none }
 }
+.area { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1.25rem; font-size: .9rem; margin-top: 1rem }
+.area details[open] { flex: 1 1 100%; padding: 1rem; background: white; border: 1px solid var(--line); border-radius: .6rem }
+.area small { overflow-wrap: anywhere }
+summary, a { color: var(--sea); cursor: pointer; font-weight: 580 }
+.geography { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 1rem; margin-top: 1rem }
+.geography label { display: grid }
+.geography select { width: 100%; height: 10rem }
+.geography option { padding: .3rem }
+.primary { background: var(--sea); color: white }
+.credit { font-size: .8rem }

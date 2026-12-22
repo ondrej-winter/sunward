@@ -1,21 +1,25 @@
-"""Read the pinned discovery study through the existing climate adapters."""
+"""Resolve a geography into native cells and rank existing December observations."""
 
 from __future__ import annotations
 
-import csv
 import json
+from collections import Counter
+from itertools import islice
 from typing import TYPE_CHECKING
 
 from sunward.features.climate.adapters.history import calendar_windows, compare_history
 from sunward.features.climate.adapters.shortlist import read_shortlist
-from sunward.features.climate.domain import Thresholds
-from sunward.features.climate.grid import IFS_GRID
-from sunward.features.explorer.application import CellResult, Results, Town
+from sunward.features.climate.domain import Location, Thresholds
+from sunward.features.climate.grid import IFS_GRID, IfsCell
+from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
+from sunward.features.explorer.application import CellResult, Results
+from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from sunward.features.climate.adapters.cache import ParquetCache
+    from sunward.features.explorer.domain import Area, Town
 
 REVISION = "tuks-ifs-observed-2026-12-17"
 ENDPOINT = "https://meteo.tuks.cz/v1/archive"
@@ -24,42 +28,84 @@ ENDPOINT = "https://meteo.tuks.cz/v1/archive"
 class DecemberStudy:
     """Resolve the December catalogue and validated grid binding."""
 
-    def __init__(self, cache: ParquetCache, root: Path) -> None:
+    def __init__(self, cache: ParquetCache, root: Path, geonames: Path | None, vintage: str) -> None:
         self.cache = cache
-        self.cells = root / "cells.csv"
-        self.towns = root / "evidence.csv"
+        self.root = root
+        self.geonames = geonames
+        self.vintage = vintage
+        self.files = (
+            (geonames / "cities500.zip", geonames / "countryInfo.txt")
+            if geonames
+            else (root / "evidence.csv", root / "cells.csv")
+        )
         self.marker = cache.directory / "grid-archive.json"
+        self._catalogue: Catalogue | None = None
+        self._stamp: tuple[int, ...] = ()
 
     def generation(self) -> tuple[int, ...]:
         """Track atomic publishes by directory timestamp and the source files."""
-        files = self.cache.directory, self.cells, self.towns, self.marker
-        if not all(path.exists() for path in files):
-            msg = "Missing the December grid or town catalogue. Check the cache directory and dataset."
+        if not all(path.exists() for path in self.files):
+            msg = "Missing the town catalogue. Check the GeoNames directory or the December study."
             raise ValueError(msg)
-        if json.loads(self.marker.read_text()) != {"source": ENDPOINT, "grid": IFS_GRID, "archive_revision": REVISION}:
+        if self.marker.exists() and json.loads(self.marker.read_text()) != {
+            "source": ENDPOINT,
+            "grid": IFS_GRID,
+            "archive_revision": REVISION,
+        }:
             msg = "This weather source or revision differs from the December study. Its coverage is separate."
             raise ValueError(msg)
-        return tuple(path.stat().st_mtime_ns for path in files)
+        if not self.marker.exists() and self.cache.files():
+            msg = "Missing grid binding. Select a compatible IFS dataset."
+            raise ValueError(msg)
+        return tuple(
+            path.stat().st_mtime_ns if path.exists() else 0 for path in (*self.files, self.marker, self.cache.directory)
+        )
 
-    def read(self) -> dict[int, Results]:
-        """Read both windows once, retaining a compact summary per cell."""
-        with self.towns.open(encoding="utf-8", newline="") as stream:
-            towns = [
-                Town(
-                    r["location_id"],
-                    r["name"],
-                    r["country_code"],
-                    r["cell_id"],
-                    float(r["latitude"]),
-                    float(r["longitude"]),
-                )
-                for r in csv.DictReader(stream)
-                if r["status"] == "matched"
-            ]
-        towns.sort(key=lambda t: (t.name.casefold(), t.id))
+    def catalogue(self) -> Catalogue:
+        """Reuse matching decisions until catalogue files change."""
+        stamp = tuple(f.stat().st_mtime_ns for f in self.files)
+        if self._catalogue is None or stamp != self._stamp:
+            data = full(self.geonames, self.vintage) if self.geonames else evidence(self.root)
+            data.towns.sort(key=lambda t: (t.name.casefold(), t.id))
+            self._catalogue = data
+            self._stamp = stamp
+        return self._catalogue
+
+    def _locations(self, towns: list[Town]) -> list[Location]:
+        if not self.geonames:
+            points = {p.location_id: p for p in read_shortlist(self.root / "cells.csv")}
+            if set(points) != {t.cell for t in self.catalogue().towns if t.status == "matched"}:
+                msg = "Town evidence and grid catalogue disagree. Restore the matching study files."
+                raise ValueError(msg)
+            return [points[key] for key in sorted({t.cell for t in towns})]
+        unique = {t.cell: t for t in towns}
+        return [Location(key, key, *IfsCell.nearest(t.latitude, t.longitude).centre) for key, t in unique.items()]
+
+    def find(self, name: str) -> list[Town]:
+        """Return at most 25 matching names including unavailable places."""
+        needle = name.strip().casefold()
+        return list(islice((t for t in self.catalogue().towns if needle in t.name.casefold()), 25))
+
+    def validate(self, area: Area) -> None:
+        """Validate the entire geography before accepting defaults."""
+        data = self.catalogue()
+        if set(area.countries + area.excluded) - set(data.countries) - set(DEFAULT_EXCLUSIONS):
+            msg = "Unknown country code."
+            raise ValueError(msg)
+        if data.metadata["restricted"] and not set(DEFAULT_EXCLUSIONS).issubset(area.excluded):
+            msg = "Use --geonames with the full catalogue to include France or Spain."
+            raise ValueError(msg)
+
+    def read(self, area: Area) -> dict[int, Results]:
+        """Apply town exclusions before aggregating and ranking cells."""
+        self.validate(area)
+        data = self.catalogue()
+        selected = [t for t in data.towns if area.contains(t)]
+        towns = [t for t in selected if t.status == "matched"]
+        unmatched = dict(Counter(t.status for t in selected if t.status != "matched"))
         groups = compare_history(
             self.cache,
-            read_shortlist(self.cells),
+            self._locations(towns),
             calendar_windows(2025, [9, 5]),
             Thresholds(),
             "pleasant-winter-days",
@@ -73,8 +119,7 @@ class DecemberStudy:
                 cells[row.location.location_id] = CellResult(
                     metric.value, row.rank, metric.valid_days, metric.eligible_periods, row.zero_daylight_days
                 )
-            if set(cells) != {town.cell for town in towns}:
-                msg = "Town evidence and grid catalogue disagree. Restore the matching study files."
-                raise ValueError(msg)
-            windows[group.expected_periods] = Results(towns, cells, sum(c.rank is not None for c in cells.values()))
+            windows[group.expected_periods] = Results(
+                towns, cells, sum(c.rank is not None for c in cells.values()), unmatched, data.metadata, data.countries
+            )
         return windows

@@ -7,41 +7,14 @@ import sys
 from argparse import ArgumentParser
 from collections import Counter
 from contextlib import nullcontext
-from hashlib import file_digest
-from io import TextIOWrapper
 from math import isfinite
 from pathlib import Path
 from statistics import median, quantiles
-from zipfile import ZipFile
 
+from sunward.features.climate.adapters.geonames import ARCHIVE_BOUNDS, EVIDENCE_COLUMNS, digest, european_codes, matches
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.domain import IFS_MODEL, MODEL
-from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
-
-ARCHIVE_BOUNDS = (27, -32, 82, 60)
-EVIDENCE_COLUMNS = (*COLUMNS, "country_code", "feature_code", "cell_id", "distance_km", "status")
-
-
-def _european_codes(path: Path) -> set[str]:
-    with path.open(encoding="utf-8") as handle:
-        rows = csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t")
-        return {row[0] for row in rows if row and row[8] == "EU"}
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as handle:
-        return file_digest(handle, "sha256").hexdigest()
-
-
-def _in_archive(latitude: float, longitude: float) -> bool:
-    south, west, north, east = ARCHIVE_BOUNDS
-    return south <= latitude < north and west <= longitude < east
-
-
-def _match_status(cell: Era5Cell | IfsCell, distance: float, cutoff: float) -> str:
-    if not _in_archive(*cell.centre):
-        return "cell_outside_archive"
-    return "over_distance_cutoff" if distance > cutoff else "matched"
+from sunward.features.climate.grid import Era5Cell, IfsCell
 
 
 def _match_towns(
@@ -50,12 +23,8 @@ def _match_towns(
     cells: Counter[Era5Cell | IfsCell] = Counter()
     unmatched: Counter[str] = Counter()
     distances = []
-    cell_type = grid_cell_type(model)
     towns_csv, evidence_csv = outputs
     with (
-        ZipFile(path) as archive,
-        archive.open("cities500.txt") as stream,
-        TextIOWrapper(stream, encoding="utf-8") as handle,
         towns_csv.open("x", encoding="utf-8", newline="") if towns_csv is not None else nullcontext() as output,
         evidence_csv.open("x", encoding="utf-8", newline="") if evidence_csv is not None else nullcontext() as evidence,
     ):
@@ -65,29 +34,18 @@ def _match_towns(
             writer.writerow(COLUMNS)
         if evidence_writer is not None:
             evidence_writer.writerow(EVIDENCE_COLUMNS)
-        for town in csv.reader(handle, delimiter="\t"):
-            if town[6] != "P" or town[8] not in countries:
-                continue
-            latitude, longitude = float(town[4]), float(town[5])
-            location = (town[0], town[1], latitude, longitude)
-            metadata = (town[8], town[7])
-            if not _in_archive(latitude, longitude):
-                unmatched["outside_archive"] += 1
-                if evidence_writer is not None:
-                    evidence_writer.writerow((*location, *metadata, "", "", "outside_archive"))
-                continue
-            cell = cell_type.nearest(latitude, longitude)
-            distance = cell.distance_km(latitude, longitude)
-            status = _match_status(cell, distance, cutoff)
-            if status == "matched":
-                cells[cell] += 1
-                distances.append(distance)
+        for match in matches(path, countries, cutoff, model):
+            if match.cell and match.distance is not None and match.status == "matched":
+                cells[match.cell] += 1
+                distances.append(match.distance)
             else:
-                unmatched[status] += 1
-            if writer is not None and status != "cell_outside_archive":
-                writer.writerow(location)
+                unmatched[match.status] += 1
+            if writer is not None and match.cell and match.status != "cell_outside_archive":
+                writer.writerow(match.point)
             if evidence_writer is not None:
-                evidence_writer.writerow((*location, *metadata, cell.cell_id, round(distance, 3), status))
+                centre = match.cell.cell_id if match.cell else ""
+                distance = round(match.distance, 3) if match.distance is not None else ""
+                evidence_writer.writerow((*match.point, match.country, match.feature, centre, distance, match.status))
     return cells, unmatched, distances
 
 
@@ -125,15 +83,15 @@ def main() -> None:
     outputs = [path.resolve() for path in (args.cells_csv, args.towns_csv, args.evidence_csv) if path is not None]
     if len(set(outputs)) != len(outputs) or any(output.exists() for output in outputs):
         parser.error("Choose distinct output paths that do not already exist.")
-    countries = (_european_codes(args.country_info) | set(args.include_country)) - set(args.exclude_country)
+    countries = (european_codes(args.country_info) | set(args.include_country)) - set(args.exclude_country)
     cells, unmatched, distances = _match_towns(
         args.cities, countries, args.max_distance_km, args.model, (args.towns_csv, args.evidence_csv)
     )
     if args.cells_csv is not None:
         _write_cells(args.cells_csv, cells, args.model)
     report = {
-        "cities_sha256": _sha256(args.cities),
-        "country_info_sha256": _sha256(args.country_info),
+        "cities_sha256": digest(args.cities),
+        "country_info_sha256": digest(args.country_info),
         "country_codes": sorted(countries),
         "model": args.model,
         "archive_bounds": ARCHIVE_BOUNDS,

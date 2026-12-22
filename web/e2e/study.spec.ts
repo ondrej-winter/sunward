@@ -46,6 +46,27 @@ if (process.env.SUNWARD_STUDY) {
     await page.setViewportSize({width:390,height:844})
     await page.screenshot({path:'test-results/phone.png'})
     expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390)
+    await field.fill('Verkhniy Tagil')
+    await expect(page.getByText(/Verkhniy Tagil.*cell outside archive/i)).toBeVisible({timeout:2000})
+    await field.fill('Uncatalogued-town-0000')
+    await expect(page.getByText(/not in the available catalogue/i)).toBeVisible({timeout:2000})
     expect(errors).toEqual([])
+  })
+}
+
+if (process.env.SUNWARD_GEONAMES) {
+  test('apply countries to this search and persist exclusions separately', async ({page}) => {
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByText('Search area',{exact:true}).click({timeout:30000})
+    await page.getByLabel('Countries to include').selectOption(['FR'])
+    await page.getByLabel('Countries to exclude').selectOption(['ES'])
+    await page.getByRole('button',{name:'Apply area'}).click()
+    await expect(page.getByText('France · Excluding Spain')).toBeVisible({timeout:30000})
+    await page.getByText('Search area',{exact:true}).click()
+    await page.getByRole('button',{name:'Save exclusions as defaults'}).click()
+    await expect(page.getByText('Default exclusions saved.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Europe · Excluding Spain')).toBeVisible({timeout:30000})
   })
 }

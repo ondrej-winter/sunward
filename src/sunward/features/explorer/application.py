@@ -10,17 +10,7 @@ from uuid import uuid4
 if TYPE_CHECKING:
     from collections.abc import Hashable
 
-
-@dataclass(frozen=True, slots=True)
-class Town:
-    """One catalogue identity mapped to a native grid cell."""
-
-    id: str
-    name: str
-    country: str
-    cell: str
-    latitude: float
-    longitude: float
+    from sunward.features.explorer.domain import Area, Town
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +31,9 @@ class Results:
     towns: list[Town]
     cells: dict[str, CellResult]
     ranked: int
+    unmatched: dict[str, int]
+    catalogue: dict[str, object]
+    countries: list[str]
 
 
 class Study(Protocol):
@@ -50,7 +43,15 @@ class Study(Protocol):
         """Identify changes to source, catalogue or published observations."""
         ...
 
-    def read(self) -> dict[int, Results]:
+    def validate(self, area: Area) -> None:
+        """Reject unavailable country choices."""
+        ...
+
+    def find(self, name: str) -> list[Town]:
+        """Resolve names independently of candidate filters."""
+        ...
+
+    def read(self, area: Area) -> dict[int, Results]:
         """Aggregate the two windows together."""
         ...
 
@@ -65,13 +66,13 @@ class Searches:
         self._windows: dict[int, Results] = {}
         self._id = ""
 
-    def window(self, years: int) -> tuple[str, Results]:
+    def window(self, years: int, area: Area) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
         with self._lock:
-            generation = self.study.generation()
+            generation = (self.study.generation(), area)
             if generation != self._generation:
-                windows = self.study.read()
-                if self.study.generation() != generation:
+                windows = self.study.read(area)
+                if self.study.generation() != generation[0]:
                     msg = "Weather data changed during analysis. Retry the search."
                     raise ValueError(msg)
                 self._windows = windows

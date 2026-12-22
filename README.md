@@ -45,6 +45,21 @@ URL. Stop with Control-C. Use `--no-browser` for a manual launch or
 the app. By default the local cache is `.sunward-cache/` and the dataset
 is `ifs-europe-no-fr-es-december`. See `uv run sunward explore --help`.
 
+The December export supports the original filtered study. To change
+country exclusions freely, set `SUNWARD_GEONAMES` to a directory with
+the dated `cities500.zip` and `countryInfo.txt` files, or pass
+`--geonames DIRECTORY`. The app recognises the December 16, 2026 snapshot.
+Specify `--catalogue-date YYYY-MM-DD` for another snapshot. GeoNames
+populated places are matched by native IFS centre within 25 km.
+[Source and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
+
+Open **Search area** to include countries or change exclusions for this
+search. **Save exclusions as defaults** changes the starting exclusions
+for future searches. The personal database lives under
+`~/Library/Application Support/Sunward/` unless you pass `--workspace`.
+To test geography with the full catalogue, set `SUNWARD_GEONAMES` to its
+absolute path before running the browser suite.
+
 From `web/`, run `npm run typecheck`, `npm test`, `npm run build` and
 `npm run e2e`. Install the test browser once with `npx playwright install chromium`.
 The browser tests start their own Python server on port 18765. From the

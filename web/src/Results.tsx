@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search, Sun } from 'lucide-react'
 
+import { Area, MissingTown, type Geography } from './Area'
+
 interface Town {
+  latitude:number
+  longitude:number
   id: string
   name: string
   country: string
@@ -12,7 +16,7 @@ interface Town {
   occurrences: number
   zero_daylight: number
 }
-interface Page {
+interface Page extends Geography {
   total: number
   cells: number
   ranked: number
@@ -30,7 +34,7 @@ function TownTable({ rows, years }: {rows: Town[], years: number}) {
     <tbody>{rows.map(town => <tr key={town.id}>
       <td>{town.rank ?? '—'}</td>
       <td><strong>{town.name}</strong> <span className="country">{town.country}</span>
-        <small>Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
+        <small>{town.latitude?.toFixed(3)}°, {town.longitude?.toFixed(3)}° · Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
       </td>
       <td>
         <span className="measure">
@@ -51,7 +55,11 @@ export function Results() {
   const [offset, setOffset] = useState(0)
   const [attempt, retry] = useState(0)
   const [data, setData] = useState<{query:string, result?:Page, error?:string}>()
-  const query = new URLSearchParams({years:String(years), name, sort, offset:String(offset), limit:String(pageSize)}).toString()
+  const [area, setArea] = useState<{countries:string[],excluded:string[]}>()
+  const params = new URLSearchParams({years:String(years), name, sort, offset:String(offset), limit:String(pageSize)})
+  area?.countries.forEach(code=>params.append('country',code))
+  if (area) (area.excluded.length ? area.excluded : ['']).forEach(code=>params.append('exclude',code))
+  const query = params.toString()
   useEffect(() => {
     const controller = new AbortController()
     async function read() {
@@ -73,7 +81,7 @@ export function Results() {
     <div className="toolbar">
       <div>
         <h1>December in Europe</h1>
-        <p>Excluding France and Spain · ECMWF IFS historical estimates</p>
+        <p>ECMWF IFS historical estimates</p>
       </div>
       <div className="switch" role="group" aria-label="Observation window">
         {[9,5].map(n => <button key={n} aria-pressed={years===n} onClick={() => {
@@ -81,6 +89,9 @@ export function Results() {
         }}>{2026-n}–2025</button>)}
       </div>
     </div>
+    {page?.catalogue && <Area page={page} countries={area?.countries??[]} onApply={(countries,excluded)=>{
+      setOffset(0); setArea({countries,excluded})
+    }}/>}
     <div className="definition">
       <Sun size={21} aria-hidden /> <strong>Pleasant winter day</strong>
       <span>≥ 50% of daylight sunny</span><span>High ≥ 15 °C</span><span>Rain &lt; 1 mm</span>
@@ -109,8 +120,9 @@ export function Results() {
             <button aria-label="Next page" disabled={offset+pageSize>=page.total} onClick={() => setOffset(offset+pageSize)}><ChevronRight size={17}/></button>
           </div>
         </div>
-        {page.rows.length ? <TownTable rows={page.rows} years={years} /> : <p>No towns match this name.</p>}
+        {page.rows.length ? <TownTable rows={page.rows} years={years} /> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
       </>}
     </section>
+    <p className="credit">Towns from <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells</p>
   </>
 }

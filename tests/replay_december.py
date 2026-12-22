@@ -3,6 +3,7 @@
 import asyncio
 import csv
 import json
+from os import getenv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -120,8 +121,9 @@ def test_real_status(offline) -> None:
     assert offline == []
 
 
-def test_web_replay(offline) -> None:
-    app = build_app(Settings())
+def test_web_replay(offline, tmp_path) -> None:
+    raw = getenv("SUNWARD_GEONAMES")
+    app = build_app(Settings(geonames=Path(raw) if raw else None, workspace=tmp_path))
 
     async def verify() -> None:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:

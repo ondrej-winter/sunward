@@ -8,6 +8,7 @@ from calendar import monthrange
 from dataclasses import asdict
 from datetime import date
 from functools import partial
+from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -303,7 +304,12 @@ def _write_json(report: object) -> None:
 def _explore(args: argparse.Namespace) -> int:
     from sunward.bootstrap.explorer import Settings, launch  # noqa: PLC0415 - keep browser imports off CLI paths
 
-    return launch(Settings(args.assets, args.cache_dir, args.dataset, args.port), browser=not args.no_browser)
+    return launch(
+        Settings(
+            args.assets, args.cache_dir, args.dataset, args.port, args.geonames, args.workspace, args.catalogue_date
+        ),
+        browser=not args.no_browser,
+    )
 
 
 def _explore_arguments(explore: argparse.ArgumentParser) -> None:
@@ -312,4 +318,12 @@ def _explore_arguments(explore: argparse.ArgumentParser) -> None:
     explore.add_argument("--dataset", default="ifs-europe-no-fr-es-december")
     explore.add_argument("--port", type=int, default=8765)
     explore.add_argument("--no-browser", action="store_true")
+    explore.add_argument(
+        "--geonames",
+        type=Path,
+        default=getenv("SUNWARD_GEONAMES"),
+        help="Directory with cities500.zip and countryInfo.txt.",
+    )
+    explore.add_argument("--catalogue-date", default="unspecified", help="GeoNames snapshot date (YYYY-MM-DD).")
+    explore.add_argument("--workspace", type=Path, default=Path.home() / "Library/Application Support/Sunward")
     explore.set_defaults(run=_explore)
