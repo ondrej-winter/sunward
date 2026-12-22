@@ -88,3 +88,29 @@ def test_snapshot_refresh(study) -> None:
             assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
 
     asyncio.run(verify())
+
+
+def test_date_preview_and_applied_dates(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            for query, period_days, occurrences in [
+                ("month=12&month=1&continuous=true", 496, 8),
+                ("month=1&month=12&part=1", 279, 9),
+                ("start=12-20&end=01-05&first=2021&last=2025", 68, 4),
+                ("start=02-29&end=02-29", 2, 2),
+                ("start=2024-02-29&end=2024-02-29&fixed=true", 1, 1),
+                ("month=12&month=1&month=2&continuous=true&first=2025&last=2025", 0, 0),
+            ]:
+                response = await client.get("/api/preview?" + query)
+                assert response.is_success
+                preview = response.json()
+                applied = (await client.get("/api/results?" + query)).json()
+                assert applied["calendar"] == preview
+                part = preview["groups"][preview["part"]]
+                assert part["days"] == period_days
+                assert len(part["periods"]) == occurrences
+            assert (await client.get("/api/preview?start=03-40&end=12-01")).is_error
+            assert (await client.get("/api/results?part=44")).is_error
+
+    asyncio.run(verify())

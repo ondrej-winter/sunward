@@ -75,3 +75,10 @@ summary, a { color: var(--sea); cursor: pointer; font-weight: 580 }
 .geography option { padding: .3rem }
 .primary { background: var(--sea); color: white }
 .credit { font-size: .8rem }
+.date-editor { font-size: .9rem; margin-top: 1rem }
+.date-editor[open] { background: white; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem }
+.inputs { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .8rem 0 }
+.inputs input:not([type=date],[type=checkbox]) { width: 5rem }
+.inputs button[aria-pressed=true] { color: white; background: var(--sea) }
+.preview { margin: 1rem 0 }
+.preview div { display: flex; flex-wrap: wrap; gap: .3rem 1rem }

@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T05. The owner confirmed the stack below for planning.
+**Next action** — T06. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -188,18 +188,25 @@ the map's Apply action.
 
 M · T04 scoped query · R4, R8, P1, AC3 · Explorer calendar, query and date editor.
 
-- [ ] `T05` — Share one UTC occurrence generator across preview, scoring and retrieval.
-  - [ ] `T05-A` — Support individual or multiple months, seasons, inclusive
+- [x] `T05` — Share one UTC occurrence generator across preview, scoring and retrieval.
+  - [x] `T05-A` — Support individual or multiple months, seasons, inclusive
     recurring ranges and fixed dates or intervals. Show effective dates,
     independent windows, expected counts, skipped leap endpoints and archive
     limits. Include only whole occurrences, label cross-year stays by end
     year and include February 29 inside a stay when present. Distinguish
     a fixed single occurrence from multi-year history.
     Default to alternatives. Require an unambiguous contiguous range for grouping.
-  - [ ] `T05-V` — Check AC3 in preview and query output. Expect 9/5 Decembers,
+  - [x] `T05-V` — Check AC3 in preview and query output. Expect 9/5 Decembers,
     8/4 winters and 8/4 end-year-labelled 17-day stays, no full winter in
     one year, two recurring leap days in nine years and one fixed 2024 leap
     day. Reject reversed fixed dates. Never silently clip a stay.
+
+**T05 evidence · December 22.** Eleven calendar cases and an API test comparing
+preview with applied effective periods passed, including AC3 boundaries.
+The full December API replay still matches. Six Chromium cases passed,
+including seasonal and recurring previews, leap-day skips, disabled
+invalid ranges and applying one fixed date. The last elapsed UTC day is
+a selection limit only. Actual coverage is reported independently.
 
 ### T06 · Define weather conditions and coverage
 

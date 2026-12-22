@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Hashable
 
     from sunward.features.explorer.domain import Area, Town
+    from sunward.features.explorer.domain.calendar import Occurrences
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +38,7 @@ class Results:
 
 
 class Study(Protocol):
-    """Provide one consistent read of both December windows."""
+    """Provide one consistent read of the requested intervals."""
 
     def generation(self) -> Hashable:
         """Identify changes to source, catalogue or published observations."""
@@ -51,8 +52,8 @@ class Study(Protocol):
         """Resolve names independently of candidate filters."""
         ...
 
-    def read(self, area: Area) -> dict[int, Results]:
-        """Aggregate the two windows together."""
+    def read(self, area: Area, groups: tuple[Occurrences, ...]) -> dict[Occurrences, Results]:
+        """Aggregate related windows together."""
         ...
 
 
@@ -63,19 +64,19 @@ class Searches:
         self.study = study
         self._lock = Lock()
         self._generation: Hashable | None = None
-        self._windows: dict[int, Results] = {}
+        self._windows: dict[Occurrences, Results] = {}
         self._id = ""
 
-    def window(self, years: int, area: Area) -> tuple[str, Results]:
+    def window(self, area: Area, groups: tuple[Occurrences, ...], selected: Occurrences) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
         with self._lock:
-            generation = (self.study.generation(), area)
+            generation = (self.study.generation(), area, groups)
             if generation != self._generation:
-                windows = self.study.read(area)
+                windows = self.study.read(area, groups)
                 if self.study.generation() != generation[0]:
                     msg = "Weather data changed during analysis. Retry the search."
                     raise ValueError(msg)
                 self._windows = windows
                 self._generation = generation
                 self._id = uuid4().hex
-            return f"{self._id}-{years}", self._windows[years]
+            return f"{self._id}-{groups.index(selected)}", self._windows[selected]
