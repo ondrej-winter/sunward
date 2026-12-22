@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T06. The owner confirmed the stack below for planning.
+**Next action** — T07. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -213,17 +213,25 @@ a selection limit only. Actual coverage is reported independently.
 M · T05 dates · R5, R7, AC4 · Measure editor, explorer aggregation,
 `climate/domain.py`, `climate/adapters/{analysis,archive}.py`.
 
-- [ ] `T06` — Register versioned measures with units, inputs, operators,
+- [x] `T06` — Register versioned measures with units, inputs, operators,
   aggregation, coverage and editable thresholds. Allow only known expressions.
-  - [ ] `T06-A` — Implement the complete [R5 table](../specs/interactive-climate-explorer-mvp-spec.md#what-counts-as-a-match)
+  - [x] `T06-A` — Implement the complete [R5 table](../specs/interactive-climate-explorer-mvp-spec.md#what-counts-as-a-match)
     using [existing predicates](../specs/european-climate-explorer-spec.md#metric-definitions).
     Include dry days, rain totals, temperature ranges and extremes, and
     same-day conjunctions. Count valid and expected days per measure. Keep
     missing dates, missing inputs, zero daylight and real zero distinct.
-  - [ ] `T06-V` — Check each measure with hand-calculated totals, unit conversions
+  - [x] `T06-V` — Check each measure with hand-calculated totals, unit conversions
     and exact boundaries before rounding. Replay AC4 including split-day failure,
     0.9 vs 1 mm and missing or duplicate hourly readings. Require 24 verified
     UTC hours for IFS extrema. Preserve independent rainfall and ERA5 CLI results.
+
+**T06 evidence · December 22.** All 17 initial measures passed known totals.
+The daily test covered 50%, 15 °C, 0.9 vs 1 mm and conditions on separate
+days. The CLI suite covers incomplete and duplicate hourly extrema alongside
+valid rain. All 150 Python tests passed at 95.71% coverage. Full API
+replay still matched. Seven Chromium cases passed, including switching
+to precipitation and adding a custom fourth condition. T07 adds the
+longest-run measure on its own sunshine sample.
 
 ### T07 · Inspect reliability by occurrence
 

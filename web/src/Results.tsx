@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search, Sun } from 'lucide-react'
+import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 
 import { Area, MissingTown, type Geography } from './Area'
 
 import { DateEditor, datesQuery, initial, title, type Calendar } from './Dates'
 
+import {configured, MeasureEditor, useRegistry, type Measure} from './Measures'
+
 interface Town {
+  missing_dates:number
+  missing_inputs:number
   latitude:number
   longitude:number
   id: string
@@ -28,11 +32,11 @@ interface Page extends Geography {
 const pageSize = 30
 const number = (n: number) => n.toLocaleString('en-GB')
 
-function TownTable({ rows, years,days }: {rows: Town[], years: number,days:number}) {
+function TownTable({ rows, years,days,label,unit }: {rows: Town[], years: number,days:number,label:string,unit:string}) {
   return <table>
     <thead><tr>
       <th>Cell rank</th><th>Town</th>
-      <th>Mean pleasant days</th><th>Coverage</th>
+      <th>Mean · {label} ({unit})</th><th>Coverage</th>
     </tr></thead>
     <tbody>{rows.map(town => <tr key={town.id}>
       <td>{town.rank ?? '—'}</td>
@@ -41,12 +45,15 @@ function TownTable({ rows, years,days }: {rows: Town[], years: number,days:numbe
       </td>
       <td>
         <span className="measure">
-          <meter min={0} max={Math.max(1,days/Math.max(1,years))} value={town.value ?? 0} aria-hidden />
+          {unit==='days' && town.value!==null && <meter min={0} max={Math.max(1,days/Math.max(1,years))} value={town.value ?? 0} aria-hidden />}
           {town.value?.toFixed(2) ?? 'Unavailable'}
         </span>
-        {town.rank === null && <small>{town.zero_daylight ? 'Zero daylight' : 'Missing inputs'} · Unranked</small>}
+        {town.rank === null && <small>{years?'Incomplete':'No complete stay'} · Unranked</small>}
       </td>
-      <td>{town.occurrences}/{years} stays<small>{town.days}/{days} days</small></td>
+      <td>{town.occurrences}/{years} stays<small>{town.days}/{days} days</small>
+        {!!town.missing_dates && <small>{town.missing_dates} missing dates</small>}
+        {!!town.missing_inputs && <small>{town.missing_inputs} days missing inputs</small>}
+        {!!town.zero_daylight && <small>{town.zero_daylight} days with zero daylight</small>}</td>
     </tr>)}</tbody>
   </table>
 }
@@ -61,7 +68,12 @@ export function Results() {
   const [attempt, retry] = useState(0)
   const [data, setData] = useState<{query:string, result?:Page, error?:string}>()
   const [area, setArea] = useState<{countries:string[],excluded:string[]}>()
+  const {registry,failed,reload} = useRegistry()
+  const [measure,setMeasure] = useState<Measure>()
+  const current=measure ?? (registry && configured(registry,'pleasant_winter_days'))
+  const definition=current && registry?.definitions[current.key]
   const params=datesQuery(dates)
+  if(measure) params.set('measure',JSON.stringify(measure))
   for(const [k,v] of Object.entries({name,sort,offset,limit:pageSize,part})) params.set(k,String(v))
   area?.countries.forEach(code=>params.append('country',code))
   if (area) (area.excluded.length ? area.excluded : ['']).forEach(code=>params.append('exclude',code))
@@ -100,10 +112,8 @@ export function Results() {
     {page?.catalogue && <Area page={page} countries={area?.countries??[]} onApply={(countries,excluded)=>{
       setOffset(0); setArea({countries,excluded})
     }}/>}
-    <div className="definition">
-      <Sun size={21} aria-hidden /> <strong>Pleasant winter day</strong>
-      <span>≥ 50% of daylight sunny</span><span>High ≥ 15 °C</span><span>Rain &lt; 1 mm</span>
-    </div>
+    {failed && <button onClick={reload}>Reload weather measures</button>}
+    {current && registry && <MeasureEditor registry={registry} current={current} apply={m=>{setOffset(0);setMeasure(m)}}/>}
     <section aria-label="Search results">
       <div className="toolbar">
         <label><Search size={17} aria-hidden />
@@ -115,7 +125,7 @@ export function Results() {
         </select></label>}
         <label><ArrowDownWideNarrow size={17} aria-hidden />
           <select aria-label="Sort results" value={sort} onChange={event => { setOffset(0); setSort(event.target.value) }}>
-            <option value="rank">Most pleasant days</option>
+            <option value="rank">Highest mean</option>
             <option value="name">Town name</option>
           </select>
         </label>
@@ -131,7 +141,7 @@ export function Results() {
             <button aria-label="Next page" disabled={offset+pageSize>=page.total} onClick={() => setOffset(offset+pageSize)}><ChevronRight size={17}/></button>
           </div>
         </div>
-        {page.rows.length ? <TownTable rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
+        {page.rows.length ? <TownTable label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
       </>}
     </section>
     <p className="credit">Towns from <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells</p>

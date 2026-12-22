@@ -6,15 +6,17 @@ import json
 from collections import Counter
 from dataclasses import replace
 from itertools import islice
+from math import fsum
 from typing import TYPE_CHECKING
 
-from sunward.features.climate.adapters.analysis import aggregate_windows
 from sunward.features.climate.adapters.shortlist import read_shortlist
-from sunward.features.climate.domain import Location, Thresholds
+from sunward.features.climate.domain import Location
 from sunward.features.climate.grid import IFS_GRID, IfsCell
 from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
+from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
+from sunward.features.explorer.domain.measures import Measure, Reading
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,31 +100,35 @@ class DecemberStudy:
             msg = "Use --geonames with the full catalogue to include France or Spain."
             raise ValueError(msg)
 
-    def read(self, area: Area, groups: tuple[Occurrences, ...]) -> dict[Occurrences, Results]:
+    def read(self, area: Area, groups: tuple[Occurrences, ...], measure: Measure) -> dict[Occurrences, Results]:
         """Apply town exclusions before aggregating and ranking cells."""
         self.validate(area)
         data = self.catalogue()
         selected = [t for t in data.towns if area.contains(t)]
         towns = [t for t in selected if t.status == "matched"]
         unmatched = dict(Counter(t.status for t in selected if t.status != "matched"))
-        measured = aggregate_windows(
-            self.cache, [list(g.periods) for g in groups], self._locations(towns), Thresholds()
-        )
+        locations = self._locations(towns)
+        measured = observe(self.cache, locations, [p for g in groups for p in g.periods], (measure,))
         windows = {}
-        for index, group in enumerate(groups):
-            cells = {}
-            for key in {t.cell for t in towns}:
-                row = measured.get((index, key))
-                if row is None:
-                    cells[key] = CellResult(None, None, 0, 0, 0)
-                else:
-                    metric = row.metrics["pleasant_winter_days"]
-                    cells[key] = CellResult(
-                        metric.value, None, metric.valid_days, metric.eligible_periods, row.zero_daylight_days
-                    )
+        for group in groups:
+            cells = {loc.location_id: _cell(loc.location_id, group, measure, measured) for loc in locations}
             ranked = _rank(cells, len(group.periods))
             windows[group] = Results(towns, cells, ranked, unmatched, data.metadata, data.countries)
         return windows
+
+
+def _cell(key: str, group: Occurrences, measure: Measure, measured: Observations) -> CellResult:
+    rows = [measured.get((key, p, measure)) or Reading(None, 0, p.days, 0, 0) for p in group.periods]
+    values = [row.value for row in rows if row.value is not None]
+    return CellResult(
+        fsum(values) / len(values) if values else None,
+        None,
+        sum(t.valid for t in rows),
+        len(values),
+        sum(t.zero_daylight for t in rows),
+        sum(t.missing_dates for t in rows),
+        sum(t.missing_inputs for t in rows),
+    )
 
 
 def _rank(cells: dict[str, CellResult], expected: int) -> int:

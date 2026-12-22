@@ -70,3 +70,21 @@ if (process.env.SUNWARD_GEONAMES) {
     await expect(page.getByText('Europe · Excluding Spain')).toBeVisible({timeout:30000})
   })
 }
+
+if (process.env.SUNWARD_STUDY) {
+  test('apply a period measure and edit a same-day conjunction',async ({page})=>{
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByText('Weather measure',{exact:true}).click({timeout:3000})
+    await page.getByLabel('Period measure').selectOption('precipitation_mm')
+    await page.getByRole('button',{name:'Apply measure'}).click()
+    await expect(page.getByRole('columnheader',{name:/Precipitation.*mm/})).toBeVisible({timeout:40000})
+    await page.getByText('Weather measure',{exact:true}).click()
+    await page.getByLabel('Period measure').selectOption('combined_days')
+    await page.getByRole('button',{name:'Add condition'}).click()
+    await page.getByLabel('Daily field 4').selectOption('low')
+    await page.getByLabel('Threshold 4').fill('8')
+    await page.getByRole('button',{name:'Apply measure'}).click()
+    await expect(page.getByText('Daily low ≥ 8 °C')).toBeVisible()
+  })
+}

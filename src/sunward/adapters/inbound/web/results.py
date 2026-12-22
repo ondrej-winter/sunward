@@ -5,13 +5,16 @@ from http import HTTPStatus
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 
 from sunward.adapters.inbound.web.calendar import DateQuery
 from sunward.adapters.inbound.web.calendar import router as calendar_router
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
+from sunward.features.explorer.domain.measures import DEFINITIONS, FIELDS, OPERATORS, Measure
+
+MEASURE = TypeAdapter(Measure)
 
 
 class Defaults(BaseModel):
@@ -27,6 +30,7 @@ class ListQuery(DateQuery):
     limit: int = Field(default=30, ge=1, le=500)
     sort: Literal["rank", "name"] = "rank"
     name: str = ""
+    measure: str = "{}"
     exclude: list[str] | None = None
     country: list[str] = Field(default_factory=list)
     bounds: list[float] = Field(default_factory=list)
@@ -36,6 +40,10 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
     """Create the list endpoint."""
     router = APIRouter()
     router.include_router(calendar_router)
+
+    @router.get("/api/measures")
+    def measures() -> dict[str, object]:
+        return {"definitions": DEFINITIONS, "fields": FIELDS, "operators": OPERATORS}
 
     @router.get("/api/defaults")
     def defaults() -> Defaults:
@@ -65,10 +73,11 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
         try:
             exclusions = workspace.exclusions() if exclude is None else tuple(sorted(set(exclude) - {""}))
             area = Area(exclusions, tuple(q.country), tuple(q.bounds))
-            key, window = searches.window(area, calendar.batch, calendar.groups[calendar.part])
+            measure = MEASURE.validate_json(q.measure)
+            key, window = searches.window(area, calendar.batch, measure, calendar.groups[calendar.part])
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
-        return _page(q, key, area, window) | {"calendar": calendar.response()}
+        return _page(q, key, area, window) | {"calendar": calendar.response(), "measure": asdict(measure)}
 
     return router
 

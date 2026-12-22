@@ -82,3 +82,5 @@ summary, a { color: var(--sea); cursor: pointer; font-weight: 580 }
 .inputs button[aria-pressed=true] { color: white; background: var(--sea) }
 .preview { margin: 1rem 0 }
 .preview div { display: flex; flex-wrap: wrap; gap: .3rem 1rem }
+form > button, form > label { margin: .7rem 0; width: fit-content; max-width: 100% }
+form > label { flex-wrap: wrap }

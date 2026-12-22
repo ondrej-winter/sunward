@@ -114,3 +114,22 @@ def test_date_preview_and_applied_dates(study) -> None:
             assert (await client.get("/api/results?part=44")).is_error
 
     asyncio.run(verify())
+
+
+def test_measure_options_and_user_expression(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/measures")
+            assert response.is_success
+            assert response.json()["definitions"]["precipitation_mm"]["unit"] == "mm"
+            config = {"key": "combined_days", "conditions": [{"field": "rain", "operator": "<", "threshold": 1}]}
+            response = await client.get("/api/results", params={"measure": json.dumps(config)})
+            assert response.is_success
+            assert response.json()["measure"]["conditions"] == config["conditions"]
+            row = response.json()["rows"][0]
+            assert row["missing_dates"] == 9 * 31
+            assert row["missing_inputs"] == 0
+            assert (await client.get("/api/results", params={"measure": '{"key":"invalid"}'})).is_error
+
+    asyncio.run(verify())
