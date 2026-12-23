@@ -283,6 +283,13 @@ def test_best_month_ranks_and_continuous_stay(study, monkeypatch) -> None:
             a, _, b = response["rows"]
             assert (a["choice"]["score"], a["choice"]["winners"], a["preference_rank"]) == (100, [1], 1)
             assert (b["choice"]["score"], b["choice"]["winners"], b["preference_rank"]) == (75, [0, 1], 2)
+            mapped = (
+                await client.get(
+                    "/api/map/" + response["result"],
+                    params={"layer": "town", "colour": "score", "bounds": [40, 5, 50, 10]},
+                )
+            ).json()
+            assert [(p["value"], p["winners"]) for p in mapped["points"]] == [(75, [0, 1]), (100, [1]), (100, [1])]
             manual = (await client.get("/api/results", params={**params, "sort": "rank", "part": 0})).json()
             assert manual["rows"][0]["id"] == b["id"]
             grouped = (await client.get("/api/results", params={**params, "continuous": True})).json()
@@ -352,5 +359,82 @@ def test_unrelated_town_evidence_is_ignored(study) -> None:
             marker.write_text(marker.read_text().replace("different", "tuks-ifs-observed-2026-12-17"))
             assert (await client.get(f"/api/details/{response['result']}/3167777")).is_error
             assert (await client.get("/api/results")).json()["total"] == 1
+
+    asyncio.run(verify())
+
+
+def test_map_shared_cell_and_no_sample(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            key = (await client.get("/api/results")).json()["result"]
+            url = f"/api/map/{key}"
+            params = {"bounds": [42, 7, 44, 8]}
+            for layer, count in (("region", 1), ("cell", 1), ("town", 2)):
+                reply = await client.get(url, params={**params, "layer": layer})
+                data = reply.json()
+                assert (data["cells"], data["missing"], data["towns"]) == (1, 1, 2)
+                assert len(data["points"]) == count
+                assert data["points"][0]["value"] is None
+            assert {p["id"] for p in data["points"]} == {"3167777", "3166848"}
+            empty = await client.get(url, params={"bounds": [10, 10, 11, 11]})
+            assert not empty.json()["points"]
+            assert (await client.get(url, params={"bounds": [1, 2]})).is_error
+            assert (await client.get("/api/map/missing", params=params)).is_error
+
+    asyncio.run(verify())
+
+
+@pytest.mark.parametrize(
+    ("reference", "candidate", "expected"), [("3167777", "100", -15), ("100", "3167777", 15), ("gone", "100", None)]
+)
+def test_rain_difference_across_views(study, monkeypatch, reference, candidate, expected) -> None:
+    directory = study.cache / "discovery-europe-no-fr-es-december"
+    other = "ecmwf_ifs:o1280:656:58"
+    with (directory / "cells.csv").open("a") as out:
+        out.write(f"{other},Other,43.83128,7.897\n")
+    with (directory / "evidence.csv").open("a") as out:
+        out.write(f"100,Another,43.82,7.9,IT,PPL,{other},1,matched\n")
+
+    def read(_cache, locations, periods, measures):
+        return {
+            (loc.location_id, p, m): Reading(40 if loc.location_id == other else 55, p.days, 0, 0, 0)
+            for loc in locations
+            for p in set(periods)
+            for m in measures
+        }
+
+    monkeypatch.setattr("sunward.features.explorer.adapters.study.observe", read)
+
+    async def verify() -> None:
+        app = build_app(study)
+        measure = {"key": "precipitation_mm"}
+        rule = {
+            "metric": {"measure": measure, "statistic": {}},
+            "operator": "<",
+            "comparison": "means",
+            "target": 0,
+            "importance": "high",
+        }
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = (
+                await client.get(
+                    "/api/results",
+                    params={"measure": json.dumps(measure), "rules": json.dumps([rule]), "reference": reference},
+                )
+            ).json()
+            row = next(r for r in response["rows"] if r["id"] == candidate)
+            assert row["delta"] == expected
+            assert row["assessment"]["outcomes"][0]["actual"] == expected
+            detail = (await client.get(f"/api/details/{response['result']}/{candidate}")).json()
+            assert detail["result"]["delta"] == expected
+            assert detail["weather"]["0"]["reading"]["value"] == (40 if candidate == "100" else 55)
+            mapped = (
+                await client.get(
+                    "/api/map/" + response["result"],
+                    params={"bounds": [40, 5, 50, 10], "colour": "delta", "layer": "town"},
+                )
+            ).json()
+            assert next(p["value"] for p in mapped["points"] if p["id"] == candidate) == expected
 
     asyncio.run(verify())

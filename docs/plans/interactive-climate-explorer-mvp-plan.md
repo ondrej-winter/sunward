@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T13. The owner confirmed the stack below for planning.
+**Next action** — T14. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -371,19 +371,21 @@ S · T02 build and T11 selection · R1–R2, AC1 · MapLibre adapter and provide
 M · T12 map and T04 bounds · R3, R9–R12, AC2, AC8–AC10, AC15 · Map features,
 legend, paging, selection and viewport filter.
 
-- [ ] `T13` — Render regional heatmap, native cell centres and town markers.
-  - [ ] `T13-A` — Use discrete regional bins averaging available values
+- [x] `T13` — Render regional heatmap, native cell centres and town markers.
+  - [x] `T13-A` — Use discrete regional bins averaging available values
     once per represented cell. Show method, contributing and missing counts,
     leave empty areas blank and distinguish unsampled areas. Use bounded
     viewport responses even with a forced layer. Label score, measure or
     delta, month, units, direction, eligibility and gaps in text and colour.
     Share selection and detail with the list. Only Apply changes geography.
-  - [ ] `T13-V` — On CP2 data try Europe, a dense coast and the shared pair.
+  - [x] `T13-V` — On CP2 data try Europe, a dense coast and the shared pair.
     Record payload, responsiveness, overlap and selection continuity before
     fixing automatic zoom thresholds. Force each layer, return to automatic,
     pan and explicitly apply bounds. Verify AC8 town isolation, AC9 signed
     deltas, AC15 highlighted months and one-cell counts. Check keyboard access
     and text equivalents with the map unavailable.
+
+**T13 evidence · December 23.** 48 focused Python tests passed, including ±15 mm in list, detail, rule and map, missing reference, one-cell totals and AC15 winners. CP2 replay measured 1,436 bytes / 5 ms for worldwide bins (2,405 eligible cells), 1,768 bytes / 1 ms for coastal cells and 245,984 bytes / 4 ms for a forced 1,500-town page, excluding network and rendering. Chromium with controlled tiles kept both towns selectable and the selection through bounds changes. At zoom 10 the coast showed 34 towns on 11 cells. Use regional dots below 6, cell centres below 9 and town markers above, with overlapping markers also selectable by keyboard. Reduced regional radius after inspecting overlap. Forced layers and automatic return passed twice.
 
 ### T14 · Save and reopen personal work
 

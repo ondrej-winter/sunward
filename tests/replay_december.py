@@ -252,6 +252,7 @@ def test_relative_december_preferences(offline, tmp_path) -> None:
                     results[years, method] = {r["cell"] for r in perfect}
                     if years == LONG_WINDOW and method == "means":
                         assert len(keys) == TIED_TOWNS
+                        await _replay_map(client, reply)
                         manual = (await client.get("/api/results", params={**params, "sort": "rank"})).json()
                         assert all(
                             (r["preference_rank"] == 1) == (r["cell"] in results[years, method]) for r in manual["rows"]
@@ -272,3 +273,25 @@ def test_relative_december_preferences(offline, tmp_path) -> None:
     asyncio.run(verify())
     assert marker.stat().st_mtime_ns == stamp
     assert offline == []
+
+
+async def _replay_map(client: httpx.AsyncClient, reply: dict) -> None:
+    for layer, bounds in [
+        ("region", [-90, -180, 90, 180]),
+        ("cell", [43, 7, 44, 9]),
+        ("town", [-90, -180, 90, 180]),
+    ]:
+        start = monotonic()
+        mapped = await client.get(
+            "/api/map/" + reply["result"],
+            params={"bounds": bounds, "layer": layer, "colour": "score"},
+        )
+        body = mapped.json()
+        print(  # noqa: T201 - replay evidence
+            f"{layer}: {len(mapped.content)} bytes {monotonic() - start:.3f}s "
+            f"points={len(body['points'])} cells={body['cells']}"
+        )
+        assert len(body["points"]) <= body["limit"]
+        if layer == "region":
+            assert (body["towns"], body["cells"]) == (5909, 2405)
+            assert sum(p["count"] + p["missing"] for p in body["points"]) == body["cells"]

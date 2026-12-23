@@ -1,5 +1,6 @@
 import { test,expect } from '@playwright/test'
 
+const tileImage=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACv0lEQVR4nO3TMQ0AMAzAsPKnOk2jMBg9YskA8mTOu5A16wWwyACkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSPsAWSmqxRfC3wAAAABJRU5ErkJggg==','base64')
 const tiles='https://tile.openstreetmap.org/'
 if(process.env.SUNWARD_LIVE_MAP){
   test('live interactive basemap uses the normal browser cache and visible credit',async ({page,baseURL})=>{
@@ -32,7 +33,7 @@ if(process.env.SUNWARD_STUDY){
   test('retain cached comparison during an independent map outage and retry',async ({page})=>{
     test.setTimeout(90000)
     let blocked=true
-    await page.route(tiles+'**',route=>blocked?route.abort():route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACv0lEQVR4nO3TMQ0AMAzAsPKnOk2jMBg9YskA8mTOu5A16wWwyACkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSDMAaQYgzQCkGYA0A5BmANIMQJoBSPsAWSmqxRfC3wAAAABJRU5ErkJggg==','base64')}))
+    await page.route(tiles+'**',route=>blocked?route.abort():route.fulfill({contentType:'image/png',body:tileImage}))
     await page.goto('/')
     await page.getByRole('button',{name:'Show map'}).click({timeout:3000})
     await expect(page.getByText(/Geographic map unavailable/)).toBeVisible()
@@ -42,5 +43,48 @@ if(process.env.SUNWARD_STUDY){
     blocked=false
     await page.getByRole('button',{name:'Retry map'}).click()
     await expect(page.getByText('Map ready',{exact:true})).toBeVisible()
+  })
+}
+
+if(process.env.SUNWARD_STUDY){
+  test('link automatic and forced layers to one result and apply bounds explicitly',async ({page})=>{
+    test.setTimeout(90000)
+    page.setDefaultTimeout(7000)
+    const errors:string[]=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.route(tiles+'**',route=>route.fulfill({contentType:'image/png',body:tileImage}))
+    await page.goto('/')
+    await page.getByRole('button',{name:'Show map'}).click()
+    const map=page.getByRole('region',{name:'Geographic map',exact:true})
+    await expect(map.getByText('Regional heatmap · Eligible')).toBeVisible()
+    await expect(map.getByText(/contributing cells · .* unavailable. Blank/)).toBeVisible({timeout:50000})
+    await map.screenshot({path:'test-results/regional.png'})
+    for(const mode of ['cell','town','region','auto']){
+      await map.getByLabel('Layer',{exact:true}).selectOption(mode)
+      await expect(map.getByText(/contributing cells · .* unavailable. Blank/)).toBeVisible()
+    }
+    await page.getByLabel('Find a town').fill('Sanremo')
+    await page.getByRole('button',{name:'Inspect Sanremo'}).click()
+    await expect(map.getByText('Town markers · Eligible')).toBeVisible()
+    await expect(map.getByText('Selected · Sanremo, IT')).toBeVisible()
+    await page.getByLabel('Find a town').fill('')
+    await map.getByLabel('Colour by').selectOption('delta')
+    await expect(map.getByText(/− Sanremo/)).toBeVisible()
+    await map.getByText('Visible samples as text').click()
+    await map.getByRole('button',{name:/Seborga/}).click()
+    await expect(page.getByRole('region',{name:'Town detail'})).toContainText('5.242 km')
+    await map.getByText('Visible samples as text').click()
+    await map.screenshot({path:'test-results/coast.png'})
+    await map.getByRole('button',{name:/Zoom out/}).click()
+    await expect(map.getByText('Zoom 9.0',{exact:true})).toBeVisible()
+    await map.getByRole('button',{name:/Zoom out/}).click()
+    await expect(map.getByText('Native cells · Eligible')).toBeVisible()
+    await expect(page.getByText('77,099 towns',{exact:true})).toBeVisible()
+    await map.getByRole('button',{name:'Apply visible area'}).click()
+    await expect(page.getByRole('button',{name:'Clear bounds'})).toBeVisible()
+    await expect(map.getByText('Selected · Seborga, IT')).toBeVisible({timeout:15000})
+    await expect(page.getByText('77,099 towns',{exact:true})).not.toBeVisible()
+    await page.getByRole('button',{name:'Hide map'}).click()
+    expect(errors).toEqual([])
   })
 }

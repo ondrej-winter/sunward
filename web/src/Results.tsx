@@ -84,6 +84,7 @@ function TownTable({ select,selected,page,rules,registry,rows, years,days,label,
 export function Results() {
   const [selected,select]=useState("")
   const [dates,setDates] = useState(initial)
+  const [bounds,setBounds]=useState<number[]>([])
   const [part,setPart] = useState(0)
   const years=2026-Number(dates.first)
   const [reference,setReference]=useState('3167777')
@@ -107,6 +108,7 @@ export function Results() {
   params.set('stat',JSON.stringify(stat))
   if(measure) params.set('measure',JSON.stringify(measure))
   for(const [k,v] of Object.entries({name,sort,offset,limit:pageSize,part})) params.set(k,String(v))
+  bounds.forEach(n=>params.append('bounds',String(n)))
   area?.countries.forEach(code=>params.append('country',code))
   if (area) (area.excluded.length ? area.excluded : ['']).forEach(code=>params.append('exclude',code))
   const query = params.toString()
@@ -150,7 +152,11 @@ export function Results() {
     {registry && <RuleEditor rules={rules} registry={registry} apply={next=>{
       setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
     }}/>}
-    <GeographicMap/>
+    {!!bounds.length && <div className="inputs">Applied bounds · {bounds.map(n=>n.toFixed(3)).join(', ')}<button onClick={()=>{setBounds([]);setOffset(0)}}>Clear bounds</button></div>}
+    <GeographicMap page={page} name={name} category={category} selected={selected} select={select}
+      apply={b=>{setBounds(b);setOffset(0)}} refresh={()=>{setData(undefined); retry(attempt+1)}}
+      label={statisticLabel(stat,definition?.unit??'days')+' · '+(definition?.label??'Pleasant winter days')}
+      preferences={rules.some(r=>r.importance!=='mandatory')} higher={stat.higher} unit={stat.method==='frequency'?'%':definition?.unit??'days'}/>
     {selected && page && registry && <Detail key={selected+page.result} page={page} id={selected} select={select} registry={registry} rules={rules} refresh={()=>{setData(undefined); retry(attempt+1)}}/>}
     <section aria-label="Search results">
       <div className="toolbar">

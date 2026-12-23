@@ -14,7 +14,9 @@ interface Provider {
   maxZoom:number
 }
 
-export function GeographicMap(){
+import {Layers,type Overlay} from './Layers'
+export function GeographicMap(props:Overlay){
+  const [active,setActive]=useState<GLMap>()
   const [shown,show]=useState(false)
   const [attempt,retry]=useState(0)
   const [provider,configure]=useState<Provider>()
@@ -39,12 +41,14 @@ export function GeographicMap(){
           layers:[{id:'base',type:'raster',source:'geography',paint:{'raster-saturation':-0.5}}]}
         })
         map.addControl(new NavigationControl({showCompass:false}),'top-left')
+        const current=map
+        map.on('load',()=>{if(!controller.signal.aborted)setActive(current)})
         map.on('error',e=>{console.warn('Map issue',e.error.message);if(!controller.signal.aborted)setState('error')})
         map.on('idle',()=>{if(!controller.signal.aborted)setState(old=>old==='error'?old:'ready')})
       }catch{if(!controller.signal.aborted)setState('error')}
     }
     void start()
-    return ()=>{controller.abort();map?.remove()}
+    return ()=>{controller.abort();setActive(undefined);map?.remove()}
   },[shown,attempt])
   return <section className="map" aria-label="Geographic map">
     <div className="toolbar">
@@ -56,5 +60,6 @@ export function GeographicMap(){
       <div className="canvas" ref={container}/>
       {provider && <div className="attribution"><a href={provider.copyright}>{provider.credit}</a> · <a href={provider.report}>Report a map issue</a></div>}
     </div>}
+    {shown && active && <Layers map={active} {...props}/>}
   </section>
 }

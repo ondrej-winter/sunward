@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from sunward.adapters.inbound.web.calendar import DateQuery
 from sunward.adapters.inbound.web.calendar import router as calendar_router
+from sunward.adapters.inbound.web.map import map_api
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
@@ -48,6 +49,7 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
     """Create the list endpoint."""
     router = APIRouter()
     router.include_router(calendar_router)
+    router.include_router(map_api(searches))
 
     @router.get("/api/measures")
     def measures() -> dict[str, object]:
