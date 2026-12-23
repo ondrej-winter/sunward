@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T14. The owner confirmed the stack below for planning.
+**Next action** — T15. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -392,25 +392,29 @@ legend, paging, selection and viewport filter.
 M · T04 preferences and T13 view state · R16, AC12 · SQLite adapter,
 saved-query schema, favourites and workspace controls.
 
-- [ ] `T14` — Create, edit, remove and reopen named searches and favourites by ID.
-  - [ ] `T14-A` — Snapshot applied geography and exclusions, windows, stay
+- [x] `T14` — Create, edit, remove and reopen named searches and favourites by ID.
+  - [x] `T14-A` — Snapshot applied geography and exclusions, windows, stay
     grouping, thresholds, versioned measures, criteria, weights, scoring,
     reference, per-rule methods and frequencies, view and source identities.
     Recompute from observations and disclose changed or unavailable inputs.
     Preserve unreadable versions. Use transactional upgrades with a backup
     and restore path. Weather clearing must leave personal files intact.
-  - [ ] `T14-V` — Run AC12 after changed defaults and relaunch. Check identical
+  - [x] `T14-V` — Run AC12 after changed defaults and relaunch. Check identical
     winners and scores on unchanged data. Try removed catalogue IDs, a new
     revision, an unsupported schema and a failed upgrade. Clear weather only
     in a disposable workspace. Verify saved items remain editable and deleted
     items stay deleted after restart.
 
+**T14 evidence · December 23.** 53 focused tests passed, including SQLite migration backup, rollback and newer-schema preservation, removed IDs, unsupported saved versions and deletion of actual disposable weather files across app restarts. Two Chromium workflows saved and reopened the December example and separate months with mixed methods, preserving a 65% target, winning December, 100 points and a possible January tie.
+
 **CP3 · T11–T14**
 
-- [ ] `CP3` — Follow the [December example](../specs/interactive-climate-explorer-mvp-spec.md#a-december-search)
+- [x] `CP3` — Follow the [December example](../specs/interactive-climate-explorer-mvp-spec.md#a-december-search)
   from conditions through map, detail and saved search. Reopen offline with
   both external hosts blocked. Verify retained settings, linked views, totals
   and zero weather attempts. Capture Mac browser and build details.
+
+**CP3 evidence · December 23.** macOS Chromium 161 on the Vite 8.4.5 production build. With both external hosts blocked in Chromium, saved search, selected town, first rank, 5,909 towns and map outage notice survived reload after defaults changed. Verified offline server replay separately with HTTP transport blocked, including reweighting, fresh app, shared weather and map counts (2 cases, 32.13 s). No weather attempts. UI typecheck, unit test and build passed.
 
 ## Extend coverage safely
 

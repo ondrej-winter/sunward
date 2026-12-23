@@ -109,3 +109,4 @@ tr[aria-selected=true] {background:#e2f5ee}
 .layers ol {max-height:14rem;overflow:auto}
 .layers ol button {display:block;text-align:left;overflow-wrap:anywhere;max-width:100%}
 .scale {display:inline-block;width:110px;height:9px;border-radius:4px;background:linear-gradient(to right,#bc5424,#dc8841,#d6bd55,#5ea982,#006657)}
+.personal .inputs input[type=text] {width:15rem;max-width:100%}

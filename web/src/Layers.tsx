@@ -29,7 +29,11 @@ interface Features {
   total:number
   limit:number
 }
+import type {MapView} from './Personal'
+import type {Dispatch,SetStateAction} from 'react'
 export interface Overlay {
+  options:MapView
+  configureView:Dispatch<SetStateAction<MapView>>
   page?:Page
   selected:string
   select:(id:string)=>void
@@ -48,15 +52,16 @@ function position(map:GLMap){
   return {bounds:[b.getSouth(),Math.max(-180,b.getWest()),b.getNorth(),Math.min(180,b.getEast())],zoom:map.getZoom()}
 }
 
-export function Layers({map,page,selected,select,category,name,label,higher,unit,preferences,apply,refresh}:Overlay & {map:GLMap}){
+export function Layers({map,options,configureView,page,selected,select,category,name,label,higher,unit,preferences,apply,refresh}:Overlay & {map:GLMap}){
   const [view,setView]=useState(()=>position(map))
-  const [mode,setMode]=useState('auto')
-  const [colour,setColour]=useState('metric')
+  const {mode,colour}=options
+  const setMode=(mode:string)=>configureView(old=>({...old,mode}))
+  const setColour=(colour:string)=>configureView(old=>({...old,colour}))
   const [offset,setOffset]=useState(0)
   const [data,setData]=useState<Features>()
   const [error,setError]=useState(false)
   const [picked,pick]=useState<Point[]>([])
-  const last=useRef('')
+  const last=useRef(selected)
   const layer=mode==='auto'?(view.zoom<6?'region':view.zoom<9?'cell':'town'):mode
   const group=page?.calendar.groups[page.calendar.part]
   const output=colour==='score' && !preferences?'metric':colour
@@ -69,7 +74,7 @@ export function Layers({map,page,selected,select,category,name,label,higher,unit
   const value=(n:number|null)=>n===null?'Unavailable':(output==='delta'?signed(n):n.toFixed(2))+' '+suffix
 
   useEffect(()=>{
-    const update=()=>{setView(position(map));setOffset(0)}
+    const update=()=>{setView(position(map));setOffset(0);configureView(old=>({...old,center:map.getCenter().toArray(),zoom:map.getZoom()}))}
     const listener=map.on('moveend',update)
     map.addSource('observations',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
     map.addLayer({id:'samples',source:'observations',type:'circle',paint:{

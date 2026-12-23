@@ -81,24 +81,32 @@ function TownTable({ select,selected,page,rules,registry,rows, years,days,label,
   </table>
 }
 
-export function Results() {
-  const [selected,select]=useState("")
-  const [dates,setDates] = useState(initial)
-  const [bounds,setBounds]=useState<number[]>([])
-  const [part,setPart] = useState(0)
+import {Personal,initialMap,type Item} from './Personal'
+export function Results(){
+  const [state,restore]=useState<{item?:Item,key:number}>({key:0})
+  return <ExplorerSearch key={state.key} restored={state.item} open={item=>restore({item,key:state.key+1})}/>
+}
+
+function ExplorerSearch({restored,open}:{restored?:Item,open:(item?:Item)=>void}) {
+  const start=restored?.payload
+  const [view,setView]=useState(start?.view??initialMap)
+  const [selected,select]=useState(start?.selected??"")
+  const [dates,setDates] = useState(start?.dates??initial)
+  const [bounds,setBounds]=useState<number[]>(start?.area.bounds??[])
+  const [part,setPart] = useState(start?.part??0)
   const years=2026-Number(dates.first)
-  const [reference,setReference]=useState('3167777')
-  const [rules,setRules]=useState<Rule[]>([])
-  const [category,setCategory]=useState('eligible')
-  const [name, setName] = useState('')
-  const [sort, setSort] = useState('rank')
+  const [reference,setReference]=useState(start?.reference??'3167777')
+  const [rules,setRules]=useState<Rule[]>(start?.rules??[])
+  const [category,setCategory]=useState(start?.category??'eligible')
+  const [name, setName] = useState(start?.name??'')
+  const [sort, setSort] = useState(start?.sort??'rank')
   const [offset, setOffset] = useState(0)
   const [attempt, retry] = useState(0)
   const [data, setData] = useState<{query:string, result?:Page, error?:string}>()
-  const [area, setArea] = useState<{countries:string[],excluded:string[]}>()
+  const [area, setArea] = useState<{countries:string[],excluded:string[]}|undefined>(start?.area)
   const {registry,failed,reload} = useRegistry()
-  const [stat,setStat] = useState(standard)
-  const [measure,setMeasure] = useState<Measure>()
+  const [stat,setStat] = useState(start?.display.statistic??standard)
+  const [measure,setMeasure] = useState<Measure|undefined>(start?.display.measure)
   const current=measure ?? (registry && configured(registry,'pleasant_winter_days'))
   const definition=current && registry?.definitions[current.key]
   const params=datesQuery(dates)
@@ -142,6 +150,10 @@ export function Results() {
         }}>{2026-n}–2025</button>)}
       </div>}
     </div>
+    <Personal restored={restored} open={open} selected={selected} select={select} snapshot={page && current && {
+      version:1,scoring:'binary-1-2-3-4-v1',view,selected,area:{countries:area?.countries??[],excluded:page.excluded,bounds},
+      dates,part,reference,rules,display:{measure:current,statistic:stat},category,name,sort,source:page.catalogue
+    }}/>
     <DateEditor key={JSON.stringify(dates)} current={dates} apply={value=>{setDates(value);setCategory("eligible");setPart(0);setOffset(0)}}/>
     {page?.catalogue && <Area page={page} countries={area?.countries??[]} onApply={(countries,excluded)=>{
       setOffset(0); setArea({countries,excluded})
@@ -153,7 +165,7 @@ export function Results() {
       setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
     }}/>}
     {!!bounds.length && <div className="inputs">Applied bounds · {bounds.map(n=>n.toFixed(3)).join(', ')}<button onClick={()=>{setBounds([]);setOffset(0)}}>Clear bounds</button></div>}
-    <GeographicMap page={page} name={name} category={category} selected={selected} select={select}
+    <GeographicMap options={view} configureView={setView} page={page} name={name} category={category} selected={selected} select={select}
       apply={b=>{setBounds(b);setOffset(0)}} refresh={()=>{setData(undefined); retry(attempt+1)}}
       label={statisticLabel(stat,definition?.unit??'days')+' · '+(definition?.label??'Pleasant winter days')}
       preferences={rules.some(r=>r.importance!=='mandatory')} higher={stat.higher} unit={stat.method==='frequency'?'%':definition?.unit??'days'}/>

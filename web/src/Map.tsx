@@ -17,7 +17,8 @@ interface Provider {
 import {Layers,type Overlay} from './Layers'
 export function GeographicMap(props:Overlay){
   const [active,setActive]=useState<GLMap>()
-  const [shown,show]=useState(false)
+  const {shown,center,zoom}=props.options
+  const show=(shown:boolean)=>props.configureView(old=>({...old,shown}))
   const [attempt,retry]=useState(0)
   const [provider,configure]=useState<Provider>()
   const [state,setState]=useState('loading')
@@ -35,7 +36,7 @@ export function GeographicMap(props:Overlay){
         if(!container.current||controller.signal.aborted)return
         configure(config)
         map=new GLMap({
-          container:container.current,center:[14,49],zoom:3,minZoom:1,
+          container:container.current,center,zoom,minZoom:1,
           renderWorldCopies:false,attributionControl:false,cooperativeGestures:true,
           style:{version:8,sources:{geography:{type:'raster',tiles:[config.tiles],tileSize:256,maxzoom:config.maxZoom}},
           layers:[{id:'base',type:'raster',source:'geography',paint:{'raster-saturation':-0.5}}]}

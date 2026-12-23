@@ -10,6 +10,7 @@ from sunward.bootstrap.explorer import Settings, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.domain.calendar import DECEMBER
 from sunward.features.explorer.domain.measures import Reading
 
@@ -27,7 +28,7 @@ def study(tmp_path) -> Settings:
         f"3167777,Sanremo,43.81725,7.7772,IT,PPLA3,{cell},2.032,matched\n"
         "333,Unknown,70,80,RU,PPL,,,outside_archive\n"
     )
-    settings = Settings(assets=tmp_path, cache=tmp_path)
+    settings = Settings(assets=tmp_path, cache=tmp_path, workspace=tmp_path / "personal")
     cache = ParquetCache(tmp_path, settings.dataset)
     with cache.lock_import():
         cache.bind_grid("https://meteo.tuks.cz/v1/archive", "tuks-ifs-observed-2026-12-17", model=IFS_MODEL)
@@ -61,7 +62,7 @@ def test_december_paging_and_invalidation(study) -> None:
 
 def test_missing_study(tmp_path) -> None:
     (tmp_path / "index.html").write_text("Sunward")
-    settings = Settings(assets=tmp_path, cache=tmp_path)
+    settings = Settings(assets=tmp_path, cache=tmp_path, workspace=tmp_path / "personal")
     app = build_app(settings)
 
     async def exercise() -> None:
@@ -436,5 +437,105 @@ def test_rain_difference_across_views(study, monkeypatch, reference, candidate, 
                 )
             ).json()
             assert next(p["value"] for p in mapped["points"] if p["id"] == candidate) == expected
+
+    asyncio.run(verify())
+
+
+def test_workspace_http_and_cache_clear(study) -> None:
+    cache = ParquetCache(study.cache, study.dataset)
+    cell = IfsCell(656, 57)
+    point = Location(cell.cell_id, "Sanremo", *cell.centre)
+    rows: dict[date, dict[str, float | None]] = {date(2025, 12, day): dict.fromkeys(UNITS, 0.0) for day in range(1, 32)}
+    with cache.lock_import():
+        cache.save(
+            point,
+            "https://meteo.tuks.cz/v1/archive",
+            ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], len(rows)),
+        )
+
+    async def verify() -> None:
+        headers = {"origin": study.origin}
+        url = "/api/personal/search/trip"
+        favourite = "/api/personal/favourite/3167777"
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers=headers
+        ) as client:
+            response = (await client.get("/api/results")).json()
+            payload = {
+                "version": 1,
+                "scoring": "binary-1-2-3-4-v1",
+                "area": {"excluded": ["ES", "FR"], "countries": [], "bounds": []},
+                "dates": {
+                    "kind": "months",
+                    "months": [1, 12],
+                    "continuous": False,
+                    "season": "12,1,2",
+                    "from": "12-01",
+                    "until": "12-31",
+                    "start": "",
+                    "end": "",
+                    "first": "2017",
+                    "last": "2025",
+                },
+                "part": 1,
+                "reference": "3167777",
+                "rules": [
+                    {
+                        "metric": {"measure": {"key": "sunshine_hours"}, "statistic": {}},
+                        "comparison": "wins",
+                        "frequency": 60,
+                        "operator": ">",
+                        "target": 0,
+                        "importance": "high",
+                    }
+                ],
+                "display": {"measure": response["measure"], "statistic": response["stat"]},
+                "category": "eligible",
+                "sort": "rank",
+                "selected": "3167777",
+                "name": "",
+                "view": {"center": [14, 48], "zoom": 3, "mode": "auto", "colour": "metric", "shown": False},
+                "source": response["catalogue"],
+            }
+            assert (await client.put(url, json={"label": "Study", "payload": payload})).is_success
+            assert (await client.put(favourite, json={"label": "Sanremo", "payload": {}})).is_success
+            assert (await client.put("/api/defaults", json={"excluded": ["ES", "FR", "IT"]})).is_success
+            assert (await client.put(url, json={"label": "Unknown", "payload": {**payload, "version": 100}})).is_error
+        for entry in cache.directory.glob("*.parquet"):
+            entry.unlink()
+        (cache.directory / "grid-archive.json").unlink()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers=headers
+        ) as client:
+            items = (await client.get("/api/personal")).json()
+            assert [i["label"] for i in items] == ["Sanremo", "Study"]
+            data = items[1]["payload"]
+            assert data["area"]["excluded"] == ["ES", "FR"]
+            assert (data["rules"][0]["frequency"], data["dates"]["months"]) == (60, [1, 12])
+            current = (await client.get("/api/results?exclude=FR&exclude=ES")).json()
+            assert current["catalogue"] != data["source"]
+            assert current["rows"][0]["value"] is None
+            assert current["rows"][0]["missing_dates"] > response["rows"][0]["missing_dates"]
+            assert (await client.put(url, json={"label": "Changed", "payload": data})).is_success
+            assert (await client.delete(url)).is_success
+            assert (await client.delete(favourite)).json() == []
+
+    asyncio.run(verify())
+
+
+def test_preserve_unreadable_saved_versions(study) -> None:
+    db = Workspace(study.workspace)
+    db.put("search", "future", "Newer format", {"version": 42})
+    db.put("favourite", "deleted", "Missing place", {})
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            records = (await client.get("/api/personal")).json()
+            assert records[1]["supported"] is False
+            key = (await client.get("/api/results")).json()["result"]
+            assert (await client.get(f"/api/details/{key}/deleted")).is_error
+            assert db.items()[1]["payload"] == {"version": 42}
 
     asyncio.run(verify())

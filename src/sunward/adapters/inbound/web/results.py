@@ -1,5 +1,6 @@
 """Expose bounded views of local search results."""
 
+import sqlite3
 from dataclasses import asdict
 from http import HTTPStatus
 from typing import Annotated, Literal
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 from sunward.adapters.inbound.web.calendar import DateQuery
 from sunward.adapters.inbound.web.calendar import router as calendar_router
 from sunward.adapters.inbound.web.map import map_api
+from sunward.adapters.inbound.web.personal import personal_api
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
@@ -50,6 +52,7 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
     router = APIRouter()
     router.include_router(calendar_router)
     router.include_router(map_api(searches))
+    router.include_router(personal_api(workspace))
 
     @router.get("/api/measures")
     def measures() -> dict[str, object]:
@@ -61,14 +64,14 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
     def places(name: Annotated[str, Query(min_length=1)]) -> list[dict[str, object]]:
         try:
             return [asdict(place) for place in searches.study.find(name)]
-        except (ValueError, OSError) as exc:
+        except (ValueError, OSError, sqlite3.Error) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
 
     @router.get("/api/details/{key}/{town_id}")
     def detail(key: str, town_id: str) -> dict[str, object]:
         try:
             return searches.detail(key, town_id)
-        except (ValueError, OSError) as exc:
+        except (ValueError, OSError, sqlite3.Error) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
 
     @router.get("/api/results")
@@ -84,7 +87,7 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
                 Metric(measure, stat), RULES.validate_json(q.rules), q.reference, alternatives=len(calendar.groups) > 1
             )
             key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
-        except (ValueError, OSError) as exc:
+        except (ValueError, OSError, sqlite3.Error) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
         return _page(q, key, area, window) | {
             "calendar": calendar.response(),
@@ -133,9 +136,9 @@ def _settings(searches: Searches, workspace: Workspace) -> APIRouter:
         exclusions = tuple(sorted(set(settings.excluded)))
         try:
             searches.study.validate(Area(exclusions))
-        except (ValueError, OSError) as exc:
+            workspace.save_exclusions(exclusions)
+        except (ValueError, OSError, sqlite3.Error) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
-        workspace.save_exclusions(exclusions)
         return defaults()
 
     return router

@@ -183,6 +183,12 @@ class DecemberStudy:
         if self._observation_key != identity:
             self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
             self._observation_key = identity
+        metadata = data.metadata | {
+            "dataset": self.cache.dataset,
+            "revision": REVISION,
+            "endpoint": ENDPOINT,
+            "generation": str(identity[0]),
+        }
         windows = {}
         for group in groups:
             baseline = (
@@ -190,7 +196,7 @@ class DecemberStudy:
             )
             cells = {key: _cell(key, group, criteria, self._observations, (reference, baseline)) for key in keys}
 
-            windows[group] = Results(towns, cells, 0, unmatched, data.metadata, data.countries, reference, baseline)
+            windows[group] = Results(towns, cells, 0, unmatched, metadata, data.countries, reference, baseline)
         if criteria.alternatives:
             for key in keys:
                 choice = choose(tuple(w.cells[key].assessment for w in windows.values()))

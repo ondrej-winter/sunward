@@ -1,11 +1,15 @@
-"""Store personal preferences separately from disposable weather data."""
+"""Transactional, versioned personal storage kept outside the observation cache."""
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from pathlib import Path
+from threading import RLock
 
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
+
+VERSION = 1
 
 
 class Workspace:
@@ -13,18 +17,67 @@ class Workspace:
 
     def __init__(self, directory: Path) -> None:
         self.file = directory / "workspace.sqlite3"
+        self.backup = directory / "workspace.before-v1.sqlite3"
+        self._lock = RLock()
+
+    @contextmanager
+    def _open(self) -> Generator[sqlite3.Connection]:
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            exists = self.file.is_file()
+            with closing(sqlite3.connect(self.file)) as db, db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if version > VERSION:
+                    msg = "This workspace needs a newer Sunward version. Your data has been preserved."
+                    raise ValueError(msg)
+                if version < VERSION:
+                    if exists and not self.backup.exists():
+                        temporary = self.backup.with_suffix(".tmp")
+                        with closing(sqlite3.connect(temporary)) as backup:
+                            db.backup(backup)
+                        temporary.replace(self.backup)
+                    db.execute("BEGIN IMMEDIATE")
+                    db.execute("CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+                    db.execute(
+                        "CREATE TABLE items(kind TEXT,id TEXT,label TEXT NOT NULL, "
+                        "payload TEXT NOT NULL, PRIMARY KEY(kind,id))"
+                    )
+                    db.execute("PRAGMA user_version=1")
+                yield db
 
     def exclusions(self) -> tuple[str, ...]:
         """Resolve fresh defaults without creating a database on first read."""
         if not self.file.exists():
             return DEFAULT_EXCLUSIONS
-        with closing(sqlite3.connect(self.file)) as db:
+        with self._open() as db:
             row = db.execute("SELECT value FROM preferences WHERE key='excluded'").fetchone()
         return tuple(json.loads(row[0])) if row else DEFAULT_EXCLUSIONS
 
     def save_exclusions(self, countries: tuple[str, ...]) -> None:
         """Replace only the country preference."""
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.file)) as db, db:
-            db.execute("CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        with self._open() as db:
             db.execute("INSERT OR REPLACE INTO preferences VALUES('excluded',?)", [json.dumps(countries)])
+
+    def items(self) -> list[dict[str, object]]:
+        """Keep unsupported search versions listed without executing them."""
+        if not self.file.exists():
+            return []
+        with self._open() as db:
+            rows = db.execute("SELECT kind,id,label,payload FROM items ORDER BY label COLLATE NOCASE,id").fetchall()
+        return [
+            {"kind": kind, "id": key, "label": label, "payload": json.loads(payload)}
+            for kind, key, label, payload in rows
+        ]
+
+    def put(self, kind: str, key: str, label: str, payload: dict[str, object]) -> None:
+        """Edit an item by stable identity."""
+        with self._open() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO items VALUES (?,?,?,?)",
+                [kind, key, label, json.dumps(payload, allow_nan=False)],
+            )
+
+    def delete(self, kind: str, key: str) -> None:
+        """Remove one specific saved item."""
+        with self._open() as db:
+            db.execute("DELETE FROM items WHERE kind=? AND id=?", [kind, key])
