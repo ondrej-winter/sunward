@@ -8,8 +8,16 @@
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-* { box-sizing: border-box }
-header, .brand, .coverage { display: flex; align-items: center; gap: .6rem }
+* {
+  box-sizing: border-box;
+}
+header,
+.brand,
+.coverage {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
 header {
   background: white;
   border-bottom: 1px solid var(--line);
@@ -17,98 +25,498 @@ header {
   flex-wrap: wrap;
   justify-content: space-between;
 }
-.brand { font-size: 1.45rem; letter-spacing: -.05em; font-weight: 720 }
-.coverage { font-size: .82rem; color: var(--muted) }
-main { margin: 2rem 3vw }
-h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.045em; margin: 0 }
-p { color: var(--muted); line-height: 1.5 }
-button, select, input { font: inherit; color: inherit }
-button { cursor: pointer }
-:focus-visible { outline: 3px solid #1978b3; outline-offset: 3px }
-main { max-width: 1360px; margin: 2rem auto; padding: 0 3vw }
-.toolbar, .switch, .definition, label, button, .paging, .measure {
-  display: flex; align-items: center; gap: .55rem;
+.brand {
+  font-size: 1.45rem;
+  letter-spacing: -0.05em;
+  font-weight: 720;
 }
-.toolbar, .definition { flex-wrap: wrap }
-.toolbar { justify-content: space-between; gap: 1rem }
-.toolbar p { margin: .6rem 0; font-size: .9rem }
-.switch { background: #e7edeb; padding: 4px; gap: 0; border-radius: .6rem }
-.switch button { border: 0; background: transparent; padding: .6rem 1rem; font-weight: 580 }
-.switch button[aria-pressed=true] { color: white; background: var(--sea) }
-.definition { margin: 1rem 0 1.8rem; color: #644724; font-size: .9rem; gap: .7rem }
-.definition svg { color: #bc6a0a }
-.definition span { padding-left: .9rem; border-left: 1px solid #d5c9b8 }
-section { padding: 1.3rem; background: white; border-radius: 12px; border: 1px solid var(--line) }
-label, button { background: white; border-radius: 7px; padding: .6rem; border: 1px solid #cbd6d3 }
-label { min-width: 0; font-size: .93rem }
-input, select { min-width: 0; border: none; background: transparent }
-button:hover:not(:disabled) { background: #e6f4f1; color: #12403b }
-button:disabled { opacity: .5; cursor: default }
-.paging { margin: .6rem 0; color: var(--muted); font-size: .88rem }
-table { width: 100%; text-align: left; border-collapse: collapse }
-td, th { padding: .75rem; border-bottom: 1px solid var(--line) }
-th { background: #f2f6f5; font-size: .82rem; font-weight: 580 }
-td { font-size: .92rem }
-td:first-child, .country, small { color: var(--muted) }
-.country { font-size: .8rem; margin-left: .3rem }
-small { display: block; margin-top: .2rem }
-.measure { color: var(--sea); font-weight: 660 }
-meter { width: 8vw; height: 1rem; accent-color: var(--sea) }
-meter::-webkit-meter-optimum-value { background: var(--sea) }
+.coverage {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+main {
+  margin: 2rem 3vw;
+}
+h1 {
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #1978b3;
+  outline-offset: 3px;
+}
+main {
+  max-width: 1360px;
+  margin: 2rem auto;
+  padding: 0 3vw;
+}
+.toolbar,
+.switch,
+.definition,
+label,
+button,
+.paging,
+.measure {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.toolbar,
+.definition {
+  flex-wrap: wrap;
+}
+.toolbar {
+  justify-content: space-between;
+  gap: 1rem;
+}
+.toolbar p {
+  margin: 0.6rem 0;
+  font-size: 0.9rem;
+}
+.switch {
+  background: #e7edeb;
+  padding: 4px;
+  gap: 0;
+  border-radius: 0.6rem;
+}
+.switch button {
+  border: 0;
+  background: transparent;
+  padding: 0.6rem 1rem;
+  font-weight: 580;
+}
+.switch button[aria-pressed='true'] {
+  color: white;
+  background: var(--sea);
+}
+.definition {
+  margin: 1rem 0 1.8rem;
+  color: #644724;
+  font-size: 0.9rem;
+  gap: 0.7rem;
+}
+.definition svg {
+  color: #bc6a0a;
+}
+.definition span {
+  padding-left: 0.9rem;
+  border-left: 1px solid #d5c9b8;
+}
+section {
+  padding: 1.3rem;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+label,
+button {
+  background: white;
+  border-radius: 7px;
+  padding: 0.6rem;
+  border: 1px solid #cbd6d3;
+}
+label {
+  min-width: 0;
+  font-size: 0.93rem;
+}
+input,
+select {
+  min-width: 0;
+  border: none;
+  background: transparent;
+}
+button:hover:not(:disabled) {
+  background: #e6f4f1;
+  color: #12403b;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.paging {
+  margin: 0.6rem 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+td,
+th {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  background: #f2f6f5;
+  font-size: 0.82rem;
+  font-weight: 580;
+}
+td {
+  font-size: 0.92rem;
+}
+td:first-child,
+.country,
+small {
+  color: var(--muted);
+}
+.country {
+  font-size: 0.8rem;
+  margin-left: 0.3rem;
+}
+small {
+  display: block;
+  margin-top: 0.2rem;
+}
+.measure {
+  color: var(--sea);
+  font-weight: 660;
+}
+meter {
+  width: 8vw;
+  height: 1rem;
+  accent-color: var(--sea);
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--sea);
+}
 @media (max-width: 680px) {
-  section { padding: .8rem }
-  .toolbar { gap: .45rem }
-  .definition span { border: 0; padding: 0 }
-  td, th { padding: .6rem .25rem; overflow-wrap: anywhere; font-size: .77rem }
-  table { table-layout: fixed }
-  :is(th,td):first-child { width: 14% }
-  :is(th,td):nth-child(2) { width: 36% }
-  meter { display: none }
+  section {
+    padding: 0.8rem;
+  }
+  .toolbar {
+    gap: 0.45rem;
+  }
+  .definition span {
+    border: 0;
+    padding: 0;
+  }
+  td,
+  th {
+    padding: 0.6rem 0.25rem;
+    overflow-wrap: anywhere;
+    font-size: 0.77rem;
+  }
+  table {
+    table-layout: fixed;
+  }
+  :is(th, td):first-child {
+    width: 14%;
+  }
+  :is(th, td):nth-child(2) {
+    width: 36%;
+  }
+  meter {
+    display: none;
+  }
 }
-.area { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1.25rem; font-size: .9rem; margin-top: 1rem }
-.area details[open] { flex: 1 1 100%; padding: 1rem; background: white; border: 1px solid var(--line); border-radius: .6rem }
-.area small { overflow-wrap: anywhere }
-summary, a { color: var(--sea); cursor: pointer; font-weight: 580 }
-.geography { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 1rem; margin-top: 1rem }
-.geography label { display: grid }
-.geography select { width: 100%; height: 10rem }
-.geography option { padding: .3rem }
-.primary { background: var(--sea); color: white }
-.credit { font-size: .8rem }
-.date-editor { font-size: .9rem; margin-top: 1rem }
-.date-editor[open] { background: white; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem }
-.inputs { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .8rem 0 }
-.inputs input:not([type=date],[type=checkbox]) { width: 5rem }
-.inputs button[aria-pressed=true] { color: white; background: var(--sea) }
-.preview { margin: 1rem 0 }
-.preview div { display: flex; flex-wrap: wrap; gap: .3rem 1rem }
-form > button, form > label { margin: .7rem 0; width: fit-content; max-width: 100% }
-form > label { flex-wrap: wrap }
-.annual { margin-top: .35rem; font-size: .85rem }
-.annual[open] { max-width: 22rem }
-.annual small { font-size: .95em }
-fieldset {border:1px solid #c9dcd7;border-radius:10px;padding:1rem;margin:1rem 0;min-width:0}
-legend {font-weight:650}
-.annual div {padding:8px 0; white-space:normal}
-.inputs button[aria-pressed=true] {background:#075e56;color:white}
-.detail {margin:1rem 0;overflow-wrap:anywhere}
-.detail:focus {outline:2px solid var(--sea)}
-.detail h2 {margin:0}
-.weather {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:1rem;margin-top:1rem}
-.weather article {padding:1rem;background:#f4f8f6;border-radius:10px}
-.weather p {margin:.3rem 0;color:var(--sea)}
-button.town {display:inline;background:none;font-weight:650;color:var(--sea);padding:0;border:0;text-align:left;overflow-wrap:anywhere;max-width:100%}
-tr[aria-selected=true] {background:#e2f5ee}
-.map {margin:1rem 0;padding:.75rem}
-.basemap {margin-top:.7rem;position:relative}
-.canvas {height:clamp(310px,42vh,520px);border-radius:8px;background:#d8e6e5}
-.attribution {position:absolute;bottom:0;right:0;padding:4px 8px;background:white;font-size:12px}
-.attribution a {text-decoration:underline}
-.layers {font-size:.88rem}
-.layers details {margin-top:.8rem}
-.layers ol {max-height:14rem;overflow:auto}
-.layers ol button {display:block;text-align:left;overflow-wrap:anywhere;max-width:100%}
-.scale {display:inline-block;width:110px;height:9px;border-radius:4px;background:linear-gradient(to right,#bc5424,#dc8841,#d6bd55,#5ea982,#006657)}
-.personal .inputs input[type=text] {width:15rem;max-width:100%}
-.downloads {margin:1rem 0;padding:.6rem 1rem;overflow-wrap:anywhere}
-.downloads .inputs {margin:.3rem 0}
+.area {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.9rem;
+  margin-top: 1rem;
+}
+.area details[open] {
+  flex: 1 1 100%;
+  padding: 1rem;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.area small {
+  overflow-wrap: anywhere;
+}
+summary,
+a {
+  color: var(--sea);
+  cursor: pointer;
+  font-weight: 580;
+}
+.geography {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.geography label {
+  display: grid;
+}
+.geography select {
+  width: 100%;
+  height: 10rem;
+}
+.geography option {
+  padding: 0.3rem;
+}
+.primary {
+  background: var(--sea);
+  color: white;
+}
+.credit {
+  font-size: 0.8rem;
+}
+.date-editor {
+  font-size: 0.9rem;
+  margin-top: 1rem;
+}
+.date-editor[open] {
+  background: white;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.8rem 0;
+}
+.inputs input:not([type='date'], [type='checkbox']) {
+  width: 5rem;
+}
+.inputs button[aria-pressed='true'] {
+  color: white;
+  background: var(--sea);
+}
+.preview {
+  margin: 1rem 0;
+}
+.preview div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+form > button,
+form > label {
+  margin: 0.7rem 0;
+  width: fit-content;
+  max-width: 100%;
+}
+form > label {
+  flex-wrap: wrap;
+}
+.annual {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+.annual[open] {
+  max-width: 22rem;
+}
+.annual small {
+  font-size: 0.95em;
+}
+fieldset {
+  border: 1px solid #c9dcd7;
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1rem 0;
+  min-width: 0;
+}
+legend {
+  font-weight: 650;
+}
+.annual div {
+  padding: 8px 0;
+  white-space: normal;
+}
+.inputs button[aria-pressed='true'] {
+  background: #075e56;
+  color: white;
+}
+.detail {
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.detail:focus {
+  outline: 2px solid var(--sea);
+}
+.detail h2 {
+  margin: 0;
+}
+.weather {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.weather article {
+  padding: 1rem;
+  background: #f4f8f6;
+  border-radius: 10px;
+}
+.weather p {
+  margin: 0.3rem 0;
+  color: var(--sea);
+}
+button.town {
+  display: inline;
+  background: none;
+  font-weight: 650;
+  color: var(--sea);
+  padding: 0;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+tr[aria-selected='true'] {
+  background: #e2f5ee;
+}
+.map {
+  margin: 1rem 0;
+  padding: 0.75rem;
+}
+.basemap {
+  margin-top: 0.7rem;
+  position: relative;
+}
+.canvas {
+  height: clamp(310px, 42vh, 520px);
+  border-radius: 8px;
+  background: #d8e6e5;
+}
+.attribution {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 4px 8px;
+  background: white;
+  font-size: 12px;
+}
+.attribution a {
+  text-decoration: underline;
+}
+.layers {
+  font-size: 0.88rem;
+}
+.layers details {
+  margin-top: 0.8rem;
+}
+.layers ol {
+  max-height: 14rem;
+  overflow: auto;
+}
+.layers ol button {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.scale {
+  display: inline-block;
+  width: 110px;
+  height: 9px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #bc5424, #dc8841, #d6bd55, #5ea982, #006657);
+}
+.personal .inputs input[type='text'] {
+  width: 15rem;
+  max-width: 100%;
+}
+.downloads {
+  margin: 1rem 0;
+  padding: 0.6rem 1rem;
+  overflow-wrap: anywhere;
+}
+.downloads .inputs {
+  margin: 0.3rem 0;
+}
+
+.controls,
+.tools {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.95rem 1.5rem;
+  margin: 0.75rem 0;
+}
+.controls {
+  border-block: 1px solid var(--line);
+  padding: 1rem 0;
+}
+.controls > * {
+  margin: 0;
+  min-width: 0;
+}
+.controls > details[open],
+.controls > p,
+.controls > .area:has(details[open]),
+.controls .definition {
+  flex: 1 1 100%;
+}
+.controls .definition {
+  order: 1;
+}
+.controls .area {
+  gap: 0.6rem 1rem;
+}
+.tools {
+  align-items: center;
+  gap: 0.7rem;
+}
+.tools > * {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+}
+.tools .map:not(:has(.basemap)) {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+}
+.tools section[aria-label='Weather downloads'] {
+  flex: 1 1 460px;
+}
+.tools section[aria-label='Weather downloads']:not(:has(details)) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.tools section[aria-label='Weather downloads'] > small {
+  flex: 1 1 260px;
+  line-height: 1.45;
+}
+.tools section[aria-label='Weather downloads'] > .inputs {
+  order: -1;
+}
+@media (max-width: 680px) {
+  .controls,
+  .tools {
+    gap: 0.8rem;
+  }
+  main {
+    margin: 1rem auto;
+  }
+  .inputs label {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .area details[open] {
+    min-width: 0;
+  }
+  .controls > details[open] {
+    padding: 0.6rem;
+  }
+}

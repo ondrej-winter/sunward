@@ -76,6 +76,11 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
 
     @router.get("/api/results")
     def results(q: Annotated[ListQuery, Query()]) -> dict[str, object]:
+        return search(q)
+
+    @router.post("/api/results")
+    def search(q: ListQuery) -> dict[str, object]:
+        # A saved search with many rules can exceed a browser's URL limit.
         calendar = q.calendar()
         exclude = q.exclude
         try:

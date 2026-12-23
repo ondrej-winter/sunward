@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "format:check": "prettier --check src e2e playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "test": "vitest run src",

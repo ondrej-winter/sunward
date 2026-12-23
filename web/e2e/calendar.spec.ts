@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 
-test('preview exact UTC dates before applying',async ({page})=>{
+test('preview exact UTC dates before applying', async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Stay and dates',{exact:true}).click({timeout:2000})
+  await page.getByText('Stay and dates', { exact: true }).click({ timeout: 2000 })
   await page.getByLabel('Stay type').selectOption('season')
   await expect(page.getByText('8 occurrences · 722 days')).toBeVisible()
   await page.getByLabel('Stay type').selectOption('recurring')
@@ -16,9 +16,9 @@ test('preview exact UTC dates before applying',async ({page})=>{
   await page.getByLabel('Stay type').selectOption('fixed')
   await page.getByLabel('Start date').fill('2024-02-29')
   await page.getByLabel('End date').fill('2024-02-28')
-  await expect(page.getByRole('button',{name:'Apply dates'})).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Apply dates' })).toBeDisabled()
   await page.getByLabel('End date').fill('2024-02-29')
   await expect(page.getByText('1 occurrence · 1 day')).toBeVisible()
-  await page.getByRole('button',{name:'Apply dates'}).click()
-  await expect(page.getByRole('heading',{name:/2024-02-29/})).toBeVisible()
+  await page.getByRole('button', { name: 'Apply dates' }).click()
+  await expect(page.getByRole('heading', { name: /2024-02-29/ })).toBeVisible()
 })

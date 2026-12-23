@@ -20,6 +20,10 @@ from tests.unit.test_explorer_jobs import response as archive_response
 
 @pytest.fixture
 def study(tmp_path) -> Settings:
+    return two_towns(tmp_path)
+
+
+def two_towns(tmp_path) -> Settings:
     (tmp_path / "index.html").write_text("Sunward")
     directory = tmp_path / "discovery-europe-no-fr-es-december"
     directory.mkdir()
@@ -647,5 +651,20 @@ def test_explicit_town_open_only_one_shared_month(study, monkeypatch) -> None:
             assert len(calls) == 1
             assert calls[0].url.params["end_date"] == "2025-01-31"
             assert (await client.post(base + "/open", json={"result": scope["result"]})).is_error
+
+    asyncio.run(verify())
+
+
+def test_posted_search_preserves_repeated_values_and_origin(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            filters = {"month": [1, 12], "country": ["IT"], "exclude": ["FR", "ES"], "rules": " " * 24000 + "[]"}
+            assert (await client.post("/api/results", json=filters)).status_code == HTTPStatus.FORBIDDEN
+            response = await client.post("/api/results", headers={"Origin": study.origin}, json=filters)
+            assert response.status_code == HTTPStatus.OK
+            assert len(response.json()["calendar"]["groups"]) == len(filters["month"])
+            assert response.json()["excluded"] == ["ES", "FR"]
+            assert response.json()["total"] == len(["Seborga", "Sanremo"])
 
     asyncio.run(verify())
