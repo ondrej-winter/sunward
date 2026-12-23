@@ -23,6 +23,10 @@ REFERENCE = "ecmwf_ifs:o1280:656:57"
 CELL_COUNT = 30401
 TOWN_COUNT = 77099
 CELL_DAYS = 8481879
+PERFECT_SCORE = 100
+LONG_WINDOW = 9
+TIED_TOWNS = 2148
+PASSING_TOWNS = 5909
 
 
 @pytest.fixture
@@ -195,4 +199,69 @@ def test_mandatory_december_rule(offline, tmp_path) -> None:
                 assert town["preference_rank"] is None
 
     asyncio.run(verify())
+    assert offline == []
+
+
+def test_relative_december_preferences(offline, tmp_path) -> None:
+    raw = getenv("SUNWARD_GEONAMES")
+    settings = Settings(geonames=Path(raw) if raw else None, workspace=tmp_path)
+    marker = ParquetCache(settings.cache, settings.dataset).directory
+    stamp = marker.stat().st_mtime_ns
+
+    def preference(measure, operator, method, weight="medium"):
+        return {
+            "metric": {"measure": {"key": measure}, "statistic": {}},
+            "operator": operator,
+            "target": 0,
+            "importance": weight,
+            "comparison": method,
+        }
+
+    async def verify() -> None:
+        app = build_app(settings)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=settings.origin) as client:
+            results = {}
+            required = {
+                "metric": {"measure": {}, "statistic": {"method": "frequency"}},
+                "operator": ">=",
+                "target": 50,
+                "importance": "mandatory",
+            }
+            for method in ("means", "wins"):
+                rules = [
+                    required,
+                    preference("sunshine_hours", ">", method),
+                    preference("precipitation_mm", "<", method),
+                ]
+                for years, eligible in [(9, 5909), (5, 6065)]:
+                    params = {"years": years, "rules": json.dumps(rules), "sort": "preference", "limit": 500}
+                    perfect = []
+                    for offset in range(0, eligible, 500):
+                        reply = (await client.get("/api/results", params={**params, "offset": offset})).json()
+                        assert reply["total"] == eligible
+                        assert reply["reference"]["id"] == "3167777"
+                        perfect.extend(r for r in reply["rows"] if r["assessment"]["score"] == PERFECT_SCORE)
+                        if reply["rows"][-1]["preference_rank"] != 1:
+                            break
+                    keys = [(r["name"].casefold(), r["id"]) for r in perfect]
+                    assert sorted(keys) == keys
+                    assert {r["preference_rank"] for r in perfect} == {1}
+                    results[years, method] = {r["cell"] for r in perfect}
+                    if years == LONG_WINDOW and method == "means":
+                        assert len(keys) == TIED_TOWNS
+                        manual = (await client.get("/api/results", params={**params, "sort": "rank"})).json()
+                        assert all(
+                            (r["preference_rank"] == 1) == (r["cell"] in results[years, method]) for r in manual["rows"]
+                        )
+            for years, expected in [(9, (966, 1037, 908)), (5, (814, 1077, 733))]:
+                a, b = results[years, "means"], results[years, "wins"]
+                assert (len(a), len(b), len(a & b)) == expected
+            rules[1]["importance"] = "high"
+            changed = await client.get(
+                "/api/results", params={"years": 9, "rules": json.dumps(rules), "sort": "preference"}
+            )
+            assert changed.json()["total"] == PASSING_TOWNS
+
+    asyncio.run(verify())
+    assert marker.stat().st_mtime_ns == stamp
     assert offline == []

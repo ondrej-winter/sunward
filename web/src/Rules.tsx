@@ -2,7 +2,12 @@ import {useRef,useState} from 'react'
 import {MeasureFields, configured, symbol, type Registry, type Measure} from './Measures'
 import {StatisticEditor,standard,statisticLabel,type Statistic} from './Statistics'
 
+import type {Series} from './Dates'
+import {signed} from './Reference'
 export interface Rule {
+  comparison:string
+  frequency:number
+  frequency_op:string
   metric:{measure:Measure,statistic:Statistic}
   operator:string
   target:number
@@ -10,6 +15,9 @@ export interface Rule {
 }
 
 interface Outcome {
+  differences:(number|null)[]
+  candidate:(number|null)[]
+  baseline:(number|null)[]
   actual:number|null
   met:boolean|null
   weight:number
@@ -30,7 +38,7 @@ export function RuleEditor({registry,rules,apply}:{registry:Registry,rules:Rule[
   const [draft,setDraft]=useState(rules)
   const add=()=>setDraft([...draft,{
     metric:{measure:configured(registry,'pleasant_winter_days'),statistic:{...standard,method:'frequency'}},
-    operator:'>=',target:50,importance:'mandatory'
+    operator:'>=',target:50,importance:'mandatory',comparison:'absolute',frequency:50,frequency_op:'>='
   }])
   return <details className="date-editor" ref={panel}>
     <summary>Rules and preferences</summary>
@@ -43,13 +51,25 @@ export function RuleEditor({registry,rules,apply}:{registry:Registry,rules:Rule[
         return <fieldset key={i}>
           <legend>Rule {i+1}</legend>
           <MeasureFields registry={registry} value={measure} onChange={m=>update({metric:{measure:m,statistic}})}/>
-          <StatisticEditor stat={statistic} unit={unit} operators={registry.operators} change={s=>update({metric:{measure,statistic:s}})}/>
+          <label>Compare with<select value={rule.comparison} onChange={e=>{
+            const comparison=e.target.value
+            update({comparison,...(rule.comparison==='absolute' && comparison!=='absolute'?{target:0,operator:'>'}:{})})
+          }}>
+            <option value="absolute">Absolute target</option>
+            <option value="means">Reference · difference of means</option>
+            <option value="wins">Reference · frequency of wins</option>
+          </select></label>
+          {rule.comparison==='absolute' ? <StatisticEditor stat={statistic} unit={unit} operators={registry.operators} change={s=>update({metric:{measure,statistic:s}})}/> : <p>Compare town minus reference in {unit}. Use &gt; 0 for more or &lt; 0 for less.</p>}
           <div className="inputs">
             <label>Rule target<select aria-label="Rule comparison" value={rule.operator} onChange={e=>update({operator:e.target.value})}>
               {registry.operators.map(op=><option key={op} value={op}>{symbol(op)}</option>)}
             </select>
             <input aria-label="Rule target" type="number" step="any" required value={Number.isFinite(rule.target)?rule.target:''} onChange={e=>update({target:e.target.valueAsNumber})}/>
-            {statistic.method==='frequency'?'%':unit}</label>
+            {rule.comparison==='absolute' && statistic.method==='frequency'?'%':unit}</label>
+            {rule.comparison==='wins' && <label>Win frequency<select aria-label="Frequency comparison" value={rule.frequency_op} onChange={e=>update({frequency_op:e.target.value})}>
+              {registry.operators.map(op=><option key={op} value={op}>{symbol(op)}</option>)}
+            </select>
+            <input aria-label="Win frequency" type="number" step="any" min={0} max={100} required value={Number.isFinite(rule.frequency)?rule.frequency:''} onChange={e=>update({frequency:e.target.valueAsNumber})}/>%</label>}
             <label>Importance<select value={rule.importance} onChange={e=>update({importance:e.target.value})}>
               {Object.entries(weights).map(([v,label])=><option value={v} key={v}>{label}</option>)}
             </select></label>
@@ -63,7 +83,7 @@ export function RuleEditor({registry,rules,apply}:{registry:Registry,rules:Rule[
   </details>
 }
 
-export function Reasons({assessment,rules,registry,years}:{assessment:Assessment,rules:Rule[],registry:Registry,years:number}){
+export function Reasons({assessment,rules,registry,years,series}:{series?:Series,assessment:Assessment,rules:Rule[],registry:Registry,years:number}){
   const {outcomes,score}=assessment
   return <details className="annual"><summary>Why this result</summary>
     {outcomes.map((o,i)=>{
@@ -74,7 +94,11 @@ export function Reasons({assessment,rules,registry,years}:{assessment:Assessment
       return <div key={i}>
         <strong>{o.met===null?'Unknown':o.met?'Passed':'Failed'} · {label}</strong>
         <small>{measure.conditions.map(c=>c.field+' '+symbol(c.operator)+' '+c.threshold+registry.fields[c.field]).join(', ')}</small>
-        <small>{statisticLabel(statistic,unit)} · {o.actual===null?'Unavailable':o.actual.toFixed(2)+suffix} · target {symbol(r.operator)} {r.target}{suffix}</small>
+        {r.comparison==='absolute'?<small>{statisticLabel(statistic,unit)} · {o.actual===null?'Unavailable':o.actual.toFixed(2)+suffix} · target {symbol(r.operator)} {r.target}{suffix}</small>:<>
+          <small>{r.comparison==='wins'?'Wins':'Mean difference'} · {o.actual===null?'Unavailable':signed(o.actual)+(r.comparison==='wins'?'%':' '+unit)} · target {symbol(r.operator)} {r.target} {unit}{r.comparison==='wins' && ' in '+symbol(r.frequency_op)+' '+r.frequency+'%'}</small>
+          <small>Town / reference · difference ({unit})</small>
+          {o.differences.map((d,k)=><small key={k}>{series?.periods[k].end.slice(0,4)} · {o.candidate[k]?.toFixed(2)??'—'} / {o.baseline[k]?.toFixed(2)??'—'} · {signed(d)}</small>)}
+        </>}
         <small>{o.hits!==null && o.hits+' hits · '}{o.sample}/{years} stays · {r.importance}{!!o.weight && ' · '+(o.earned??'?')+'/'+o.weight+' points'}</small>
       </div>
     })}

@@ -32,6 +32,7 @@ class CellResult:
     summary: Summary
     assessment: Assessment
     preference_rank: int | None = None
+    delta: float | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,8 @@ class Results:
     unmatched: dict[str, int]
     catalogue: dict[str, object]
     countries: list[str]
+    reference: Town | None
+    baseline: Summary | None
 
     @cached_property
     def categories(self) -> dict[str, list[Town]]:

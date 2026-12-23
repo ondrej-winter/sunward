@@ -121,3 +121,26 @@ if (process.env.SUNWARD_STUDY) {
     await expect(row).toContainText('44.44%')
   })
 }
+
+if (process.env.SUNWARD_STUDY) {
+  test('compare a candidate with a different reference and its own win threshold',async ({page})=>{
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByText('Change reference').click({timeout:3000})
+    await page.getByLabel('Reference town').fill('Seborga')
+    await page.getByRole('button',{name:/Seborga.*3166848/}).click()
+    await page.getByLabel('Find a town').fill('Sanremo')
+    await page.getByText('Rules and preferences',{exact:true}).click()
+    await page.getByRole('button',{name:'Add rule'}).click()
+    const editor=page.getByRole('group',{name:'Rule 1'})
+    await editor.getByLabel('Compare with').selectOption('wins')
+    await editor.getByLabel('Importance').selectOption('high')
+    await editor.getByLabel('Rule comparison').selectOption('>')
+    await page.getByRole('button',{name:'Apply rules'}).click()
+    const row=page.getByRole('row',{name:/Sanremo/})
+    await row.getByText('Why this result').click({timeout:60000})
+    await expect(row).toContainText('0 hits · 9/9')
+    await row.getByText('Compare with Seborga').click()
+    await expect(row).toContainText('Difference 0.00 days')
+  })
+}

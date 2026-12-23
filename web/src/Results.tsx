@@ -11,7 +11,10 @@ import {Annual, standard, statisticLabel, type Statistic, type Summary} from './
 
 import {RuleEditor,Reasons,statuses,type Rule,type Assessment} from './Rules'
 
+import {Reference,Comparison,type Place} from './Reference'
+
 interface Town {
+  delta:number|null
   assessment:Assessment
   preference_rank:number|null
   summary:Summary
@@ -30,6 +33,8 @@ interface Town {
   zero_daylight: number
 }
 interface Page extends Geography {
+  reference:Place|null
+  baseline:Summary|null
   calendar:Calendar
   counts:Record<string,{towns:number,cells:number}>
   total: number
@@ -40,7 +45,7 @@ interface Page extends Geography {
 const pageSize = 30
 const number = (n: number) => n.toLocaleString('en-GB')
 
-function TownTable({ rules,registry,rows, years,days,label,unit,stat,series }: {rules:Rule[],registry?:Registry,series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
+function TownTable({ page,rules,registry,rows, years,days,label,unit,stat,series }: {page:Page,rules:Rule[],registry?:Registry,series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
   return <table>
     <thead><tr>
       <th>Metric rank</th>
@@ -52,7 +57,7 @@ function TownTable({ rules,registry,rows, years,days,label,unit,stat,series }: {
        {rules.some(r=>r.importance!=='mandatory') && <td>{town.preference_rank??'—'}<small>{town.assessment.score===null?'Unscored':town.assessment.score.toFixed(2)+'%'}</small></td>}
       <td><strong>{town.name}</strong> <span className="country">{town.country}</span>
         <small>{town.latitude?.toFixed(3)}°, {town.longitude?.toFixed(3)}° · Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
-        {!!rules.length && registry && <Reasons rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
+        {!!rules.length && registry && <Reasons series={series} rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
       </td>
       <td>
         <span className="measure">
@@ -60,6 +65,7 @@ function TownTable({ rules,registry,rows, years,days,label,unit,stat,series }: {
           {stat.method==='frequency' && town.summary.hits!==null ? town.summary.hits+'/'+town.summary.size+' · '+town.value?.toFixed(2)+'%' : town.value?.toFixed(2) ?? 'Unavailable'}
         </span>
         {series && town.summary && <Annual summary={town.summary} series={series} unit={unit}/>}
+        {series && page.reference && page.baseline && <Comparison series={series} town={town.name} reference={page.reference} baseline={page.baseline} summary={town.summary} delta={town.delta} unit={unit} frequency={stat.method==='frequency'} higher={stat.higher}/>}
         {town.occurrences<years || !years ? <small>{years?'Incomplete':'No complete stay'} · Unranked</small> : null}
       </td>
       <td>{town.occurrences}/{years} stays<small>{town.days}/{days} days</small>
@@ -74,6 +80,7 @@ export function Results() {
   const [dates,setDates] = useState(initial)
   const [part,setPart] = useState(0)
   const years=2026-Number(dates.first)
+  const [reference,setReference]=useState('3167777')
   const [rules,setRules]=useState<Rule[]>([])
   const [category,setCategory]=useState('eligible')
   const [name, setName] = useState('')
@@ -88,6 +95,7 @@ export function Results() {
   const current=measure ?? (registry && configured(registry,'pleasant_winter_days'))
   const definition=current && registry?.definitions[current.key]
   const params=datesQuery(dates)
+  params.set('reference',reference)
   params.set('rules',JSON.stringify(rules))
   params.set('category',category)
   params.set('stat',JSON.stringify(stat))
@@ -132,6 +140,7 @@ export function Results() {
     }}/>}
     {failed && <button onClick={reload}>Reload weather measures</button>}
     {current && registry && <MeasureEditor registry={registry} current={current} stat={stat} apply={(m,s)=>{setOffset(0);setMeasure(m);setStat(s)}}/>}
+    <Reference current={page?.reference} select={id=>{setReference(id);setOffset(0)}}/>
     {registry && <RuleEditor rules={rules} registry={registry} apply={next=>{
       setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
     }}/>}
@@ -167,7 +176,7 @@ export function Results() {
             <button aria-label="Next page" disabled={offset+pageSize>=page.total} onClick={() => setOffset(offset+pageSize)}><ChevronRight size={17}/></button>
           </div>
         </div>
-        {page.rows.length ? <TownTable rules={rules} registry={registry} stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : rules.length ? <p>{name.trim()?'No matching town in this group. Check the other groups or change the search.':category==='eligible'?'No towns meet all requirements.':'No towns in this group.'}</p> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
+        {page.rows.length ? <TownTable page={page} rules={rules} registry={registry} stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : rules.length ? <p>{name.trim()?'No matching town in this group. Check the other groups or change the search.':category==='eligible'?'No towns meet all requirements.':'No towns in this group.'}</p> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
       </>}
     </section>
     <p className="credit">Towns from <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells</p>

@@ -10,6 +10,7 @@ export interface Statistic {
 }
 
 export interface Summary {
+  value:number|null
   annual:(number|null)[]
   deviation:number|null
   best_years:number[]

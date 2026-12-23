@@ -17,7 +17,7 @@ from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
 from sunward.features.explorer.domain.measures import Reading
 from sunward.features.explorer.domain.scoring import Criteria, assess, evaluate
-from sunward.features.explorer.domain.statistics import summarize
+from sunward.features.explorer.domain.statistics import Summary, summarize
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -110,21 +110,35 @@ class DecemberStudy:
         selected = [t for t in data.towns if area.contains(t)]
         towns = [t for t in selected if t.status == "matched"]
         unmatched = dict(Counter(t.status for t in selected if t.status != "matched"))
-        locations = self._locations(towns)
+        reference = next((t for t in data.towns if t.id == criteria.reference and t.status == "matched"), None)
+        keys = {t.cell for t in towns}
+        locations = self._locations(towns + ([reference] if reference else []))
         measures = tuple(dict.fromkeys([criteria.display.measure, *(r.metric.measure for r in criteria.rules)]))
-        identity = (self.generation(), area, groups, measures)
+        identity = (self.generation(), area, groups, measures, reference.cell if reference else None)
         if self._observation_key != identity:
             self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
             self._observation_key = identity
         windows = {}
         for group in groups:
-            cells = {loc.location_id: _cell(loc.location_id, group, criteria, self._observations) for loc in locations}
+            baseline = (
+                _cell(reference.cell, group, criteria, self._observations, (None, None)).summary if reference else None
+            )
+            cells = {key: _cell(key, group, criteria, self._observations, (reference, baseline)) for key in keys}
             ranked = _rank(cells, len(group.periods), higher=criteria.display.statistic.higher)
-            windows[group] = Results(towns, cells, ranked, unmatched, data.metadata, data.countries)
+            windows[group] = Results(
+                towns, cells, ranked, unmatched, data.metadata, data.countries, reference, baseline
+            )
         return windows
 
 
-def _cell(key: str, group: Occurrences, criteria: Criteria, measured: Observations) -> CellResult:
+def _cell(
+    key: str,
+    group: Occurrences,
+    criteria: Criteria,
+    measured: Observations,
+    comparison: tuple[Town | None, Summary | None],
+) -> CellResult:
+    reference, baseline = comparison
     metric = criteria.display
     rows = [measured.get((key, p, metric.measure)) or Reading(None, 0, p.days, 0, 0) for p in group.periods]
     stats = summarize(tuple(p.end.year for p in group.periods), tuple(r.value for r in rows), metric.statistic)
@@ -132,6 +146,12 @@ def _cell(key: str, group: Occurrences, criteria: Criteria, measured: Observatio
         evaluate(
             rule,
             tuple(row.value if (row := measured.get((key, p, rule.metric.measure))) else None for p in group.periods),
+            tuple(
+                row.value if (row := measured.get((reference.cell, p, rule.metric.measure))) else None
+                for p in group.periods
+            )
+            if reference and rule.comparison != "absolute"
+            else (),
         )
         for rule in criteria.rules
     )
@@ -145,6 +165,12 @@ def _cell(key: str, group: Occurrences, criteria: Criteria, measured: Observatio
         sum(t.missing_inputs for t in rows),
         stats,
         assess(outcomes),
+        delta=stats.value - baseline.value
+        if baseline
+        and stats.value is not None
+        and baseline.value is not None
+        and stats.size == baseline.size == len(group.periods)
+        else None,
     )
 
 

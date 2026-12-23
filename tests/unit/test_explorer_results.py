@@ -232,3 +232,21 @@ def test_sort_does_not_change_preference_ranks(study, monkeypatch) -> None:
             assert await order("rank") == [("Sanremo", 2, 25), ("Seborga", 2, 25), ("Another", 1, 75)]
 
     asyncio.run(verify())
+
+
+def test_reference_independent_of_bounds(study) -> None:
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = await client.get("/api/results?bounds=43&bounds=7.6&bounds=44&bounds=7.7")
+            data = response.json()
+            assert data["reference"]["id"] == "3167777"
+            assert (data["total"], data["rows"][0]["id"]) == (1, "3166848")
+            assert data["rows"][0]["delta"] is None
+            alternate = (await client.get("/api/results?reference=3166848")).json()
+            assert alternate["reference"]["name"] == "Seborga"
+            assert alternate["total"] == len(["Sanremo", "Seborga"])
+            missing = (await client.get("/api/results?reference=gone")).json()
+            assert (missing["reference"], missing["total"]) == (None, 2)
+
+    asyncio.run(verify())

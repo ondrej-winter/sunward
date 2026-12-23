@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T09. The owner confirmed the stack below for planning.
+**Next action** — T10. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -279,18 +279,20 @@ M · T07 summaries · R7–R9, P3, AC7 · Rule editor, scoring, list and breakdo
 M · T08 rule outcomes · R8–R9, R11–R12, AC9, AC14 · Reference selector,
 paired computation, side-by-side view and list.
 
-- [ ] `T09` — Default to Sanremo and allow any supported town independently
+- [x] `T09` — Default to Sanremo and allow any supported town independently
   of candidate filtering. Resolve reference dates once per unique cell.
-  - [ ] `T09-A` — Use identical dates, definitions and units. Show raw values,
+  - [x] `T09-A` — Use identical dates, definitions and units. Show raw values,
     candidate minus reference and favourable direction. Each relative rule
     chooses difference of means by default or frequency of paired wins with
     its own threshold. Pair by exact UTC interval. Show partial pairs and
     denominators, withhold incomplete comparisons and keep absolute results.
-  - [ ] `T09-V` — Swap 40 and 55 mm to obtain −15 and +15. Exercise every
+  - [x] `T09-V` — Swap 40 and 55 mm to obtain −15 and +15. Exercise every
     AC14 method change, missing reference year, mandatory conversion and strict
     equality case. Try equal sample sizes from different years. Confirm the
     reference remains usable when it fails a rule. Selecting an out-of-area
     reference must leave the candidate counts unchanged.
+
+**T09 evidence · December 23.** 38 focused Python cases passed. AC14 covered strict ties, disjoint evidence, independent method and frequency changes, and missing reference totals. The offline relative replay matched both AC13 tables. Chromium switched to Seborga and showed 0/9 strict wins and a zero difference for Sanremo. UI typecheck, unit test and production build passed.
 
 ### T10 · Find the best qualifying month
 

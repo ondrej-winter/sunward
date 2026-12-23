@@ -34,6 +34,7 @@ class ListQuery(DateQuery):
     limit: int = Field(default=30, ge=1, le=500)
     sort: Literal["rank", "name", "preference"] = "rank"
     category: Status = "eligible"
+    reference: str = "3167777"
     rules: str = "[]"
     name: str = ""
     measure: str = "{}"
@@ -82,7 +83,7 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
             area = Area(exclusions, tuple(q.country), tuple(q.bounds))
             measure = MEASURE.validate_json(q.measure)
             stat = STAT.validate_json(q.stat)
-            criteria = Criteria(Metric(measure, stat), RULES.validate_json(q.rules))
+            criteria = Criteria(Metric(measure, stat), RULES.validate_json(q.rules), q.reference)
             key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
@@ -106,6 +107,8 @@ def _page(q: ListQuery, key: str, area: Area, window: Results) -> dict[str, obje
     if q.sort == "preference":
         towns = sorted(towns, key=lambda t: window.cells[t.cell].preference_rank or len(window.cells) + 1)
     return {
+        "reference": asdict(window.reference) if window.reference else None,
+        "baseline": asdict(window.baseline) if window.baseline else None,
         "counts": window.counts,
         "result": key,
         "total": len(towns),

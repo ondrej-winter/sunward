@@ -43,3 +43,31 @@ def test_frequency_rule_and_no_occurrences() -> None:
 def test_competition_ranks_use_unrounded_values() -> None:
 
     assert _ranks([1, 1, 1.0001, 2], higher=False) == {1: 1, 1.0001: 3, 2: 4}
+
+
+def test_relative_means_and_paired_wins() -> None:
+    sun = Rule(DAYS, ">", 0, "high", comparison="means")
+    rain = Rule(DAYS, "<", 0, "low", comparison="means")
+    base = (55, 55, 55)
+    sunshine = (65, 54, 54)
+    rainfall = (54, 54, 65)
+    assert evaluate(sun, sunshine, base).met
+    assert not evaluate(rain, rainfall, base).met
+    rain = replace(rain, comparison="wins")
+    wins = evaluate(rain, rainfall, base)
+    assert (wins.met, wins.hits) == (True, 2)
+    assert assess((evaluate(sun, sunshine, base), wins)).score == pytest.approx(100)
+    sun = replace(sun, comparison="wins")
+    assert not evaluate(sun, sunshine, base).met
+    assert not evaluate(replace(rain, frequency=70), rainfall, base).met
+    gap = evaluate(rain, rainfall, (55, None, 55))
+    assert (gap.met, gap.sample, gap.hits) == (None, 2, 1)
+    assert gap.differences == (-1, None, 10)
+    assert assess((gap, wins)).status == "eligible"
+    assert assess((gap, wins)).score is None
+    assert assess((evaluate(replace(rain, importance="mandatory"), rainfall, (55, None, 55)),)).status == "insufficient"
+    assert evaluate(rain, (54, 55, 65), base).hits == 1
+    disjoint = evaluate(sun, (None, 44, 55), (55, 55, None))
+    assert (disjoint.sample, disjoint.met) == (1, None)
+    assert evaluate(replace(rain, comparison="means"), (40,), (55,)).actual == pytest.approx(-15)
+    assert evaluate(replace(rain, comparison="means"), (55,), (40,)).actual == pytest.approx(15)
