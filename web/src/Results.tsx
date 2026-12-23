@@ -1,3 +1,4 @@
+import {GeographicMap} from "./Map"
 import { useEffect, useState } from 'react'
 import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 
@@ -149,6 +150,7 @@ export function Results() {
     {registry && <RuleEditor rules={rules} registry={registry} apply={next=>{
       setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
     }}/>}
+    <GeographicMap/>
     {selected && page && registry && <Detail key={selected+page.result} page={page} id={selected} select={select} registry={registry} rules={rules} refresh={()=>{setData(undefined); retry(attempt+1)}}/>}
     <section aria-label="Search results">
       <div className="toolbar">

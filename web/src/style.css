@@ -99,3 +99,8 @@ legend {font-weight:650}
 .weather p {margin:.3rem 0;color:var(--sea)}
 button.town {display:inline;background:none;font-weight:650;color:var(--sea);padding:0;border:0;text-align:left;overflow-wrap:anywhere;max-width:100%}
 tr[aria-selected=true] {background:#e2f5ee}
+.map {margin:1rem 0;padding:.75rem}
+.basemap {margin-top:.7rem;position:relative}
+.canvas {height:clamp(310px,42vh,520px);border-radius:8px;background:#d8e6e5}
+.attribution {position:absolute;bottom:0;right:0;padding:4px 8px;background:white;font-size:12px}
+.attribution a {text-decoration:underline}

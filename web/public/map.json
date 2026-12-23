@@ -1,0 +1,7 @@
+{
+  "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "credit": "© OpenStreetMap contributors",
+  "copyright": "https://www.openstreetmap.org/copyright",
+  "report": "https://www.openstreetmap.org/fixthemap",
+  "maxZoom": 19
+}

@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T12. The owner confirmed the stack below for planning.
+**Next action** — T13. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -351,18 +351,20 @@ M · CP2 results · R11–R12, AC8–AC9 · Town detail, evidence reader,
 
 S · T02 build and T11 selection · R1–R2, AC1 · MapLibre adapter and provider settings.
 
-- [ ] `T12` — Verify one replaceable provider in an ordinary interactive Mac
+- [x] `T12` — Verify one replaceable provider in an ordinary interactive Mac
   session before enabling it. Start with OSMF public raster tiles.
-  - [ ] `T12-A` — Recheck the [tile policy](https://operations.osmfoundation.org/policies/tiles/).
+  - [x] `T12-A` — Recheck the [tile policy](https://operations.osmfoundation.org/policies/tiles/).
     Use `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, visible linked
     [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
     attribution, normal browser identification, Referer and HTTP caching.
     No prefetch, offline pack, proxy or cache bypass. Keep search data out
     of map URLs. A map error leaves cached views usable with a separate retry.
-  - [ ] `T12-V` — Inspect real requests and attribution at normal and narrow
+  - [x] `T12-V` — Inspect real requests and attribution at normal and narrow
     widths. Block the host, compare two cached towns and retry after restore.
     If the client cannot comply, select another permitted online provider
     and repeat these checks before enabling the layer. Record terms and date.
+
+**T12 evidence · December 23.** Rechecked the linked OSMF policy on 2026-12-23. Show map requests only the interactive view, with provider and credit in web/public/map.json. The initial Vite build omitted the worker, now bundled locally. On macOS, Playwright Chromium 161 received HTTP 200 for /4/9/4.png with the loopback Referer, default browser identity, no cache bypass and response max-age 88,187 s. Reviewed linked attribution at 1,280 and 390 px. The separate controlled outage retained Seborga vs Sanremo and passed retry. No tile pack or service proxy.
 
 ### T13 · Link three zoom levels to one result
 
