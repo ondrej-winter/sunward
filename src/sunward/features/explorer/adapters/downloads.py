@@ -36,7 +36,7 @@ class Downloads:
             if len(self._pending) >= MAX_PENDING:
                 self._pending.pop(next(iter(self._pending)))
             self._pending[token] = (result, plan)
-        return plan.summary() | {"token": token}
+        return plan.summary() | {"token": token, "eligible_for_automatic": plan.automatic()}
 
     def decline(self, token: str) -> None:
         """Invalidate a proposal without touching the cache."""

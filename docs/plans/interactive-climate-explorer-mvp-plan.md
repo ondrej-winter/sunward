@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T17. The owner confirmed the stack below for planning.
+**Next action** — T18. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -466,17 +466,19 @@ M · T15 immutable scope · R1, R13–R15, AC1, AC11 · Job API, worker, progres
 S · T15 planner and T16 worker · R14, P4, AC11 · Traffic instrumentation,
 server action policy and town-open UI.
 
-- [ ] `T17` — Review the cost of one explicitly started uncached town-cell month
+- [x] `T17` — Review the cost of one explicitly started uncached town-cell month
   in an isolated compatible dataset before enabling the P4 path.
-  - [ ] `T17-A` — Record source, dates, attempts, transferred bytes, latency
+  - [x] `T17-A` — Record source, dates, attempts, transferred bytes, latency
     and coverage for that single Tuks sample. Document the decision and
     estimate calibration. If evidence is unavailable or inconclusive retain
     explicit start and leave automatic acceptance open.
-  - [ ] `T17-V` — Against the controlled archive open Seborga for January
+  - [x] `T17-V` — Against the controlled archive open Seborga for January
     2025 with Sanremo sharing its cell and no January data. Fetch only
     its 31 cell-days, then none on repeat. Require estimates and explicit start
     for an extra reference cell, two months, two years, uncertain size and
     broader searches. Verify no background or viewport action grants consent.
+
+**T17 evidence · December 23.** 2026-12-23 live sample. One explicit attempt at https://meteo.tuks.cz/v1/archive for ecmwf_ifs:o1280:656:57, January 1–31 2025, in a temporary compatible dataset returned HTTP 200 in 0.290 s. The deflate body was 3,473 transferred bytes and 19,083 decoded bytes. All 31 days complete after persistence in 0.317 s. This falls within the provisional single-request estimate of 1,395–4,100 bytes and 0.1–2.5 seconds. Enable automatic retrieval only for one contiguous gap on the explicitly opened cell in a single calendar month, including reference needs. Require confirmation for multiple requests or unknown cost. Controlled HTTP and Chromium checks passed for one month, repeat, broader scopes and non-triggering view changes. 69 focused cases passed.
 
 ### T18 · Recover an interrupted import
 

@@ -151,19 +151,26 @@ class DecemberStudy:
 
     def scope(self, groups: tuple[Occurrences, ...], window: Results, town_id: str) -> Scope:
         """Only explicit town actions narrow the candidate set to one cell."""
+        target = ""
         if town_id:
             town = next((t for t in self.catalogue().towns if t.id == town_id and t.status == "matched"), None)
             if not town:
                 msg = "This town has no usable cell assignment."
                 raise ValueError(msg)
             cells = {town.cell}
+            target = town.cell
         else:
             cells = set(window.cells)
         if window.reference:
             cells.add(window.reference.cell)
         periods = tuple(dict.fromkeys(p for g in groups for p in g.periods))
         return Scope(
-            self.cache.dataset, tuple(sorted(cells)), periods, town_id, window.reference.id if window.reference else ""
+            self.cache.dataset,
+            tuple(sorted(cells)),
+            periods,
+            town_id,
+            window.reference.id if window.reference else "",
+            target=target,
         )
 
     def validate(self, area: Area) -> None:

@@ -1,4 +1,4 @@
-import {CoveragePlan,Transfer} from "./Downloads"
+import {CoveragePlan,Transfer,openTown,type Estimate} from "./Downloads"
 import {GeographicMap} from "./Map"
 import { useEffect, useState } from 'react'
 import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search } from 'lucide-react'
@@ -91,7 +91,7 @@ export function Results(){
 function ExplorerSearch({restored,open}:{restored?:Item,open:(item?:Item)=>void}) {
   const start=restored?.payload
   const [view,setView]=useState(start?.view??initialMap)
-  const [selected,select]=useState(start?.selected??"")
+  const [selected,setSelected]=useState(start?.selected??"")
   const [dates,setDates] = useState(start?.dates??initial)
   const [bounds,setBounds]=useState<number[]>(start?.area.bounds??[])
   const [part,setPart] = useState(start?.part??0)
@@ -139,6 +139,15 @@ function ExplorerSearch({restored,open}:{restored?:Item,open:(item?:Item)=>void}
   const active = data?.query === query ? data : undefined
   const page = active?.result
   const series=page?.calendar?.groups[part]
+  const [opened,setOpened]=useState<{result:string,town:string,estimate?:Estimate,error?:string}>()
+  function select(town:string){
+    setSelected(town)
+    setOpened(undefined)
+    if(!town||!page)return
+    const result=page.result
+    void openTown(result,town).then(estimate=>setOpened({result,town,estimate})).catch(e=>setOpened({result,town,error:String(e)}))
+  }
+  const action=opened && opened.result===page?.result && opened.town===selected ? opened:undefined
   return <>
     <div className="toolbar">
       <div>
@@ -172,7 +181,8 @@ function ExplorerSearch({restored,open}:{restored?:Item,open:(item?:Item)=>void}
       preferences={rules.some(r=>r.importance!=='mandatory')} higher={stat.higher} unit={stat.method==='frequency'?'%':definition?.unit??'days'}/>
     {selected && page && registry && <Detail key={selected+page.result} page={page} id={selected} select={select} registry={registry} rules={rules} refresh={()=>{setData(undefined); retry(attempt+1)}}/>}
     <Transfer refresh={()=>{setData(undefined); retry(n=>n+1)}}/>
-    {page && <CoveragePlan key={page.result+selected} result={page.result} town={selected}/>}
+    {action?.error && <p role="alert">{action.error}</p>}
+    {page && <CoveragePlan opened={action?.estimate} key={page.result+selected+(action?.estimate?.token??'')} result={page.result} town={selected}/>}
     <section aria-label="Search results">
       <div className="toolbar">
         <label><Search size={17} aria-hidden />

@@ -1,7 +1,8 @@
 import {useEffect,useState,useEffectEvent} from 'react'
 import {Download} from 'lucide-react'
 
-interface Estimate {
+export interface Estimate {
+  automatic?:boolean
   token:string
   cells:number
   town:string
@@ -25,8 +26,12 @@ async function request(path:string,method:string,body?:object,signal?:AbortSigna
   return data
 }
 
-export function CoveragePlan({result,town}:{result:string,town:string}){
-  const [estimate,setEstimate]=useState<Estimate>()
+export async function openTown(result:string,town:string):Promise<Estimate>{
+  return request('/open','POST',{result,town})
+}
+
+export function CoveragePlan({result,town,opened}:{result:string,town:string,opened?:Estimate}){
+  const [estimate,setEstimate]=useState<Estimate|undefined>(opened && !opened.automatic && opened.missing?opened:undefined)
   const [error,setError]=useState('')
   const [pending,setPending]=useState(false)
   const [controller]=useState(()=>new AbortController())
@@ -55,6 +60,8 @@ export function CoveragePlan({result,town}:{result:string,town:string}){
     catch{setError('Preview closed. No download started.')}
   }
   return <section className="downloads" aria-label="Weather downloads">
+    <small>Opening a town can fetch one missing cell for one month. Other gaps require confirmation. Restoring a search never starts a download.</small>
+    {opened?.automatic && <p>Fetching one month of weather for the selected cell.</p>}
     <div className="inputs">
       <button disabled={pending} onClick={()=>check('')}><Download size={16}/>Check search coverage</button>
       {town && <button disabled={pending} onClick={()=>check(town)}>Check selected town</button>}

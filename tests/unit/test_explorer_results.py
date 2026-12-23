@@ -606,3 +606,45 @@ def test_controlled_download_during_new_query(study, monkeypatch) -> None:
 
     asyncio.run(verify())
     assert len(calls) == 1
+
+
+def test_explicit_town_open_only_one_shared_month(study, monkeypatch) -> None:
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=archive_response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url=study.origin, headers={"origin": study.origin}
+        ) as client:
+            base = "/api/downloads"
+            query = "/api/results?month=1&first=2025&last=2025"
+            for extra in ("&month=2", "", ""):
+                search = (await client.get(query + extra)).json()
+                scope = {"result": search["result"], "town": "3166848"}
+                assert (await client.get(f"/api/details/{search['result']}/3166848")).is_success
+                assert (await client.post(base + "/preview", json=scope)).is_success
+                previous = len(calls)
+                opened = (await client.post(base + "/open", json=scope)).json()
+                if extra:
+                    assert not opened["automatic"]
+                    assert calls == []
+                elif not previous:
+                    assert opened["automatic"]
+                    for _ in range(100):
+                        if (await client.get(base + "/status")).json()["state"] == "complete":
+                            break
+                        await asyncio.sleep(0.01)
+                    assert len(calls) == 1
+                else:
+                    assert opened["missing"] == 0
+            assert len(calls) == 1
+            assert calls[0].url.params["end_date"] == "2025-01-31"
+            assert (await client.post(base + "/open", json={"result": scope["result"]})).is_error
+
+    asyncio.run(verify())

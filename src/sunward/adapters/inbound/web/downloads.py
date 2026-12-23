@@ -28,13 +28,19 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
 
+    @router.post("/open")
+    def opened(action: Action) -> dict[str, object]:
+        if not action.town:
+            raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "Open one town.")
+        proposal = estimate(action)
+        automatic = bool(proposal["eligible_for_automatic"]) and jobs.status()["state"] in {"idle", "complete"}
+        if automatic:
+            start(str(proposal["token"]))
+        return proposal | {"automatic": automatic}
+
     @router.delete("/preview/{token}")
     def decline(token: str) -> None:
         downloads.decline(token)
-
-    @router.get("/status")
-    def status() -> dict[str, object]:
-        return jobs.status()
 
     @router.post("/start/{token}")
     def start(token: str) -> dict[str, object]:
@@ -42,6 +48,17 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
             jobs.start(downloads.consume(token))
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return jobs.status()
+
+    router.include_router(_controls(jobs))
+    return router
+
+
+def _controls(jobs: Jobs) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/status")
+    def status() -> dict[str, object]:
         return jobs.status()
 
     @router.post("/pause")

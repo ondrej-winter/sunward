@@ -38,3 +38,22 @@ test('weather retry recovers without closing the geographic map',async ({page})=
   await page.getByRole('button',{name:'Retry weather'}).click()
   await expect(page.getByText('Weather download · complete')).toBeVisible()
 })
+
+if(process.env.SUNWARD_STUDY){
+  test('only deliberate selection can request a town month',async ({page})=>{
+    test.setTimeout(80000)
+    const opens:string[]=[]
+    await page.route('**/api/downloads/open',route=>{
+      const {town}=route.request().postDataJSON()
+      opens.push(town)
+      return route.fulfill({json:{town,automatic:true,token:'one'}})
+    })
+    await page.goto('/')
+    await page.getByLabel('Find a town').fill('Seborga')
+    await page.getByRole('button',{name:'Inspect Seborga'}).click({timeout:50000})
+    await expect(page.getByText('Fetching one month of weather for the selected cell.')).toBeVisible()
+    await page.getByRole('button',{name:'2021–2025'}).click()
+    await expect(page.getByRole('region',{name:'Town detail'})).toContainText('1.20 days')
+    expect(opens).toEqual(['3166848'])
+  })
+}

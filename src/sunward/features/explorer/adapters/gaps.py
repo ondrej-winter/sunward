@@ -40,6 +40,7 @@ class Scope:
     revision: str = REVISION
     grid: str = IFS_GRID
     model: str = IFS_MODEL
+    target: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +64,15 @@ class Plan:
     cached: int
     missing: int
     batches: tuple[Batch, ...]
+
+    def automatic(self) -> bool:
+        """P4 covers one measured request shape on deliberate town open only."""
+        cost = self.summary()
+        if not self.scope.town or not cost["bytes"] or not cost["seconds"] or len(self.batches) != 1:
+            return False
+        periods = self.scope.periods
+        months = {(d.year, d.month) for period in periods for d in (period.start, period.end)}
+        return len(months) == 1 and self.batches[0].cells == (self.scope.target,)
 
     def summary(self) -> dict[str, object]:
         """Do not extrapolate annual measurements to unknown payload shapes."""

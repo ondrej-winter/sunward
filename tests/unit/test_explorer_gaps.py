@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from unittest.mock import Mock, patch
 
@@ -8,7 +9,7 @@ from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Loc
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
 from sunward.features.explorer.adapters.downloads import Downloads
-from sunward.features.explorer.adapters.gaps import Scope, preview
+from sunward.features.explorer.adapters.gaps import Plan, Scope, preview
 from sunward.features.explorer.adapters.study import DecemberStudy
 
 MONTH = Period(date(2025, 1, 1), date(2025, 1, 31))
@@ -89,3 +90,18 @@ def test_scope_changes_and_single_use(tmp_path) -> None:
             downloads.consume(str(next_plan["token"]))
     with pytest.raises(ValueError, match="dataset"):
         preview(cache, Scope("other", (), ()))
+
+
+def test_unknown_cost_or_broader_actions_need_confirmation(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,), town="3166848", target=CELL.cell_id)
+    assert preview(cache, scope).automatic()
+    for change in (
+        {"town": ""},
+        {"cells": (CELL.cell_id, IfsCell(656, 58).cell_id)},
+        {"periods": (MONTH, Period(date(2024, 1, 1), date(2024, 1, 31)))},
+        {"periods": (Period(date(2024, 12, 31), date(2025, 1, 1)),)},
+    ):
+        assert not preview(cache, replace(scope, **change)).automatic()
+    monkeypatch.setattr(Plan, "summary", lambda _s: {"bytes": None, "seconds": None})
+    assert not preview(cache, scope).automatic()
