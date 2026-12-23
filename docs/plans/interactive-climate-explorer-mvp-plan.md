@@ -1,6 +1,6 @@
 # Interactive climate explorer MVP implementation plan
 
-**Ready · 2026-12-22 · Implementation in progress**
+**Complete · Planned 2026-12-22 · Verified 2026-12-23**
 
 Build the [accepted MVP, SUNWARD-SPEC-003 revision 1](../specs/interactive-climate-explorer-mvp-spec.md)
 at `bda2915`. Start with a December search from cold launch, then make the
@@ -8,9 +8,11 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T18. The owner confirmed the stack below for planning.
-The remaining technical decisions have bounded checks in T03 (query cost),
-T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
+**Run locally** with `uv run sunward explore` after [setup](../../README.md#run-the-local-explorer).
+T01–T18, CP1–CP4 and the [handoff](#final-handoff) are complete.
+The owner confirmed the stack below.
+T03 records query cost, T12–T13 cover the provider and zoom levels,
+and T17 records the measured automatic transfer policy.
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
 [product C](../specs/interactive-climate-explorer-full-spec.md), forecasts,
 multi-user hosting, server changes, a Europe-wide preload, release automation
@@ -22,10 +24,10 @@ and offline maps outside this plan. Keep the existing CLI independently usable.
 | --- | --- |
 | Confirmed runtime | Python 3.13, FastAPI and Uvicorn on loopback. One command opens the default Mac browser. Serve the built React and TypeScript app locally. Vite and Node are for development and building only. |
 | Confirmed map and storage | MapLibre GL JS for rendering. DuckDB over the existing Parquet weather files. A separate SQLite file for personal work. |
-| Proposed entry point | Add `uv run sunward explore` in [commands.py](../../src/sunward/adapters/inbound/cli/commands.py). Keep the generic CLI shell feature-agnostic. Use a single local process, bounded background workers and short status polls. |
-| Proposed code boundaries | Under `src/sunward/`, compose in `bootstrap/`, add `adapters/inbound/web/` for HTTP and `features/explorer/{domain,application,adapters}/` for search rules, use cases and infrastructure. Depend on climate in one direction. Keep HTTP, SQL and files out of domain logic. Extend the [import contracts](../../pyproject.toml) to protect the web boundary. |
-| Proposed UI | Put source in `web/`, lock npm dependencies and build local assets into an ignored directory served by Python. Keep map code behind a provider configuration. Bundle controls, icons and styling so only the basemap needs an external host. |
-| Proposed state | Store versioned personal records under `~/Library/Application Support/Sunward/`, with a test override. Keep the job journal and disposable derived indexes separate from personal records. Retain the current CLI cache root and dataset markers. |
+| Entry point | Use `uv run sunward explore` in [commands.py](../../src/sunward/adapters/inbound/cli/commands.py). Keep the generic CLI shell feature-agnostic. Use a single local process, bounded background workers and short status polls. |
+| Code boundaries | Under `src/sunward/`, compose in `bootstrap/`, add `adapters/inbound/web/` for HTTP and `features/explorer/{domain,application,adapters}/` for search rules, use cases and infrastructure. Depend on climate in one direction. Keep HTTP, SQL and files out of domain logic. Extend the [import contracts](../../pyproject.toml) to protect the web boundary. |
+| UI | Put source in `web/`, lock npm dependencies and build local assets into an ignored directory served by Python. Keep map code behind a provider configuration. Bundle controls, icons and styling so only the basemap needs an external host. |
+| State | Store versioned personal records under `~/Library/Application Support/Sunward/`, with a test override. Keep the job journal and disposable derived indexes separate from personal records. Retain the current CLI cache root and dataset markers. |
 
 **Search contract.** The server validates a versioned query and returns effective
 geography, stay dates, coverage and a result ID. Key results by query, catalogue,
@@ -39,8 +41,7 @@ starting or resuming an import. Validate source and scope again on the server.
 **Work order** — T01–T03 → CP1 → T04–T10 → CP2 → T11–T14 → CP3 →
 T15–T18 → CP4 → final handoff. Use sequential changes because the query,
 fixtures and UI evolve together. Each task gives its size, prerequisites,
-targets and spec basis. Paths above are proposed additions unless linked to
-existing files. Below, `climate/` means [src/sunward/features/climate/](../../src/sunward/features/climate/).
+targets and spec basis. Below, `climate/` means [src/sunward/features/climate/](../../src/sunward/features/climate/).
 Record evidence, failures and the next action under the relevant task or
 checkpoint. Check a parent only after its children pass.
 
@@ -50,8 +51,8 @@ checkpoint. Check a parent only after its children pass.
   dependencies and locks. For focused Python cases use `uv run pytest --no-cov`
   with the relevant test paths under `tests/`. Use the full [Makefile](../../Makefile)
   gate at handoff. Its lint and format steps can edit files, so inspect the diff.
-- T02 establishes the exact UI build, type, unit and browser commands. Until
-  then use the manual procedures below as the acceptance definitions. Keep
+- See [browser verification](../../README.md#verify-the-explorer) for the UI
+  build, type, unit and browser commands. Keep
   reproducible small cases in tests, the real study replay opt-in and large
   outputs in ignored scratch space. Separate browser tile counts from weather
   attempts counted at the Python HTTP transport, including failures and retries.
@@ -64,7 +65,7 @@ checkpoint. Check a parent only after its children pass.
 
 ### T01 · Pin the replay inputs
 
-S · No prerequisite · R3, R5, R13, AC10, AC13 · Study files and proposed replay tests.
+S · No prerequisite · R3, R5, R13, AC10, AC13 · Study files and replay tests.
 
 - [x] `T01` — Establish the offline baseline and request counter.
   - [x] `T01-A` — Resolve the [December study](european-climate-explorer-plan.md#december-reliability-x2)
@@ -85,8 +86,8 @@ recorded zero requests and a separate deliberate attempt was detected.
 **Planning evidence, December 22.** Both December 16 GeoNames files under
 `.tmp/geonames-g1.hZiZie/` matched the hashes in `scope.json`. Counting qualifying
 years in the CLI export, joining matched towns and summing cached sunshine
-and rain for the passing cells reproduced both AC13 tables. Browser replay,
-request counting and recovery still require implementation.
+and rain for the passing cells reproduced both AC13 tables. The checks below
+record browser replay, request counts and recovery separately.
 
 Make the input directory configurable. If absent, recover the matching snapshot.
 A newer catalogue needs a separate identity. The filtered CSV cannot restore
@@ -438,9 +439,25 @@ M · CP3 saved queries · R13–R14, P4, AC10–AC11 · Coverage planner,
   - [x] `T15-V` — Test complete, overlapping, sparse and incompatible inputs,
     partial fields and shared references. Model January with 31 cell-days
     already cached. Expect 8,481,848 missing. Preview, decline, pan, zoom
-    and restore produce no imports. Keep automatic retrieval disabled.
+    and restore produce no imports. Keep automatic retrieval disabled until T17.
 
-**T15 evidence · December 23.** 61 focused tests passed. A disposable 30,401-file copy with 31 January days seeded produced 8,481,848 missing cell-days in 13,688 batches (10.56 s preview). The 2025 batch count drops by one because 30,400 is divisible by 20. Unseeded Chromium preview reported 8,481,879 missing, then decline left Sanremo’s 1.22 cached days available. Offline replay passed with row binding validation. Byte and time ranges are explicitly labelled planning assumptions pending T17. Automatic retrieval remains disabled.
+**T15 evidence · December 23.** 61 focused tests passed. A disposable 30,401-file copy with 31 January days seeded produced 8,481,848 missing cell-days in 13,688 batches (10.56 s preview). The 2025 batch count drops by one because 30,400 is divisible by 20. Unseeded Chromium preview reported 8,481,879 missing, then decline left Sanremo’s 1.22 cached days available. Offline replay passed with row binding validation. T15 kept automatic retrieval off until the T17 measurement.
+
+**Follow-up · December 23.** Fixed stays and continuous historical windows
+can cover more than one year. Split requests at 366-day intervals from the
+original requested range, preserving the CLI tile bound and stable resume
+boundaries. A controlled 368-day gap produced requests of 366 and two days.
+After publishing day one, 365 and two remained. A short stay crossing New
+Year still uses one contiguous request. This affects transport only.
+
+**Mixed metadata check · December 23.** The controlled January rows stored
+units in a different order from December and omitted its optional time key.
+A follow-up scan repeated a cross-group duplicate check per cell and was
+stopped after several minutes. Revision `d961a7d` runs one check for the
+whole batch. A four-cell fixture verifies the query count and rejects a
+duplicate date across groups. The updated planner reproduced the exact
+13,688 approved batches on a newly seeded study copy and found no remaining
+gaps on the recovered copy in 20.59 s.
 
 ### T16 · Run an approved download in the background
 
@@ -485,45 +502,125 @@ server action policy and town-open UI.
 M · T16 batch lifecycle · R13–R15, AC11 · Durable journal,
 restart reconciliation and recovery controls.
 
-- [ ] `T18` — Persist scope, source, progress, failure and retry state. Recover
+- [x] `T18` — Persist scope, source, progress, failure and retry state. Recover
   interrupted jobs as paused and offer explicit resume against current gaps.
-  - [ ] `T18-A` — Reconcile against published observations after interruption
+  - [x] `T18-A` — Reconcile against published observations after interruption
     between a file replacement and journal update. Skip completed work,
     bound repeated failures and reject changed source or expanded scope.
     A cache clear cannot resurrect a job or trigger an automatic refill.
-  - [ ] `T18-V` — Exercise AC11 from a December-only copy using a controlled
+  - [x] `T18-V` — Exercise AC11 from a December-only copy using a controlled
     archive. If T17 is pending, seed its 31 days by explicit start for recovery
     tests and repeat the automatic path at CP4. Decline the remaining January work,
     then start explicitly. Browse, pause, interrupt, restart, resume and
     retry a failed batch. Compare unique keys, values, units, provenance
     and request logs against a clean run. Confirm December is unchanged.
 
-**T18 interim evidence · December 23.** The 75 focused cases include a lost
-checkpoint after file replacement, retry counters, changed markers and
-cleared files. Chromium displayed pending work without starting it and
-required explicit resume. The full below-HTTP controlled rehearsal is in
-progress. Keep this checkpoint open until the clean run comparison finishes.
+**T18 evidence · December 23.** The controlled full-scale recovery test
+passed in 25 min 31 s. After seeding 31 days, the approved January extension
+covered 8,481,848 missing cell-days. A pause, worker reconstruction, three
+simulated 503 failures and explicit resume produced exactly the same
+successful request multiset as the uninterrupted import. Each copy had
+16,963,758 unique cell and UTC date pairs across both months. Two-way
+row differences were empty, including units and provenance. All original
+December rows were preserved. The baseline directory timestamp was
+unchanged. No bulk request went to Tuks.
+
+The full run began at the T18 checkpoint. The final planner independently
+reproduced its approved batches and verified zero remaining gaps. Focused
+tests also cover a lost checkpoint after file replacement, retry counters,
+changed source markers and cleared files. Chromium displayed pending work
+without starting it and required explicit resume.
 
 **CP4 · T15–T18**
 
-- [ ] `CP4` — With retrieval enabled repeat AC1, AC10–AC13 and the two
+- [x] `CP4` — With retrieval enabled repeat AC1, AC10–AC13 and the two
   independent outage paths. Show that the same cached search, changed
   weights and restored work never initiate weather traffic. Keep measured
   live costs separate from controlled recovery evidence.
 
+**CP4 evidence · December 23.** All seven December checks passed on
+`d961a7d` in 99.42 s with the pinned GeoNames inputs, including CLI
+comparison, both AC13 tables, reweighting and a fresh app instance.
+No weather requests escaped the offline transport. The separate positive
+control detected its deliberate attempt. The two independent outage tests
+and workspace restoration checks are recorded below.
+
 ## Final handoff
 
-Requires CP1–CP4. Leave unmet checks open and record the affected IDs.
+CP1–CP4 passed. See the [acceptance record](#acceptance-record) for the evidence behind each check.
 
-- [ ] `FINAL-1` — From a clean local build run `make quality` including the
+- [x] `FINAL-1` — From a clean local build run `make quality` including the
   93% coverage floor and architecture rules. Run T02's UI checks and the
   CLI comparison from T01. Verify no new runtime service is required.
-- [ ] `FINAL-2` — Record evidence for AC1–AC15 on the served build, including
+- [x] `FINAL-2` — Record evidence for AC1–AC15 on the served build, including
   real Mac launch and map, cache replay, controlled failures and measured P4.
   Distinguish automated, manual and live results. Document setup, startup,
   shutdown, storage, backup/restore, provider attribution and recovery in
   [README](../../README.md). Check a fresh setup against those instructions.
-- [ ] `FINAL-3` — Review the working tree for generated observations, personal
+- [x] `FINAL-3` — Review the working tree for generated observations, personal
   records, credentials or build output. Document rollback by stopping the
   app, restoring the matching workspace backup if necessary and reopening
   the original compatible CLI dataset. Rebuild disposable indexes as needed.
+
+### Local verification · December 23
+
+- From an archive of code revision `d961a7d` with the updated README, used
+  empty Python and browser dependency directories and the locked local
+  package caches. `uv sync --locked --group dev --offline`, CLI version and
+  help, `npm ci --offline`, `npm run format:check`, `npm run typecheck`,
+  `npm test` (two tests), `npm run build` and `npm run e2e` (eight Chromium
+  tests) passed. `make quality` passed 201 tests, 95.99% coverage against a
+  93% floor and five import contracts. No files needed formatting.
+- A separate clean launch with the pinned GeoNames directory, an empty
+  workspace and no weather reported 30,401 cells, no ranks and all 279
+  Sanremo dates missing. The queue stayed idle. Control-C exited cleanly.
+  This complements the Safari launch and live map checks in T02 and T12.
+- All 20 full-catalogue Chromium tests passed against the Python-served
+  production UI at `f854db8`. A separate earlier run with the restricted
+  catalogue passed 19 tests. The eight-test isolated suite replaces weather
+  at the HTTP transport and exercises the real browser, job worker and
+  cache. It saw three failed attempts, a successful explicit retry and
+  reuse of the published 31 days by the second town. Simulated tiles kept
+  the map usable. The delayed-response test also covers reopening after
+  a completed job. Saving new defaults leaves the active search intact.
+- The production build reports a large JavaScript chunk and Lucide client
+  directive warnings. npm reported an unapproved optional `fsevents` install
+  script. No extra install scripts were enabled. The built UI and map
+  worker ran successfully. Cold full-catalogue queries can take seconds.
+  During concurrent recovery the December API took 15.32 s cold and 12 ms
+  warm. See T03 for the initial measurements.
+- Reviewed changed paths and checked the diff for whitespace, private keys,
+  credential patterns, personal databases, observations and generated UI
+  output. Only source, locked dependencies, tests, configuration and
+  documentation belong in the change.
+- For rollback stop the app and any CLI writer, restore the matching
+  workspace backup if needed and reopen the compatible CLI dataset.
+  Cached search indexes live in memory. See [backup and rollback](../../README.md#backup-and-rollback)
+  for data paths and the separate weather reset procedure.
+
+### Acceptance record
+
+The table distinguishes checks of the running browser app from controlled
+data cases in the [Python suite](../../tests/unit/). The [browser suite](../../web/e2e/)
+runs against assets served by Python. The [December replay](../../tests/replay_december.py)
+checks the CLI and the API with archive traffic trapped at the transport.
+The [January rehearsal](../../tests/recover_january.py) substitutes decoded
+observations before publishing real Parquet files in temporary copies.
+
+| Check | Evidence |
+| --- | --- |
+| AC1 | Safari cold launch, stop and relaunch. Live Chromium map requests and visible attribution. Isolated browser tests block each service separately and retry it. |
+| AC2 | GeoNames input hashes and all 78,639 ID, cell and status combinations matched. Fixture cases cover duplicate names, islands and a retained cross-border cell. Chromium changes defaults separately from applied geography. |
+| AC3 | Calendar and API fixtures check both windows, winter, recurring boundaries, leap days and no complete stay. Chromium previews and applies UTC dates. |
+| AC4 | Daily fixtures check exact sunshine, high and rain boundaries, same-day conjunctions and independent missing inputs. Browser editor adds a fourth condition. |
+| AC5 | Controlled series checks all statistics, tied years, p90 of 4.2 and partial coverage. Browser shows 4/9, annual values and population deviation. |
+| AC6 | The cross-year fixture yields two gloomy days continuously and one per month. Missing sunshine removes that occurrence. Zero daylight retains the run. |
+| AC7 | Controlled scoring tests check mandatory precedence, weight reversal, tied ranks and unknown preferences. Browser shows near misses and rule contributions. |
+| AC8 | Browser tests exercise automatic and forced layers, explicit bounds, Sanremo and Seborga. Controlled verification conflicts withhold only the affected town. |
+| AC9 | Controlled list, detail, map and rule comparisons return −15 mm, then +15 mm with swapped roles. Losing the reference preserves the absolute 40 mm. |
+| AC10 | Original CLI export agrees on 60,802 window and cell keys. Both windows have 30,284 ranked cells and 117 gaps. Reweighting and restarting cause zero weather attempts. |
+| AC11 | T17 records the single live sample. Browser tests cover decline, pause on relaunch and a complete HTTP retry through the simulated archive. T18 records the full recovery comparison separately. |
+| AC12 | Chromium saves, restores and edits personal work across changed defaults and mixed comparison methods. Isolated storage tests clear weather, reload saved records and check removal. |
+| AC13 | Real study totals agree for both windows and methods, including all 2,148 towns sharing first rank under the nine-year means rule. Browser restores the 5,909 eligible towns. |
+| AC14 | Matched-year fixtures switch each comparison independently and check gaps, strict equality and unknown mandatory evidence. Chromium changes reference and inspects paired wins. |
+| AC15 | Controlled list and map tests compare 100/0 with 75/75 and retain both tied months. Partial and alternating failures are tested independently. Chromium restores the unresolved January tie and the December winner. |

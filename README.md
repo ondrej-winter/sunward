@@ -1,14 +1,15 @@
 # Sunward
 
-Sunward is a CLI project for comparing sunny, dry and mild winter days across
-European locations. The [European Climate Explorer specification](docs/specs/european-climate-explorer-spec.md)
-describes the ERA5 pilot. The historical comparison uses ECMWF IFS from
-2017 and runs offline after import.
+Sunward compares historical weather across European towns. Use the
+[interactive explorer](#run-the-local-explorer) to rank towns and inspect
+the evidence on a map, or the CLI for imports and offline reports. Both
+use the same cached ECMWF IFS observations from 2017 onwards.
 
-The local browser app is in development and reuses cached weather data.
-See [B · Interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md)
-and [C · Full product](docs/specs/interactive-climate-explorer-full-spec.md)
-for the agreed scope and draft acceptance checks.
+See the [interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md),
+[implementation and checks](docs/plans/interactive-climate-explorer-mvp-plan.md)
+and [earlier ERA5 pilot](docs/specs/european-climate-explorer-spec.md).
+The [full product](docs/specs/interactive-climate-explorer-full-spec.md)
+is a separate proposal.
 
 ## Open-Meteo IFS deployment
 
@@ -30,44 +31,141 @@ uv run sunward --version
 
 ## Run the local explorer
 
-From the repository root install the Python environment above and build
-the UI with Node and npm. Repeat the build after changing the UI.
+Complete [local setup](#local-setup) and build the browser app once.
+Use Node and npm for the build (tested with Node 26 and npm 11). Rebuild
+after changing the UI. Run the following from the repository root.
 
 ```sh
 (cd web && npm ci && npm run build)
 uv run sunward explore
 ```
 
-The Python process serves the built files on `http://127.0.0.1:8765` and
-opens the default browser. If the browser stays closed, open the printed
-URL. Stop with Control-C. Use `--no-browser` for a manual launch or
-`--port` to choose another available port. No Node process runs alongside
-the app. By default the local cache is `.sunward-cache/` and the dataset
-is `ifs-europe-no-fr-es-december`. See `uv run sunward explore --help`.
+The Python process opens the default browser at `http://127.0.0.1:8765`.
+Open the printed URL yourself if needed. No separate Node or database
+process is required. Stop with Control-C. Use `--no-browser` for manual
+opening, `--port` for a different port or `--assets` for a different
+build directory. See `uv run sunward explore --help`.
 
-The December export supports the original filtered study. To change
-country exclusions freely, set `SUNWARD_GEONAMES` to a directory with
-the dated `cities500.zip` and `countryInfo.txt` files, or pass
-`--geonames DIRECTORY`. The app recognises the December 16, 2026 snapshot.
-Specify `--catalogue-date YYYY-MM-DD` for another snapshot. GeoNames
-populated places are matched by native IFS centre within 25 km.
-[Source and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
+### Choose a catalogue
 
-Open **Search area** to include countries or change exclusions for this
-search. **Save exclusions as defaults** changes the starting exclusions
-for future searches. The personal database lives under
-`~/Library/Application Support/Sunward/` unless you pass `--workspace`.
-To test geography with the full catalogue, set `SUNWARD_GEONAMES` to its
-absolute path before running the browser suite.
+With the original December study, the default command reads
+`evidence.csv` and `cells.csv` in
+`.sunward-cache/discovery-europe-no-fr-es-december/`. That export excludes
+France and Spain, including islands.
 
-From `web/`, run `npm run typecheck`, `npm test`, `npm run build` and
-`npm run e2e`. Install the test browser once with `npx playwright install chromium`.
-The browser tests start their own Python server on port 18765. From the
-repository root, `uv run pytest --no-cov tests/replay_december.py` runs
-the optional full study comparison using the local December files and
-the saved reliability export. With those files present, use
-`SUNWARD_STUDY=1 npm run e2e` in `web/` to include the full browser replay.
-No archive connection is needed.
+For a new installation or to include either country, place the dated
+[GeoNames inputs](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
+`cities500.zip` and `countryInfo.txt` together in a directory. For example,
+with the December 16 snapshot in `.tmp/geonames/`, run
+
+```sh
+uv run sunward explore --geonames .tmp/geonames --catalogue-date 2026-12-16
+```
+
+`--geonames` overrides `SUNWARD_GEONAMES`. The app recognises the December
+16, 2026 files by hash. For other files supply their actual snapshot date
+as `YYYY-MM-DD` or the date is shown as unspecified. The app matches
+GeoNames populated places to native IFS centres within 25 km.
+[Matching rules and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
+
+Start with **Find a town** and inspect Sanremo. **Stay and dates** previews
+UTC dates. **Rules and preferences** separates mandatory requirements from
+weighted preferences. **Search area** applies country choices to this search.
+Exclusions take priority. **Save exclusions as defaults** affects future
+searches. **Saved searches and favourites** stores applied settings and
+town IDs. Reopening a search evaluates it against current observations.
+
+### Map and weather access
+
+**Show map** loads geographic tiles directly in the browser. Zoom from
+regional summaries to cells and towns. Panning leaves the search unchanged
+until you apply the visible area. The map uses © [OpenStreetMap
+contributors](https://www.openstreetmap.org/copyright) with normal browser
+caching. Use interactive views only. Follow the [tile usage
+policy](https://operations.osmfoundation.org/policies/tiles/). To change
+provider, edit the HTTPS raster template, zoom limit and attribution links
+in [map.json](web/public/map.json) and rebuild. If tiles fail, continue
+with the list and use **Retry map** when connected.
+
+Weather starts empty without a compatible cache. The explorer uses
+`https://meteo.tuks.cz/v1/archive`, ECMWF IFS O1280 and revision
+`tuks-ifs-observed-2026-12-17`. The CLI import setting `OPEN_METEO_BASE_URL`
+does not override this binding. Select a separate `--dataset` for a new
+cache if an existing source differs. Town detail labels predicted matches
+and uses any compatible independent checks in the dataset with the
+`-town-verification` suffix.
+
+**Opening a town can fetch weather.** Automatic retrieval is limited to
+one contiguous gap in its cell within one calendar month of one year,
+including any reference gaps. Other work needs a preview and **Start
+download**. Narrow the area and dates first. **Check search coverage**
+covers the applied area and reference, even if a name filters the list.
+Each request covers up to 20 cells and 366 days. Check the estimated
+transfer and time or decline and keep browsing.
+[The cost check](docs/plans/interactive-climate-explorer-mvp-plan.md#t17--measure-before-enabling-automatic-retrieval)
+used one live cell-month. Larger estimates are approximate.
+
+**Pause after this batch** keeps published days. On restart, interrupted
+work waits for **Resume download**. A transient failure gets up to two
+retries per request. Use **Retry weather** after reconnecting. Resume
+rechecks coverage and skips completed work. If the source or scope changed,
+forget the stopped download and check coverage again. A competing CLI
+writer must finish before the explorer can take the same import lock.
+
+### Backup and rollback
+
+- Stop Sunward before copying or restoring data. Back up
+  `~/Library/Application Support/Sunward/workspace.sqlite3` or the file in
+  your `--workspace` directory. This holds favourites, searches and defaults.
+  A migration from an older database keeps `workspace.before-v1.sqlite3`
+  when available. To roll back, preserve the current file separately and
+  copy the matching backup back as `workspace.sqlite3`.
+- Weather lives under `--cache-dir` (default `.sunward-cache/`). The default
+  dataset is `ifs-europe-no-fr-es-december`. To clear only its weather,
+  stop all writers and move its dataset directory, including
+  `.explorer-job/`, to a backup location. Leave the discovery catalogue,
+  independent checks and personal workspace in place. To locate that
+  directory for any dataset, substitute its name below.
+
+```sh
+dataset=ifs-europe-no-fr-es-december
+printf '%s' "$dataset" | shasum -a 256
+```
+
+The first output field is the directory name under the cache root. To
+restore, put the original directory back intact with writers stopped.
+Reopen the same dataset with the [offline CLI](#compare-year-to-year-reliability-offline)
+or restart the explorer. In-memory search results rebuild on demand.
+
+### Verify the explorer
+
+With the production build present, run the following in `web/`. Install
+Chromium once. The default tests serve the app on port 18765 with a
+temporary two-town cache, simulated tiles and a controlled weather archive.
+
+```sh
+npx playwright install chromium
+npm run format:check
+npm run typecheck
+npm test
+npm run e2e
+```
+
+For the optional real study checks, use the original December-only cache,
+discovery inputs, Sanremo town verification and reliability export. Set `SUNWARD_GEONAMES` to the
+absolute path of the pinned GeoNames directory for full geography checks.
+From the repository root run
+
+```sh
+uv run pytest --no-cov tests/replay_december.py
+(cd web && SUNWARD_STUDY=1 npm run e2e)
+```
+
+These checks block archive traffic. The separate opt-in
+`uv run pytest --no-cov tests/recover_january.py` uses temporary copies of
+the December data and simulated January observations. Allow several GB of
+scratch space and time for two complete imports and a row comparison.
+It makes no bulk requests to Tuks.
 
 ## Import and compare ECMWF IFS from 2017
 
@@ -299,6 +397,7 @@ dependencies.
 ## Architecture
 
 `src/sunward/adapters/inbound/cli` owns the command-line entry point.
-`src/sunward/features` will hold feature slices, each with its own domain,
+`src/sunward/adapters/inbound/web` serves the browser and local API.
+`src/sunward/features` holds feature slices, each with its own domain,
 application use cases and ports, and adapters. Shared domain concepts and
 dependency wiring belong in `shared_kernel` and `bootstrap`, respectively.
