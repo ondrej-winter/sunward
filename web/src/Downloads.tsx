@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,useEffectEvent} from 'react'
 import {Download} from 'lucide-react'
 
 interface Estimate {
@@ -39,6 +39,15 @@ export function CoveragePlan({result,town}:{result:string,town:string}){
     }catch(e){if(!controller.signal.aborted)setError(String(e))}
     finally{setPending(false)}
   }
+  async function start(){
+    if(!estimate)return
+    setPending(true);setError('')
+    try{
+      await request('/start/'+estimate.token,'POST')
+      setEstimate(undefined)
+    }catch(e){setError(String(e));setEstimate(undefined)}
+    finally{setPending(false)}
+  }
   async function decline(){
     if(!estimate)return
     setEstimate(undefined)
@@ -62,7 +71,59 @@ export function CoveragePlan({result,town}:{result:string,town:string}){
       {estimate.missing>0?<><p>Estimated transfer {estimate.bytes?estimate.bytes.map(format).join(' – ')+' bytes':'unknown'} · time {estimate.seconds?estimate.seconds.map(format).join(' – ')+' seconds':'unknown'}</p>
         <small>Planning range for serial requests of up to 20 cells. Assumes 45–100 compressed bytes per cell-day, up to 1,000 extra bytes and 0.1–2.5 seconds per request. Longer intervals have unknown cost. Compression, server load and disk writes vary. Up to two retries per transient failure may triple traffic. No town-coordinate checks included.</small>
       </>:<p>Complete for all six fields. No weather request needed.</p>}
-      <div className="inputs"><button onClick={decline}>{estimate.missing?'Decline download':'Close coverage'}</button></div>
+      <div className="inputs">{estimate.missing>0 && <button disabled={pending} className="primary" onClick={start}>Start download</button>}<button disabled={pending} onClick={decline}>{estimate.missing?'Decline download':'Close coverage'}</button></div>
     </div>}
   </section>
+}
+
+interface Progress {
+  id:string
+  state:string
+  message:string
+  total:number
+  remaining:number
+  written:number
+  failed:number
+  queued:number
+  active:number
+}
+
+export function Transfer({refresh}:{refresh:()=>void}){
+  const [job,setJob]=useState<Progress>()
+  const [error,setError]=useState('')
+  const [busy,working]=useState(false)
+  const update=useEffectEvent((next:Progress)=>{
+    setJob(next)
+    if(next.id && (next.id!==job?.id || next.written!==job?.written || next.state!==job?.state)
+      && !['queued','active'].includes(next.state))refresh()
+  })
+  useEffect(()=>{
+    let timer:number
+    const controller=new AbortController()
+    async function read(){
+      try{
+        const data:Progress=await request('/status','GET',undefined,controller.signal)
+        if(!controller.signal.aborted)update(data)
+      }catch{if(!controller.signal.aborted)setError('Cannot read local download progress.')}
+      if(!controller.signal.aborted)timer=window.setTimeout(read,1500)
+    }
+    void read()
+    return ()=>{controller.abort();clearTimeout(timer)}
+  },[])
+  async function act(action:string){
+    setError('');working(true)
+    try{const next=await request("/"+action,"POST");setJob(next);if(next.state==="complete")refresh()}catch(e){setError(String(e))}
+    finally{working(false)}
+  }
+  return <>
+    {error && <p role="alert">{error}</p>}
+    {job && job.state!=='idle' && <section aria-label="Weather transfer" className="downloads">
+      <strong>Weather download · {job.state}</strong>
+      <p aria-live="polite">{format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued · {format(job.active)} in progress · {format(job.failed)} failed · {format(job.remaining)} remaining</p>
+      <progress max={Math.max(1,job.total)} value={job.written}/>
+      {job.message && <p role="alert">Weather archive · {job.message}</p>}
+      {['queued','active'].includes(job.state) && <button disabled={busy} onClick={()=>act('pause')}>Pause after this batch</button>}
+      {['paused','failed'].includes(job.state) && <button disabled={busy} onClick={()=>act('resume')}>{job.state==='paused'?'Resume download':'Retry weather'}</button>}
+    </section>}
+  </>
 }

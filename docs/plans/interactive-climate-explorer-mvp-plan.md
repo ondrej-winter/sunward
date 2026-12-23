@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T16. The owner confirmed the stack below for planning.
+**Next action** — T17. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -447,17 +447,19 @@ M · CP3 saved queries · R13–R14, P4, AC10–AC11 · Coverage planner,
 M · T15 immutable scope · R1, R13–R15, AC1, AC11 · Job API, worker, progress UI,
 `climate/application.py`, `climate/adapters/{archive,cache}.py`.
 
-- [ ] `T16` — Execute only the confirmed remaining batches while searches stay usable.
-  - [ ] `T16-A` — Reuse the dataset writer lock, grid validation, bounded retries
+- [x] `T16` — Execute only the confirmed remaining batches while searches stay usable.
+  - [x] `T16-A` — Reuse the dataset writer lock, grid validation, bounded retries
     and atomic per-location merges. Report queued, active, written, failed
     and remaining work from actual coverage. Expose pause at batch boundaries.
     Invalidate affected results on publication. Refresh the active query
     without replacing a newer search or moving selection.
-  - [ ] `T16-V` — With a controlled archive test duplicate starts, competing CLI
+  - [x] `T16-V` — With a controlled archive test duplicate starts, competing CLI
     writer, transient and permanent failures, partial rows and switched searches.
     Check at most two retries per transient request, no lost valid fields and
     a usable list during writes. Block Tuks for an uncached month, retain a
     working map, label the gap and retry successfully.
+
+**T16 evidence · December 23.** 67 focused tests passed. A controlled HTTP archive proved 503 retries stop after three attempts and 403 after one, partial fields remain gaps, competing writers and repeat starts are rejected, and pausing resumes at the next missing batch. An in-flight January request allowed a February search that stayed independent after publication. Chromium used separately controlled tile and job responses to verify the working map through weather outage and retry. UI checks passed.
 
 ### T17 · Measure before enabling automatic retrieval
 

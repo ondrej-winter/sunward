@@ -104,7 +104,7 @@ class Searches:
 
     def __init__(self, study: Study) -> None:
         self.study = study
-        self._lock = Lock()
+        self.publication = Lock()
         self._generation: tuple[Hashable, Area, tuple[Occurrences, ...], Criteria] | None = None
         self._windows: dict[Occurrences, Results] = {}
         self._id = ""
@@ -113,7 +113,7 @@ class Searches:
         self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria, selected: Occurrences
     ) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
-        with self._lock:
+        with self.publication:
             generation = (self.study.generation(), area, groups, criteria)
             if generation != self._generation:
                 windows = self.study.read(area, groups, criteria)
@@ -127,7 +127,7 @@ class Searches:
 
     def snapshot(self, key: str) -> tuple[Occurrences, Results, Criteria]:
         """Resolve the same generation used by a visible result page."""
-        with self._lock:
+        with self.publication:
             if self._generation and self.study.generation() == self._generation[0]:
                 for index, group in enumerate(self._generation[2]):
                     if key == f"{self._id}-{index}":

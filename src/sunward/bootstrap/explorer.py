@@ -20,6 +20,7 @@ from sunward.features.climate.domain import SANREMO, Location, Period
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.downloads import Downloads
 from sunward.features.explorer.adapters.gaps import Scope, preview
+from sunward.features.explorer.adapters.jobs import Jobs
 from sunward.features.explorer.adapters.study import DecemberStudy
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Searches
@@ -69,8 +70,9 @@ def build_app(settings: Settings) -> FastAPI:
     )
     searches = Searches(study)
     api = results_api(searches, Workspace(settings.workspace))
-    api.include_router(downloads_api(Downloads(study, searches)))
-    return application(settings.assets, settings.origin, coverage, api)
+    jobs = Jobs(cache, searches.publication)
+    api.include_router(downloads_api(Downloads(study, searches), jobs))
+    return application(settings.assets, settings.origin, coverage, api, jobs.close)
 
 
 def launch(settings: Settings, *, browser: bool) -> int:

@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import date
 from http import HTTPStatus
+from threading import Event
 
 import httpx
 import pytest
@@ -13,6 +14,8 @@ from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.domain.calendar import DECEMBER
 from sunward.features.explorer.domain.measures import Reading
+from tests.unit.test_archive_cli import mock_http
+from tests.unit.test_explorer_jobs import response as archive_response
 
 
 @pytest.fixture
@@ -560,3 +563,46 @@ def test_estimate_and_decline_leave_cache_unchanged(study) -> None:
 
     asyncio.run(verify())
     assert cache.directory.stat().st_mtime_ns == before
+
+
+def test_controlled_download_during_new_query(study, monkeypatch) -> None:
+    started, release = Event(), Event()
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        started.set()
+        release.wait(5)
+        return httpx.Response(200, json=archive_response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+
+    async def verify() -> None:
+        app = build_app(study)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url=study.origin, headers={"origin": study.origin}
+        ) as client:
+            base = "/api/downloads"
+            query = "/api/results?month=1&first=2025&last=2025"
+            search = (await client.get(query)).json()
+            proposal = (await client.post(base + "/preview", json={"result": search["result"]})).json()
+            start = base + "/start/" + proposal["token"]
+            assert (await client.post(start)).is_success
+            assert started.wait(5)
+            assert (await client.post(start)).is_error
+            assert (await client.get(base + "/status")).json()["state"] == "active"
+            other = (await client.get("/api/results?month=2")).json()
+            assert other["rows"][0]["value"] is None
+            assert (await client.post(base + "/pause")).is_success
+            release.set()
+            for _ in range(100):
+                if (await client.get(base + "/status")).json()["state"] == "complete":
+                    break
+                await asyncio.sleep(0.01)
+            assert (await client.get(base + "/status")).json()["state"] == "complete"
+            assert (await client.post(base + "/resume")).is_error
+            assert (await client.get(query)).json()["rows"][0]["days"] == date(2025, 1, 31).day
+            assert (await client.get("/api/results?month=2")).json()["rows"][0]["value"] is None
+
+    asyncio.run(verify())
+    assert len(calls) == 1

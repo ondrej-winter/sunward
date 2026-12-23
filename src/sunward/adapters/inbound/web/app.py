@@ -1,6 +1,8 @@
 """Serve the local browser client and guard its origin."""
 
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
 
@@ -8,12 +10,22 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 
-def application(assets: Path, origin: str, coverage: Callable[[], bool], api: APIRouter) -> FastAPI:
+def application(
+    assets: Path, origin: str, coverage: Callable[[], bool], api: APIRouter, stop: Callable[[], None]
+) -> FastAPI:
     """Serve the built application and its same-origin API."""
     if not (assets / "index.html").is_file():
         msg = "Missing browser assets. Run cd web && npm ci && npm run build from the repository root."
         raise ValueError(msg)
-    app = FastAPI(openapi_url=None)
+
+    @asynccontextmanager
+    async def lifetime(_app: FastAPI) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(stop)
+
+    app = FastAPI(openapi_url=None, lifespan=lifetime)
 
     @app.middleware("http")
     async def local_only(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:

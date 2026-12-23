@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from sunward.features.explorer.adapters.downloads import Downloads
+from sunward.features.explorer.adapters.jobs import Jobs
 
 
 class Action(BaseModel):
@@ -16,7 +17,7 @@ class Action(BaseModel):
     town: str = ""
 
 
-def downloads_api(downloads: Downloads) -> APIRouter:
+def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
     """Expose the cost and scope of an action before any network call."""
     router = APIRouter(prefix="/api/downloads")
 
@@ -30,5 +31,30 @@ def downloads_api(downloads: Downloads) -> APIRouter:
     @router.delete("/preview/{token}")
     def decline(token: str) -> None:
         downloads.decline(token)
+
+    @router.get("/status")
+    def status() -> dict[str, object]:
+        return jobs.status()
+
+    @router.post("/start/{token}")
+    def start(token: str) -> dict[str, object]:
+        try:
+            jobs.start(downloads.consume(token))
+        except (ValueError, OSError) as exc:
+            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return jobs.status()
+
+    @router.post("/pause")
+    def pause() -> dict[str, object]:
+        jobs.pause()
+        return jobs.status()
+
+    @router.post("/resume")
+    def resume() -> dict[str, object]:
+        try:
+            jobs.resume()
+        except ValueError as exc:
+            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return jobs.status()
 
     return router
