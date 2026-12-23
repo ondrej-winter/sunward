@@ -146,15 +146,17 @@ def load_checked(
         if any(n and units.get(k) != v for (k, v), n in zip(UNITS.items(), counts, strict=True)):
             msg = "Cached weather units are incompatible."
             raise ValueError(msg)
-        if (
-            key in seen
-            and db.execute(
-                "SELECT count(*)!=count(DISTINCT date) FROM observations WHERE location_id=?", [key]
-            ).fetchall()[0][0]
-        ):
-            msg = "Repeated dates in weather data."
-            raise ValueError(msg)
         seen.add(key)
+    # Compatible unit dictionaries can differ by field order or optional
+    # metadata. Validate dates across those groups once for the whole batch.
+    if (
+        len(seen) < len(meta)
+        and db.execute(
+            "SELECT 1 FROM observations GROUP BY location_id HAVING count(*) != count(DISTINCT date) LIMIT 1"
+        ).fetchone()
+    ):
+        msg = "Repeated dates in weather data."
+        raise ValueError(msg)
 
 
 def _missing(cache: ParquetCache, keys: tuple[str, ...], days: set[date]) -> dict[Period, list[str]]:

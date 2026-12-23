@@ -2,6 +2,7 @@ from dataclasses import replace
 from datetime import date
 from unittest.mock import Mock, patch
 
+import duckdb
 import pytest
 
 from sunward.features.climate.adapters.cache import ParquetCache
@@ -9,7 +10,7 @@ from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Loc
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
 from sunward.features.explorer.adapters.downloads import Downloads
-from sunward.features.explorer.adapters.gaps import Plan, Scope, preview
+from sunward.features.explorer.adapters.gaps import Plan, Scope, load_checked, preview
 from sunward.features.explorer.adapters.study import DecemberStudy
 
 MONTH = Period(date(2025, 1, 1), date(2025, 1, 31))
@@ -125,3 +126,27 @@ def test_multi_year_stay_keeps_grid_requests_bounded_across_resume(tmp_path) -> 
     remaining = preview(cache, scope).batches
     assert [batch.period.days for batch in remaining] == [365, 2]
     assert remaining[1] == plan.batches[1]
+
+
+def test_mixed_unit_metadata_checks_all_duplicate_dates_in_one_batch(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    cells = [IfsCell(656, i) for i in range(4)]
+    points = [Location(c.cell_id, "Place", *c.centre) for c in cells]
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+        for location, cell in zip(points, cells, strict=True):
+            for day, units in [(MONTH.start, {"time": "iso8601", **UNITS}), (MONTH.end, dict(UNITS))]:
+                rows: dict[date, dict[str, float | None]] = {day: dict.fromkeys(UNITS, 0.0)}
+                cache.save(location, ENDPOINT, ArchiveResult(cell.centre, [], dict(units), rows, [], [], 1))
+
+    paths = cache.location_files(points)
+    with duckdb.connect() as db:
+        calls = Mock(wraps=db)
+        load_checked(calls, cache, points, paths)
+        # One coordinate check, one metadata scan, at most one cross-group duplicate check.
+        max_queries = 3
+        assert calls.execute.call_count <= max_queries
+        db.execute("CREATE TABLE corrupt AS SELECT * REPLACE(? AS date) FROM read_parquet(?)", [MONTH.start, paths[-1]])
+        db.execute("COPY corrupt TO ? (FORMAT PARQUET)", [paths[-1]])
+        with pytest.raises(ValueError, match="Repeated dates"):
+            load_checked(db, cache, points, paths)
