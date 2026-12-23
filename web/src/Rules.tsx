@@ -105,3 +105,25 @@ export function Reasons({assessment,rules,registry,years,series}:{series?:Series
     {score!==null && <p>{outcomes.reduce((s,o)=>s+(o.earned??0),0)} / {outcomes.reduce((s,o)=>s+o.weight,0)} points · {score.toFixed(2)}%</p>}
   </details>
 }
+
+export interface Choice {
+  months:Assessment[]
+  status:string
+  score:number|null
+  passing:number[]
+  winners:number[]
+  ties:number[]
+}
+
+export function Months({choice,groups,rules,registry}:{choice:Choice,groups:Series[],rules:Rule[],registry:Registry}){
+  const labels=(indexes:number[])=>indexes.map(i=>groups[i].label).join(', ')
+  return <>
+    {!!choice.winners.length && <strong>{choice.score===null?'Best so far':'Best'} · {labels(choice.winners)}</strong>}
+    {!!choice.ties.length && <small>Possible tie · {labels(choice.ties)}</small>}
+    {choice.score===null && !!choice.winners.length && <small>A missing result could score higher.</small>}
+    {choice.months.map((m,i)=><div key={i}>
+      <small>{groups[i].label} · {!groups[i].periods.length?'Unavailable':statuses[m.status]}{m.score!==null && ' · '+m.score.toFixed(2)+'%'}</small>
+      {!!rules.length && <Reasons assessment={m} rules={rules} registry={registry} years={groups[i].periods.length} series={groups[i]}/>}
+    </div>)}
+  </>
+}

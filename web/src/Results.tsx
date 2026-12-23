@@ -9,11 +9,12 @@ import {configured, MeasureEditor, useRegistry, type Measure,type Registry} from
 
 import {Annual, standard, statisticLabel, type Statistic, type Summary} from './Statistics'
 
-import {RuleEditor,Reasons,statuses,type Rule,type Assessment} from './Rules'
+import {RuleEditor,Reasons,Months,type Choice,statuses,type Rule,type Assessment} from './Rules'
 
 import {Reference,Comparison,type Place} from './Reference'
 
 interface Town {
+  choice:Choice|null
   delta:number|null
   assessment:Assessment
   preference_rank:number|null
@@ -50,14 +51,15 @@ function TownTable({ page,rules,registry,rows, years,days,label,unit,stat,series
     <thead><tr>
       <th>Metric rank</th>
       {rules.some(r=>r.importance!=='mandatory') && <th>Preference rank</th>}<th>Town</th>
-      <th>{statisticLabel(stat,unit)} · {label} ({stat.method==='frequency'?'%':unit})</th><th>Coverage</th>
+      <th>{page.calendar?.groups.length>1 && series?.label+' · '}{statisticLabel(stat,unit)} · {label} ({stat.method==='frequency'?'%':unit})</th><th>Coverage</th>
     </tr></thead>
     <tbody>{rows.map(town => <tr key={town.id}>
       <td>{town.rank ?? '—'}</td>
-       {rules.some(r=>r.importance!=='mandatory') && <td>{town.preference_rank??'—'}<small>{town.assessment.score===null?'Unscored':town.assessment.score.toFixed(2)+'%'}</small></td>}
+       {rules.some(r=>r.importance!=='mandatory') && <td>{town.preference_rank??'—'}<small>{(town.choice??town.assessment).score===null?'Unscored':(town.choice??town.assessment).score?.toFixed(2)+'%'}</small></td>}
       <td><strong>{town.name}</strong> <span className="country">{town.country}</span>
         <small>{town.latitude?.toFixed(3)}°, {town.longitude?.toFixed(3)}° · Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
-        {!!rules.length && registry && <Reasons series={series} rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
+        {town.choice && registry && <Months choice={town.choice} groups={page.calendar.groups} rules={rules} registry={registry}/>}
+        {!town.choice && !!rules.length && registry && <Reasons series={series} rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
       </td>
       <td>
         <span className="measure">
@@ -130,11 +132,11 @@ export function Results() {
       </div>
       {dates.kind!=='fixed' && <div className="switch" role="group" aria-label="Observation window">
         {[9,5].map(n => <button key={n} aria-pressed={years===n && dates.last==='2025'} onClick={() => {
-          setOffset(0); setDates({...dates,first:String(2026-n),last:'2025'})
+          setOffset(0); setCategory("eligible");setDates({...dates,first:String(2026-n),last:'2025'})
         }}>{2026-n}–2025</button>)}
       </div>}
     </div>
-    <DateEditor key={JSON.stringify(dates)} current={dates} apply={value=>{setDates(value);setPart(0);setOffset(0)}}/>
+    <DateEditor key={JSON.stringify(dates)} current={dates} apply={value=>{setDates(value);setCategory("eligible");setPart(0);setOffset(0)}}/>
     {page?.catalogue && <Area page={page} countries={area?.countries??[]} onApply={(countries,excluded)=>{
       setOffset(0); setArea({countries,excluded})
     }}/>}
@@ -164,7 +166,7 @@ export function Results() {
       {!active && <p aria-live="polite">Checking cached weather…</p>}
       {active?.error && <p role="alert">{active.error} <button onClick={() => {setData(undefined); retry(attempt+1)}}>Retry</button></p>}
       {page && <>
-        {!!rules.length && <div className="inputs">{Object.entries(statuses).map(([key,label])=>
+        {(!!rules.length || !!page.counts?.insufficient.towns) && <div className="inputs">{Object.entries(statuses).map(([key,label])=>
           <button key={key} aria-pressed={category===key} onClick={()=>{setCategory(key);setOffset(0)}}>{label} · {number(page.counts[key].towns)} ({number(page.counts[key].cells)} cells)</button>
         )}</div>}
         <small>Equal unrounded results share a cell rank. Tied towns appear by name, then ID.</small>

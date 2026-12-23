@@ -16,7 +16,7 @@ from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
 from sunward.features.explorer.domain.measures import Reading
-from sunward.features.explorer.domain.scoring import Criteria, assess, evaluate
+from sunward.features.explorer.domain.scoring import Assessment, Criteria, assess, choose, evaluate
 from sunward.features.explorer.domain.statistics import Summary, summarize
 
 if TYPE_CHECKING:
@@ -124,11 +124,17 @@ class DecemberStudy:
                 _cell(reference.cell, group, criteria, self._observations, (None, None)).summary if reference else None
             )
             cells = {key: _cell(key, group, criteria, self._observations, (reference, baseline)) for key in keys}
-            ranked = _rank(cells, len(group.periods), higher=criteria.display.statistic.higher)
-            windows[group] = Results(
-                towns, cells, ranked, unmatched, data.metadata, data.countries, reference, baseline
-            )
-        return windows
+
+            windows[group] = Results(towns, cells, 0, unmatched, data.metadata, data.countries, reference, baseline)
+        if criteria.alternatives:
+            for key in keys:
+                choice = choose(tuple(w.cells[key].assessment for w in windows.values()))
+                for w in windows.values():
+                    w.cells[key] = replace(w.cells[key], choice=choice)
+        return {
+            g: replace(w, ranked=_rank(w.cells, len(g.periods), higher=criteria.display.statistic.higher))
+            for g, w in windows.items()
+        }
 
 
 def _cell(
@@ -164,7 +170,7 @@ def _cell(
         sum(t.missing_dates for t in rows),
         sum(t.missing_inputs for t in rows),
         stats,
-        assess(outcomes),
+        assess(outcomes) if group.periods else Assessment("insufficient", None, None, outcomes),
         delta=stats.value - baseline.value
         if baseline
         and stats.value is not None
@@ -182,12 +188,12 @@ def _ranks(values: list[float], *, higher: bool) -> dict[float, int]:
 
 
 def _rank(cells: dict[str, CellResult], expected: int, *, higher: bool) -> int:
-    eligible = {key: c for key, c in cells.items() if c.assessment.status == "eligible"}
+    eligible = {key: c for key, c in cells.items() if c.status == "eligible"}
     values = [c.value for c in eligible.values() if c.value is not None and c.occurrences == expected]
     direct = _ranks(values, higher=higher)
-    preferences = _ranks([c.assessment.score for c in eligible.values() if c.assessment.score is not None], higher=True)
+    preferences = _ranks([c.score for c in eligible.values() if c.score is not None], higher=True)
     for key, c in eligible.items():
         rank = direct[c.value] if c.value is not None and c.occurrences == expected else None
-        score = c.assessment.score
+        score = c.score
         cells[key] = replace(c, rank=rank, preference_rank=preferences[score] if score is not None else None)
     return len(values)

@@ -39,6 +39,7 @@ class Criteria:
     display: Metric
     rules: tuple[Rule, ...] = ()
     reference: str = "3167777"
+    alternatives: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,3 +116,31 @@ def assess(outcomes: tuple[Outcome, ...]) -> Assessment:
     ceiling = PERCENT * sum(o.weight for o in prefs if o.met is not False) / total
     score = ceiling if status == "eligible" and all(o.met is not None for o in prefs) else None
     return Assessment(status, score, ceiling, outcomes)
+
+
+@dataclass(frozen=True, slots=True)
+class Choice:
+    """Overall decision plus month indexes into a single observation window."""
+
+    status: Status
+    score: float | None
+    passing: tuple[int, ...]
+    winners: tuple[int, ...]
+    ties: tuple[int, ...]
+    months: tuple[Assessment, ...]
+
+
+def choose(months: tuple[Assessment, ...]) -> Choice:
+    """Resolve alternatives without mixing their contributions or imputing gaps."""
+    passing = tuple(i for i, m in enumerate(months) if m.status == "eligible")
+    if not passing:
+        status: Status = "insufficient" if any(m.status == "insufficient" for m in months) else "near_miss"
+        return Choice(status, None, (), (), (), months)
+    best = max((m.score for m in months if m.score is not None), default=None)
+    if best is None:
+        return Choice("eligible", None, passing, (), (), months)
+    winners = tuple(i for i, m in enumerate(months) if m.score == best)
+    unresolved = {i: m.ceiling for i, m in enumerate(months) if m.score is None and m.ceiling is not None}
+    ties = tuple(i for i, limit in unresolved.items() if limit == best)
+    score = None if any(limit > best for limit in unresolved.values()) else best
+    return Choice("eligible", score, passing, winners, ties, months)

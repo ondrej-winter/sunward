@@ -83,7 +83,9 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
             area = Area(exclusions, tuple(q.country), tuple(q.bounds))
             measure = MEASURE.validate_json(q.measure)
             stat = STAT.validate_json(q.stat)
-            criteria = Criteria(Metric(measure, stat), RULES.validate_json(q.rules), q.reference)
+            criteria = Criteria(
+                Metric(measure, stat), RULES.validate_json(q.rules), q.reference, alternatives=len(calendar.groups) > 1
+            )
             key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc

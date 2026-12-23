@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T10. The owner confirmed the stack below for planning.
+**Next action** — T11. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -299,27 +299,31 @@ paired computation, side-by-side view and list.
 M · T05 grouping and T09 rules · R4, R7–R9, P1, AC15 · Result reducer,
 list and month controls.
 
-- [ ] `T10` — Compute one result per town and window with all monthly reasons.
-  - [ ] `T10-A` — Any passing month qualifies. With no pass, distinguish
+- [x] `T10` — Compute one result per town and window with all monthly reasons.
+  - [x] `T10-A` — Any passing month qualifies. With no pass, distinguish
     unresolved possibilities from all known failures. Exclude known failures
     from score bounds. For each possible month award unknown preferences
     their maximum only for its upper bound. Withhold overall rank if no
     complete winner exists or a higher score remains possible. Report known
     winners and possible ties separately. Omit best-by-score without preferences.
-  - [ ] `T10-V` — Replay AC15 in the list, including 100/0 vs 75/75, incomplete
+  - [x] `T10-V` — Replay AC15 in the list, including 100/0 vs 75/75, incomplete
     January, alternating failures and a grouped stay. Test an unresolved
     month capped below the winner and a month with no occurrences. Require
     an explicit displayed month for a manual metric sort or metric layer.
 
+**T10 evidence · December 23.** 41 focused cases passed. The two-cell list fixture produced 100/0 above 75/75 and kept both winning months for the second cell. Unit cases covered alternating failures, bounded gaps and possible ties. Chromium retained Sanremo’s 100 with January unresolved while switching the displayed month. Grouped months evaluated as one stay.
+
 **CP2 · T04–T10**
 
-- [ ] `CP2` — Repeat CP1 through the configurable search. Run both tables in
+- [x] `CP2` — Repeat CP1 through the configurable search. Run both tables in
   [AC13](../specs/interactive-climate-explorer-mvp-spec.md#weather-retrieval-and-saved-work)
   including failures, unknowns, Sanremo's 4/9 and 2/5, both perfect-score sets,
   their intersections and the 2,148 tied towns. Check method switches,
   reweighting, manual sort and relaunch with no weather attempts or writes.
   Save per-window differences against the expected counts and investigate
   discrepancies before using these results for map acceptance.
+
+**CP2 evidence · December 23.** All seven real-study replays passed in 46.95 s, including the original CLI and exact annual results. Count differences from AC13 were zero in both windows, including 966/1,037/908 and 814/1,077/733 cells, 2,148 tied towns and 117 insufficient cells per window. Reweighting and a fresh app instance reproduced the same rows with zero weather attempts and unchanged cache directory timestamp. Browser tests exposed a leaked test exclusion default (5,914 towns with France included). Restoring both defaults fixed the consecutive settings and eligibility checks.
 
 ## Explore and save
 

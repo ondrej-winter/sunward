@@ -68,6 +68,10 @@ if (process.env.SUNWARD_GEONAMES) {
     await expect(page.getByText('Default exclusions saved.')).toBeVisible()
     await page.reload()
     await expect(page.getByText('Europe · Excluding Spain')).toBeVisible({timeout:30000})
+    await page.getByText('Search area',{exact:true}).click()
+    await page.getByLabel('Countries to exclude').selectOption(['ES','FR'])
+    await page.getByRole('button',{name:'Save exclusions as defaults'}).click()
+    await expect(page.getByText('Default exclusions saved.')).toBeVisible()
   })
 }
 
@@ -142,5 +146,28 @@ if (process.env.SUNWARD_STUDY) {
     await expect(row).toContainText('0 hits · 9/9')
     await row.getByText('Compare with Seborga').click()
     await expect(row).toContainText('Difference 0.00 days')
+  })
+}
+
+if (process.env.SUNWARD_STUDY) {
+  test('retain a perfect December when January could tie',async ({page})=>{
+    test.setTimeout(120000)
+    await page.goto('/')
+    await page.getByLabel('Find a town').fill('Sanremo')
+    await page.getByText('Rules and preferences',{exact:true}).click()
+    await page.getByRole('button',{name:'Add rule'}).click()
+    const editor=page.getByRole('group',{name:'Rule 1'})
+    await editor.getByLabel('Importance').selectOption('high')
+    await editor.getByLabel('Rule target',{exact:true}).fill('40')
+    await page.getByRole('button',{name:'Apply rules'}).click()
+    await page.getByText('Stay and dates',{exact:true}).click()
+    await page.getByRole('button',{name:'January',exact:true}).click()
+    await page.getByRole('button',{name:'Apply dates'}).click()
+    const row=page.getByRole('row',{name:/Sanremo/})
+    await expect(row).toContainText('Possible tie · Jan',{timeout:90000})
+    await expect(row).toContainText('Best · Dec')
+    await page.getByLabel('Sort month').selectOption('1')
+    await expect(row).toContainText('1.22')
+    await expect(row).toContainText('100.00%')
   })
 }

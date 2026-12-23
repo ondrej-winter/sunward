@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
     from sunward.features.explorer.domain import Area, Town
     from sunward.features.explorer.domain.calendar import Occurrences
-    from sunward.features.explorer.domain.scoring import Assessment, Criteria
+    from sunward.features.explorer.domain.scoring import Assessment, Choice, Criteria, Status
     from sunward.features.explorer.domain.statistics import Summary
 
 
@@ -33,6 +33,17 @@ class CellResult:
     assessment: Assessment
     preference_rank: int | None = None
     delta: float | None = None
+    choice: Choice | None = None
+
+    @property
+    def status(self) -> Status:
+        """Filter across all alternatives even during a direct sort."""
+        return (self.choice or self.assessment).status
+
+    @property
+    def score(self) -> float | None:
+        """Expose a stable best score independently from the displayed metric."""
+        return (self.choice or self.assessment).score
 
 
 @dataclass(frozen=True)
@@ -53,13 +64,13 @@ class Results:
         """Partition the alphabetic catalogue once per search."""
         groups: dict[str, list[Town]] = {"eligible": [], "near_miss": [], "insufficient": []}
         for town in self.towns:
-            groups[self.cells[town.cell].assessment.status].append(town)
+            groups[self.cells[town.cell].status].append(town)
         return groups
 
     @cached_property
     def counts(self) -> dict[str, dict[str, int]]:
         """Count cells separately from represented towns."""
-        cells: Counter[str] = Counter(c.assessment.status for c in self.cells.values())
+        cells: Counter[str] = Counter(c.status for c in self.cells.values())
         return {k: {"towns": len(towns), "cells": cells[k]} for k, towns in self.categories.items()}
 
 

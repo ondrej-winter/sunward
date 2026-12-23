@@ -41,7 +41,7 @@ export function datesQuery(d:Dates) {
   if(['2017','2021'].includes(d.first) && d.last==='2025') params.set('years',String(2026-Number(d.first)))
   else { params.set('first',d.first); params.set('last',d.last) }
   if(d.kind==='recurring'){
-    params.set('start',d.from)
+    params.set('start',d.from||'invalid')
     params.set('end',d.until)
   } else {
     const choices=d.kind==='season' ? d.season.split(',') : d.months

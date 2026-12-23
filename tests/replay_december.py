@@ -261,6 +261,10 @@ def test_relative_december_preferences(offline, tmp_path) -> None:
                 "/api/results", params={"years": 9, "rules": json.dumps(rules), "sort": "preference"}
             )
             assert changed.json()["total"] == PASSING_TOWNS
+        restarted = build_app(settings)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=restarted), base_url=settings.origin) as client:
+            again = await client.get(changed.request.url)
+            assert again.json()["rows"] == changed.json()["rows"]
 
     asyncio.run(verify())
     assert marker.stat().st_mtime_ns == stamp
