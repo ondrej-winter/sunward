@@ -290,3 +290,67 @@ def test_best_month_ranks_and_continuous_stay(study, monkeypatch) -> None:
             assert len(grouped["calendar"]["groups"]) == 1
 
     asyncio.run(verify())
+
+
+@pytest.mark.parametrize("conflict", [True, False])
+def test_one_month_town_check_is_local(study, conflict) -> None:
+    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    source = "https://meteo.tuks.cz/v1/archive"
+    town = Location("3167777", "Sanremo", 43.81725, 7.7772)
+    cell = IfsCell(656, 58 if conflict else 57)
+    rows: dict[date, dict[str, float | None]] = {date(2025, 12, i): dict.fromkeys(UNITS, 0.0) for i in range(1, 32)}
+    with cache.lock_import():
+        cache.bind_towns(source, model=IFS_MODEL, archive_revision="tuks-ifs-observed-2026-12-17")
+        cache.save(town, source, ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], len(rows)))
+    app = build_app(study)
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            search = (await client.get("/api/results")).json()
+            key = search["result"]
+            sanremo = (await client.get(f"/api/details/{key}/3167777")).json()
+            seborga = (await client.get(f"/api/details/{key}/3166848")).json()
+            assert (sanremo["town"]["distance"], seborga["town"]["distance"]) == (2.032, 5.242)
+            assert seborga["check"] is None
+            assert len(seborga["weather"]) >= len(["pleasant", "temperature", "sunshine", "rain"])
+            assert sanremo["check"]["returned"] == [cell.cell_id]
+            if conflict:
+                assert search["total"] == 1
+                assert search["reference"] is None
+                assert sanremo["weather"] == {}
+                assert sanremo["town"]["status"] == "returned_cell_mismatch"
+                assert sanremo["result"] is None
+            else:
+                assert sanremo["check"]["dates"] == [["2025-12-01", "2025-12-31"]]
+                assert search["total"] == len(["Seborga", "Sanremo"])
+                assert sanremo["weather"] == seborga["weather"]
+                assert sanremo["shared"][0]["id"] == "3166848"
+            assert (await client.get(f"/api/details/{key}/unknown")).is_error
+            assert (await client.get("/api/details/expired/3167777")).is_error
+
+    asyncio.run(verify())
+
+
+def test_unrelated_town_evidence_is_ignored(study) -> None:
+    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    source = "https://meteo.tuks.cz/v1/archive"
+    town = Location("3167777", "Sanremo", 43.81725, 7.7772)
+    cell = IfsCell(656, 58)
+    rows: dict[date, dict[str, float | None]] = {date(2025, 12, 1): dict.fromkeys(UNITS, 0.0)}
+    with cache.lock_import():
+        cache.bind_towns(source, model=IFS_MODEL, archive_revision="different")
+        cache.save(town, source, ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], 1))
+    app = build_app(study)
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=study.origin) as client:
+            response = (await client.get("/api/results")).json()
+            assert response["total"] == len(["Sanremo", "Seborga"])
+            detail = (await client.get(f"/api/details/{response['result']}/3167777")).json()
+            assert detail["check"] is None
+            marker = cache.directory / "town-archive.json"
+            marker.write_text(marker.read_text().replace("different", "tuks-ifs-observed-2026-12-17"))
+            assert (await client.get(f"/api/details/{response['result']}/3167777")).is_error
+            assert (await client.get("/api/results")).json()["total"] == 1
+
+    asyncio.run(verify())

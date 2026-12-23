@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T11. The owner confirmed the stack below for planning.
+**Next action** — T12. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -332,18 +332,20 @@ list and month controls.
 M · CP2 results · R11–R12, AC8–AC9 · Town detail, evidence reader,
 `climate/adapters/towns.py` and separate town-cache markers.
 
-- [ ] `T11` — Open detail from the list with weather, annual variation,
+- [x] `T11` — Open detail from the list with weather, annual variation,
   coverage, rule breakdown, reference and matching evidence.
-  - [ ] `T11-A` — Show IFS model estimate, nominal 9 km resolution, revision,
+  - [x] `T11-A` — Show IFS model estimate, nominal 9 km resolution, revision,
     dates, town and centre coordinates, distance, warnings and shared towns.
     Use cached cell values for predictions. Join independent town-coordinate
     checks only by compatible source, revision, identity, point, returned
     cell and covered dates. Withhold a known mismatch from results and
     comparisons while retaining both IDs and the reason for inspection.
-  - [ ] `T11-V` — Use Sanremo and Seborga (`3166848`), one shared cell and
+  - [x] `T11-V` — Use Sanremo and Seborga (`3166848`), one shared cell and
     distances 2.032 and 5.242 km. Supply controlled town evidence for only
     one month and one town. Check the date label, a conflicting assignment
     and the unaffected neighbour with zero new weather requests.
+
+**T11 evidence · December 23.** 44 focused tests passed. Controlled checks covered revision rejection, snapshot expiry, conflicting returned ID, withheld reference and unaffected shared town. Real offline replay found Sanremo’s December 2025 evidence. Chromium opened Sanremo (2.032 km) then Seborga (5.242 km), both at 1.22 days, with independent verification displayed only for Sanremo. UI typecheck, unit test and build passed.
 
 ### T12 · Connect the online basemap
 

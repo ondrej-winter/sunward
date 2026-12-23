@@ -171,3 +171,20 @@ if (process.env.SUNWARD_STUDY) {
     await expect(row).toContainText('100.00%')
   })
 }
+
+if (process.env.SUNWARD_STUDY) {
+  test('inspect shared weather and independent town evidence',async ({page})=>{
+    test.setTimeout(90000)
+    await page.goto('/')
+    await page.getByLabel('Find a town').fill('Sanremo')
+    await page.getByRole('button',{name:'Inspect Sanremo'}).click({timeout:60000})
+    const detail=page.getByRole('region',{name:'Town detail'})
+    await expect(detail).toContainText('2.032 km')
+    await expect(detail).toContainText('2025-12-01 – 2025-12-31')
+    await expect(detail).toContainText('1.22 days')
+    await detail.getByRole('button',{name:'Seborga, IT'}).click()
+    await expect(detail).toContainText('5.242 km')
+    await expect(detail).toContainText('1.22 days')
+    await expect(detail).toContainText('Predicted match')
+  })
+}

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 CUTOFF = 25.0
+COUNTRY_HASH = "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
 STUDY_HASH = "6083a3621e21cfbfaddcae58afdbca580d363a2e87aee452c83438c815a988aa"
 
 
@@ -38,6 +39,7 @@ def full(directory: Path, vintage: str) -> Catalogue:
     cities = directory / "cities500.zip"
     info = directory / "countryInfo.txt"
     fingerprint = digest(cities)
+    country_hash = digest(info)
     towns = [
         Town(
             m.point[0],
@@ -54,8 +56,8 @@ def full(directory: Path, vintage: str) -> Catalogue:
     ]
     metadata = {
         "cities": fingerprint,
-        "countries": digest(info),
-        "date": "2026-12-16" if fingerprint == STUDY_HASH else vintage,
+        "countries": country_hash,
+        "date": "2026-12-16" if fingerprint == STUDY_HASH and country_hash == COUNTRY_HASH else vintage,
         "bounds": ARCHIVE_BOUNDS,
         "cutoff": CUTOFF,
         "grid": IFS_GRID,

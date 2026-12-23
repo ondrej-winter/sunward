@@ -81,7 +81,7 @@ interface Place {
   status:string
 }
 
-export function MissingTown({name}:{name:string}) {
+export function MissingTown({name,select}:{name:string,select:(id:string)=>void}) {
   const [matches,setMatches] = useState<Place[]>()
   const [failed,setFailed] = useState(false)
   useEffect(()=>{
@@ -98,5 +98,6 @@ export function MissingTown({name}:{name:string}) {
   if (!matches.length) return <p>This name is not in the available catalogue. Check the spelling or use the full GeoNames files.</p>
   return <ul>{matches.map(t=><li key={t.id}>
     {t.name}, {country(t.country)} · {t.status === 'matched' ? 'Outside the applied search area' : t.status.replaceAll('_',' ')}
+    {t.status==='returned_cell_mismatch' && <button onClick={()=>select(t.id)}>Inspect assignment</button>}
   </li>)}</ul>
 }

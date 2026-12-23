@@ -13,7 +13,8 @@ import {RuleEditor,Reasons,Months,type Choice,statuses,type Rule,type Assessment
 
 import {Reference,Comparison,type Place} from './Reference'
 
-interface Town {
+import {Detail} from './Detail'
+export interface Town {
   choice:Choice|null
   delta:number|null
   assessment:Assessment
@@ -33,7 +34,8 @@ interface Town {
   occurrences: number
   zero_daylight: number
 }
-interface Page extends Geography {
+export interface Page extends Geography {
+  result:string
   reference:Place|null
   baseline:Summary|null
   calendar:Calendar
@@ -46,17 +48,17 @@ interface Page extends Geography {
 const pageSize = 30
 const number = (n: number) => n.toLocaleString('en-GB')
 
-function TownTable({ page,rules,registry,rows, years,days,label,unit,stat,series }: {page:Page,rules:Rule[],registry?:Registry,series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
+function TownTable({ select,selected,page,rules,registry,rows, years,days,label,unit,stat,series }: {select:(id:string)=>void,selected:string,page:Page,rules:Rule[],registry?:Registry,series?:Series,stat:Statistic,rows: Town[], years: number,days:number,label:string,unit:string}) {
   return <table>
     <thead><tr>
       <th>Metric rank</th>
       {rules.some(r=>r.importance!=='mandatory') && <th>Preference rank</th>}<th>Town</th>
       <th>{page.calendar?.groups.length>1 && series?.label+' · '}{statisticLabel(stat,unit)} · {label} ({stat.method==='frequency'?'%':unit})</th><th>Coverage</th>
     </tr></thead>
-    <tbody>{rows.map(town => <tr key={town.id}>
+    <tbody>{rows.map(town => <tr key={town.id} aria-selected={selected===town.id}>
       <td>{town.rank ?? '—'}</td>
        {rules.some(r=>r.importance!=='mandatory') && <td>{town.preference_rank??'—'}<small>{(town.choice??town.assessment).score===null?'Unscored':(town.choice??town.assessment).score?.toFixed(2)+'%'}</small></td>}
-      <td><strong>{town.name}</strong> <span className="country">{town.country}</span>
+      <td><button className="town" aria-label={"Inspect "+town.name} onClick={()=>select(town.id)}>{town.name}</button> <span className="country">{town.country}</span>
         <small>{town.latitude?.toFixed(3)}°, {town.longitude?.toFixed(3)}° · Cell {town.cell.split(':').slice(-2).join(' · ')}</small>
         {town.choice && registry && <Months choice={town.choice} groups={page.calendar.groups} rules={rules} registry={registry}/>}
         {!town.choice && !!rules.length && registry && <Reasons series={series} rules={rules} registry={registry} assessment={town.assessment} years={years}/>}
@@ -79,6 +81,7 @@ function TownTable({ page,rules,registry,rows, years,days,label,unit,stat,series
 }
 
 export function Results() {
+  const [selected,select]=useState("")
   const [dates,setDates] = useState(initial)
   const [part,setPart] = useState(0)
   const years=2026-Number(dates.first)
@@ -146,6 +149,7 @@ export function Results() {
     {registry && <RuleEditor rules={rules} registry={registry} apply={next=>{
       setRules(next);setCategory('eligible');setOffset(0);setSort(next.some(r=>r.importance!=='mandatory')?'preference':'rank')
     }}/>}
+    {selected && page && registry && <Detail key={selected+page.result} page={page} id={selected} select={select} registry={registry} rules={rules} refresh={()=>{setData(undefined); retry(attempt+1)}}/>}
     <section aria-label="Search results">
       <div className="toolbar">
         <label><Search size={17} aria-hidden />
@@ -178,7 +182,7 @@ export function Results() {
             <button aria-label="Next page" disabled={offset+pageSize>=page.total} onClick={() => setOffset(offset+pageSize)}><ChevronRight size={17}/></button>
           </div>
         </div>
-        {page.rows.length ? <TownTable page={page} rules={rules} registry={registry} stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : rules.length ? <p>{name.trim()?'No matching town in this group. Check the other groups or change the search.':category==='eligible'?'No towns meet all requirements.':'No towns in this group.'}</p> : name.trim() ? <MissingTown key={name} name={name}/> : <p>No towns in the applied search area.</p>}
+        {page.rows.length ? <TownTable selected={selected} select={select} page={page} rules={rules} registry={registry} stat={stat} series={series} label={definition?.label??'Pleasant winter days'} unit={definition?.unit??'days'} rows={page.rows} years={series?.periods.length??years} days={series?.days??years*31} /> : rules.length ? <p>{name.trim()?'No matching town in this group. Check the other groups or change the search.':category==='eligible'?'No towns meet all requirements.':'No towns in this group.'}</p> : name.trim() ? <MissingTown select={select} key={name} name={name}/> : <p>No towns in the applied search area.</p>}
       </>}
     </section>
     <p className="credit">Towns from <a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells</p>

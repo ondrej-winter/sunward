@@ -144,6 +144,9 @@ def test_web_replay(offline, tmp_path) -> None:
                 observed = set()
                 sample = (await client.get(f"/api/results?years={years}&name=Sanremo")).json()
                 sanremo = next(r for r in sample["rows"] if r["id"] == "3167777")
+                detail = (await client.get(f"/api/details/{sample['result']}/3167777")).json()
+                assert detail["check"]["dates"] == [["2025-12-01", "2025-12-31"]]
+                assert detail["weather"]["0"]["reading"]["value"] == sanremo["value"]
                 assert sanremo["value"] * years == pytest.approx({9: 11, 5: 6}[years])
                 ranked = 30284
                 for offset in range(0, TOWN_COUNT, 500):

@@ -81,6 +81,10 @@ class Study(Protocol):
         """Identify changes to source, catalogue or published observations."""
         ...
 
+    def detail(self, town_id: str, group: Occurrences, window: Results, criteria: Criteria) -> dict[str, object]:
+        """Look up local evidence for a town, including a withheld assignment."""
+        ...
+
     def validate(self, area: Area) -> None:
         """Reject unavailable country choices."""
         ...
@@ -100,7 +104,7 @@ class Searches:
     def __init__(self, study: Study) -> None:
         self.study = study
         self._lock = Lock()
-        self._generation: Hashable | None = None
+        self._generation: tuple[Hashable, Area, tuple[Occurrences, ...], Criteria] | None = None
         self._windows: dict[Occurrences, Results] = {}
         self._id = ""
 
@@ -119,3 +123,19 @@ class Searches:
                 self._generation = generation
                 self._id = uuid4().hex
             return f"{self._id}-{groups.index(selected)}", self._windows[selected]
+
+    def snapshot(self, key: str) -> tuple[Occurrences, Results, Criteria]:
+        """Resolve the same generation used by a visible result page."""
+        with self._lock:
+            if self._generation and self.study.generation() == self._generation[0]:
+                for index, group in enumerate(self._generation[2]):
+                    if key == f"{self._id}-{index}":
+                        return group, self._windows[group], self._generation[3]
+            msg = "Results have changed. Refresh your search."
+            raise ValueError(msg)
+
+    def detail(self, key: str, town_id: str) -> dict[str, object]:
+        """Reject evidence if it changed while reading a detail panel."""
+        result = self.study.detail(town_id, *self.snapshot(key))
+        self.snapshot(key)
+        return result

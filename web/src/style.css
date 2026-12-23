@@ -91,3 +91,11 @@ fieldset {border:1px solid #c9dcd7;border-radius:10px;padding:1rem;margin:1rem 0
 legend {font-weight:650}
 .annual div {padding:8px 0; white-space:normal}
 .inputs button[aria-pressed=true] {background:#075e56;color:white}
+.detail {margin:1rem 0;overflow-wrap:anywhere}
+.detail:focus {outline:2px solid var(--sea)}
+.detail h2 {margin:0}
+.weather {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:1rem;margin-top:1rem}
+.weather article {padding:1rem;background:#f4f8f6;border-radius:10px}
+.weather p {margin:.3rem 0;color:var(--sea)}
+button.town {display:inline;background:none;font-weight:650;color:var(--sea);padding:0;border:0;text-align:left;overflow-wrap:anywhere;max-width:100%}
+tr[aria-selected=true] {background:#e2f5ee}

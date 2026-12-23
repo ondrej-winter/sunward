@@ -8,26 +8,24 @@ from dataclasses import replace
 from itertools import islice
 from typing import TYPE_CHECKING
 
+from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
 from sunward.features.climate.grid import IFS_GRID, IfsCell
 from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
+from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION, Check, checks
 from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
-from sunward.features.explorer.domain.measures import Reading
+from sunward.features.explorer.domain.measures import Measure, Reading
 from sunward.features.explorer.domain.scoring import Assessment, Criteria, assess, choose, evaluate
-from sunward.features.explorer.domain.statistics import Summary, summarize
+from sunward.features.explorer.domain.statistics import Metric, Statistic, Summary, summarize
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from sunward.features.climate.adapters.cache import ParquetCache
     from sunward.features.explorer.domain import Area, Town
     from sunward.features.explorer.domain.calendar import Occurrences
-
-REVISION = "tuks-ifs-observed-2026-12-17"
-ENDPOINT = "https://meteo.tuks.cz/v1/archive"
 
 
 class DecemberStudy:
@@ -43,6 +41,9 @@ class DecemberStudy:
             if geonames
             else (root / "evidence.csv", root / "cells.csv")
         )
+        self.verification = ParquetCache(cache.directory.parent, cache.dataset + "-town-verification")
+        self.checks: dict[str, Check] = {}
+        self.evidence_files = (self.verification.directory, self.verification.directory / "town-archive.json")
         self.marker = cache.directory / "grid-archive.json"
         self._catalogue: Catalogue | None = None
         self._stamp: tuple[int, ...] = ()
@@ -65,14 +66,20 @@ class DecemberStudy:
             msg = "Missing grid binding. Select a compatible IFS dataset."
             raise ValueError(msg)
         return tuple(
-            path.stat().st_mtime_ns if path.exists() else 0 for path in (*self.files, self.marker, self.cache.directory)
+            path.stat().st_mtime_ns if path.exists() else 0
+            for path in (*self.files, *self.evidence_files, self.marker, self.cache.directory)
         )
 
     def catalogue(self) -> Catalogue:
         """Reuse matching decisions until catalogue files change."""
-        stamp = tuple(f.stat().st_mtime_ns for f in self.files)
+        stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in (*self.files, *self.evidence_files))
         if self._catalogue is None or stamp != self._stamp:
             data = full(self.geonames, self.vintage) if self.geonames else evidence(self.root)
+            self.checks = checks(self.verification, data.towns)
+            for i, town in enumerate(data.towns):
+                check = self.checks.get(town.id)
+                if town.status == "matched" and check and check.returned != (town.cell,):
+                    data.towns[i] = replace(town, status="returned_cell_mismatch")
             data.towns.sort(key=lambda t: (t.name.casefold(), t.id))
             self._catalogue = data
             self._stamp = stamp
@@ -81,7 +88,9 @@ class DecemberStudy:
     def _locations(self, towns: list[Town]) -> list[Location]:
         if not self.geonames:
             points = {p.location_id: p for p in read_shortlist(self.root / "cells.csv")}
-            if set(points) != {t.cell for t in self.catalogue().towns if t.status == "matched"}:
+            if set(points) != {
+                t.cell for t in self.catalogue().towns if t.status in {"matched", "returned_cell_mismatch"}
+            }:
                 msg = "Town evidence and grid catalogue disagree. Restore the matching study files."
                 raise ValueError(msg)
             return [points[key] for key in sorted({t.cell for t in towns})]
@@ -92,6 +101,62 @@ class DecemberStudy:
         """Return at most 25 matching names including unavailable places."""
         needle = name.strip().casefold()
         return list(islice((t for t in self.catalogue().towns if needle in t.name.casefold()), 25))
+
+    def detail(self, town_id: str, group: Occurrences, window: Results, criteria: Criteria) -> dict[str, object]:
+        """Read the selected town's local daily evidence independently of the ranking."""
+        data = self.catalogue()
+        town = next((t for t in data.towns if t.id == town_id), None)
+        if not town:
+            msg = "This town is unavailable in the current catalogue."
+            raise ValueError(msg)
+        shared = [t for t in data.towns if t.cell and t.cell == town.cell and t.id != town.id and t.status == "matched"]
+        result = window.cells.get(town.cell) if town in window.towns else None
+        weather = {}
+        centre = None
+        if town.cell:
+            centre = IfsCell.nearest(town.latitude, town.longitude).centre
+        if town.status == "matched" and centre:
+            measures = tuple(
+                dict.fromkeys(
+                    [
+                        criteria.display.measure,
+                        *[r.metric.measure for r in criteria.rules],
+                        *(
+                            Measure(key)
+                            for key in (
+                                "pleasant_winter_days",
+                                "sunshine_hours",
+                                "mean_temperature_c",
+                                "precipitation_mm",
+                                "gloomy_run",
+                            )
+                        ),
+                    ]
+                )
+            )
+            point = Location(town.cell, town.cell, *centre)
+            measured = observe(self.cache, [point], list(group.periods), measures)
+            for index, m in enumerate(measures):
+                stat = (
+                    criteria.display.statistic
+                    if index == 0
+                    else Statistic(higher=m.key not in {"precipitation_mm", "gloomy_run"})
+                )
+                weather[str(index)] = {
+                    "measure": m,
+                    "stat": stat,
+                    "reading": _cell(town.cell, group, Criteria(Metric(m, stat)), measured, (None, None)),
+                }
+        return {
+            "town": town,
+            "centre": centre,
+            "revision": REVISION,
+            "source": ENDPOINT,
+            "check": self.checks.get(town.id),
+            "shared": shared,
+            "result": result,
+            "weather": weather,
+        }
 
     def validate(self, area: Area) -> None:
         """Validate the entire geography before accepting defaults."""

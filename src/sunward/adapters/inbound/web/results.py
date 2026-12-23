@@ -53,24 +53,19 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
     def measures() -> dict[str, object]:
         return {"definitions": DEFINITIONS, "fields": FIELDS, "operators": OPERATORS}
 
-    @router.get("/api/defaults")
-    def defaults() -> Defaults:
-        return Defaults(excluded=list(workspace.exclusions()))
-
-    @router.put("/api/defaults")
-    def save(settings: Defaults) -> Defaults:
-        exclusions = tuple(sorted(set(settings.excluded)))
-        try:
-            searches.study.validate(Area(exclusions))
-        except (ValueError, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
-        workspace.save_exclusions(exclusions)
-        return defaults()
+    router.include_router(_settings(searches, workspace))
 
     @router.get("/api/places")
     def places(name: Annotated[str, Query(min_length=1)]) -> list[dict[str, object]]:
         try:
             return [asdict(place) for place in searches.study.find(name)]
+        except (ValueError, OSError) as exc:
+            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+
+    @router.get("/api/details/{key}/{town_id}")
+    def detail(key: str, town_id: str) -> dict[str, object]:
+        try:
+            return searches.detail(key, town_id)
         except (ValueError, OSError) as exc:
             raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
 
@@ -122,3 +117,23 @@ def _page(q: ListQuery, key: str, area: Area, window: Results) -> dict[str, obje
         "ranked": window.ranked,
         "rows": [asdict(t) | asdict(window.cells[t.cell]) for t in towns[offset : offset + limit]],
     }
+
+
+def _settings(searches: Searches, workspace: Workspace) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/api/defaults")
+    def defaults() -> Defaults:
+        return Defaults(excluded=list(workspace.exclusions()))
+
+    @router.put("/api/defaults")
+    def save(settings: Defaults) -> Defaults:
+        exclusions = tuple(sorted(set(settings.excluded)))
+        try:
+            searches.study.validate(Area(exclusions))
+        except (ValueError, OSError) as exc:
+            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        workspace.save_exclusions(exclusions)
+        return defaults()
+
+    return router
