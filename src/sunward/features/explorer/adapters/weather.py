@@ -9,6 +9,7 @@ import duckdb
 
 from sunward.features.climate.adapters.analysis import HISTORY_LOCATION_BATCH
 from sunward.features.climate.domain import Period
+from sunward.features.explorer.adapters.gaps import load_checked
 from sunward.features.explorer.domain.measures import Measure, Reading
 
 if TYPE_CHECKING:
@@ -74,8 +75,7 @@ def observe(
             paths = cache.location_files(batch)
             if not paths:
                 continue
-            db.read_parquet(paths).create_view("observations", replace=True)
-            cache.check_requested_coordinates(db, batch)
+            load_checked(db, cache, batch, paths)
             cursor = db.execute(query, [*arguments, [p.location_id for p in batch]])
             while rows := cursor.fetchmany(2048):
                 for key, start, end, days, zero, *fields in rows:

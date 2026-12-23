@@ -58,6 +58,7 @@ class Results:
     countries: list[str]
     reference: Town | None
     baseline: Summary | None
+    groups: tuple[Occurrences, ...]
 
     @cached_property
     def categories(self) -> dict[str, list[Town]]:

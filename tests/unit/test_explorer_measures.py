@@ -5,6 +5,7 @@ import pytest
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location, Period
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
 from sunward.features.explorer.adapters.weather import observe
 from sunward.features.explorer.domain.measures import DEFINITIONS, Condition, Measure
 
@@ -16,9 +17,9 @@ PERIOD = Period(date(2024, 12, 1), date(2024, 12, 2))
 def sample(tmp_path, values) -> ParquetCache:
     cache = ParquetCache(tmp_path, "fixture")
     with cache.lock_import():
-        cache.bind_grid("archive", "v1", model=IFS_MODEL)
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
         rows = {day: dict(zip(UNITS, fields, strict=True)) for day, fields in zip(PERIOD.dates(), values, strict=False)}
-        cache.save(POINT, "archive", ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], PERIOD.days))
+        cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], PERIOD.days))
     return cache
 
 
@@ -90,13 +91,13 @@ def test_gloom_is_independent_and_resets(tmp_path) -> None:
     january = Period(date(2025, 1, 1), full.end)
     run = Measure("gloomy_run")
     with cache.lock_import():
-        cache.bind_grid("archive", "v1", model=IFS_MODEL)
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
         for missing in (True, False):
             rows: dict[date, dict[str, float | None]] = {
                 day: dict(zip(UNITS, [sun, 0, 10, 5, 15, 0], strict=True))
                 for day, sun in zip(full.dates(), [3600, 0, None if missing else 0, 3600], strict=True)
             }
-            cache.save(POINT, "archive", ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], full.days))
+            cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], full.days))
             data = observe(cache, [POINT], [full, december, january], (run,))
             assert [data[POINT.location_id, p, run].value for p in (full, december, january)] == (
                 [None, 1, None] if missing else [2, 1, 1]

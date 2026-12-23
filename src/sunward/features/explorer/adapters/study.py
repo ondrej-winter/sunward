@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections import Counter
 from dataclasses import replace
 from itertools import islice
@@ -11,9 +10,10 @@ from typing import TYPE_CHECKING
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
-from sunward.features.climate.grid import IFS_GRID, IfsCell
+from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
 from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION, Check, checks
+from sunward.features.explorer.adapters.gaps import Scope, binding
 from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
@@ -55,16 +55,7 @@ class DecemberStudy:
         if not all(path.exists() for path in self.files):
             msg = "Missing the town catalogue. Check the GeoNames directory or the December study."
             raise ValueError(msg)
-        if self.marker.exists() and json.loads(self.marker.read_text()) != {
-            "source": ENDPOINT,
-            "grid": IFS_GRID,
-            "archive_revision": REVISION,
-        }:
-            msg = "This weather source or revision differs from the December study. Its coverage is separate."
-            raise ValueError(msg)
-        if not self.marker.exists() and self.cache.files():
-            msg = "Missing grid binding. Select a compatible IFS dataset."
-            raise ValueError(msg)
+        binding(self.cache)
         return tuple(
             path.stat().st_mtime_ns if path.exists() else 0
             for path in (*self.files, *self.evidence_files, self.marker, self.cache.directory)
@@ -158,6 +149,23 @@ class DecemberStudy:
             "weather": weather,
         }
 
+    def scope(self, groups: tuple[Occurrences, ...], window: Results, town_id: str) -> Scope:
+        """Only explicit town actions narrow the candidate set to one cell."""
+        if town_id:
+            town = next((t for t in self.catalogue().towns if t.id == town_id and t.status == "matched"), None)
+            if not town:
+                msg = "This town has no usable cell assignment."
+                raise ValueError(msg)
+            cells = {town.cell}
+        else:
+            cells = set(window.cells)
+        if window.reference:
+            cells.add(window.reference.cell)
+        periods = tuple(dict.fromkeys(p for g in groups for p in g.periods))
+        return Scope(
+            self.cache.dataset, tuple(sorted(cells)), periods, town_id, window.reference.id if window.reference else ""
+        )
+
     def validate(self, area: Area) -> None:
         """Validate the entire geography before accepting defaults."""
         data = self.catalogue()
@@ -196,7 +204,17 @@ class DecemberStudy:
             )
             cells = {key: _cell(key, group, criteria, self._observations, (reference, baseline)) for key in keys}
 
-            windows[group] = Results(towns, cells, 0, unmatched, metadata, data.countries, reference, baseline)
+            windows[group] = Results(
+                towns,
+                cells,
+                0,
+                unmatched,
+                metadata,
+                data.countries,
+                reference,
+                baseline,
+                groups if criteria.alternatives else (group,),
+            )
         if criteria.alternatives:
             for key in keys:
                 choice = choose(tuple(w.cells[key].assessment for w in windows.values()))

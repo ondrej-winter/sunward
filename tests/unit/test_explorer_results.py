@@ -539,3 +539,24 @@ def test_preserve_unreadable_saved_versions(study) -> None:
             assert db.items()[1]["payload"] == {"version": 42}
 
     asyncio.run(verify())
+
+
+def test_estimate_and_decline_leave_cache_unchanged(study) -> None:
+    cache = ParquetCache(study.cache, study.dataset)
+    before = cache.directory.stat().st_mtime_ns
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers={"origin": study.origin}
+        ) as client:
+            response = (await client.get("/api/results?month=12&month=1")).json()
+            scope = {"result": response["result"], "town": "3166848"}
+            estimate = (await client.post("/api/downloads/preview", json=scope)).json()
+            assert (estimate["cells"], estimate["missing"], estimate["requests"]) == (1, 558, 10)
+            assert estimate["reference"] == "3167777"
+            assert (await client.delete("/api/downloads/preview/" + estimate["token"])).is_success
+            assert (await client.post("/api/downloads/preview", json={**scope, "town": "unknown"})).is_error
+            assert (await client.post("/api/downloads/preview", json={"result": "expired"})).is_error
+
+    asyncio.run(verify())
+    assert cache.directory.stat().st_mtime_ns == before

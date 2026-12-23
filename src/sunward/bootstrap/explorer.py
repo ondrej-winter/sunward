@@ -13,9 +13,13 @@ from typing import TYPE_CHECKING
 import uvicorn
 
 from sunward.adapters.inbound.web.app import application
+from sunward.adapters.inbound.web.downloads import downloads_api
+from sunward.adapters.inbound.web.results import results_api
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import SANREMO, Location, Period
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.downloads import Downloads
+from sunward.features.explorer.adapters.gaps import Scope, preview
 from sunward.features.explorer.adapters.study import DecemberStudy
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Searches
@@ -53,12 +57,20 @@ def build_app(settings: Settings) -> FastAPI:
     def coverage() -> bool:
         cell = IfsCell.nearest(SANREMO.latitude, SANREMO.longitude)
         location = Location(cell.cell_id, SANREMO.name, *cell.centre)
-        return bool(cache.complete_locations([location], Period(date(2025, 12, 1), date(2025, 12, 31))))
+        try:
+            return not preview(
+                cache, Scope(cache.dataset, (location.location_id,), (Period(date(2025, 12, 1), date(2025, 12, 31)),))
+            ).missing
+        except (ValueError, OSError):
+            return False
 
     study = DecemberStudy(
         cache, settings.cache / "discovery-europe-no-fr-es-december", settings.geonames, settings.vintage
     )
-    return application(settings.assets, settings.origin, coverage, Searches(study), Workspace(settings.workspace))
+    searches = Searches(study)
+    api = results_api(searches, Workspace(settings.workspace))
+    api.include_router(downloads_api(Downloads(study, searches)))
+    return application(settings.assets, settings.origin, coverage, api)
 
 
 def launch(settings: Settings, *, browser: bool) -> int:

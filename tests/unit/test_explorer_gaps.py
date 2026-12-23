@@ -1,0 +1,91 @@
+from datetime import date
+from unittest.mock import Mock, patch
+
+import pytest
+
+from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location, Period
+from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
+from sunward.features.explorer.adapters.downloads import Downloads
+from sunward.features.explorer.adapters.gaps import Scope, preview
+from sunward.features.explorer.adapters.study import DecemberStudy
+
+MONTH = Period(date(2025, 1, 1), date(2025, 1, 31))
+CELL = IfsCell(656, 57)
+POINT = Location(CELL.cell_id, "Sanremo", *CELL.centre)
+
+
+def test_partial_union_and_estimate(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id, CELL.cell_id), (MONTH, Period(date(2025, 1, 2), date(2025, 1, 31))))
+    plan = preview(cache, scope)
+    assert (plan.cached, plan.missing, len(plan.batches)) == (0, 31, 1)
+    assert not cache.directory.exists()
+    rows: dict[date, dict[str, float | None]] = {d: dict.fromkeys(UNITS, 0.0) for d in MONTH.dates()}
+    del rows[date(2025, 1, 4)]
+    rows[date(2025, 1, 5)]["precipitation_sum"] = None
+    del rows[date(2025, 1, 31)]
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+        cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], MONTH.days))
+    plan = preview(cache, scope)
+    assert (plan.cached, plan.missing) == (28, 3)
+    assert [(b.period.start.day, b.period.end.day) for b in plan.batches] == [(4, 5), (31, 31)]
+    assert plan.summary()["requests"] == len(plan.batches)
+
+
+def test_cell_limit_and_incompatible_source(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    cells = tuple(IfsCell(656, i).cell_id for i in range(41))
+    scope = Scope(cache.dataset, cells, (MONTH,))
+    plan = preview(cache, scope)
+    assert [len(b.cells) for b in plan.batches] == [20, 20, 1]
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, "different", model=IFS_MODEL)
+    with pytest.raises(ValueError, match="revision"):
+        preview(cache, scope)
+
+
+@pytest.mark.parametrize("bad", ["endpoint", "units", "cell", "point"])
+def test_reject_incompatible_rows(tmp_path, bad) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,))
+    rows: dict[date, dict[str, float | None]] = {MONTH.start: dict.fromkeys(UNITS, 0.0)}
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+        p = Location(POINT.location_id, "Wrong point", 0, 0) if bad == "point" else POINT
+        coords = (0.0, 0.0) if bad == "cell" else CELL.centre
+        units: dict[str, object] = dict(UNITS)
+        if bad == "units":
+            units["precipitation_sum"] = "inches"
+        cache.save(
+            p, "invalid" if bad == "endpoint" else ENDPOINT, ArchiveResult(coords, [], units, rows, [], [], MONTH.days)
+        )
+    with pytest.raises(ValueError, match=r"."):
+        preview(cache, scope)
+
+
+def test_scope_changes_and_single_use(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,))
+    study = DecemberStudy(cache, tmp_path, None, "fixture")
+    searches = Mock()
+    downloads = Downloads(study, searches)
+    with pytest.raises(ValueError, match="expired"):
+        downloads.consume("missing")
+    with patch.object(study, "scope", return_value=scope):
+        searches.snapshot.return_value = (None, Mock(groups=()), None)
+        first = downloads.prepare("result", "")
+        assert downloads.consume(str(first["token"])).scope == scope
+        with pytest.raises(ValueError, match="expired"):
+            downloads.consume(str(first["token"]))
+        next_plan = downloads.prepare("result", "")
+        rows: dict[date, dict[str, float | None]] = {MONTH.start: dict.fromkeys(UNITS, 0.0)}
+        with cache.lock_import():
+            cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+            cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], MONTH.days))
+        with pytest.raises(ValueError, match="Coverage changed"):
+            downloads.consume(str(next_plan["token"]))
+    with pytest.raises(ValueError, match="dataset"):
+        preview(cache, Scope("other", (), ()))

@@ -8,7 +8,7 @@ search configurable, explain it on the map, save it and extend the weather
 cache on demand. The first useful result is a ranked list from the existing
 observations with the weather endpoint disabled.
 
-**Next action** — T15. The owner confirmed the stack below for planning.
+**Next action** — T16. The owner confirmed the stack below for planning.
 The remaining technical decisions have bounded checks in T03 (query cost),
 T12–T13 (provider and zoom levels) and T17 (automatic transfer cost).
 The spec remains authoritative for R1–R16, AC1–AC15 and P1–P4. Leave
@@ -423,22 +423,24 @@ saved-query schema, favourites and workspace controls.
 M · CP3 saved queries · R13–R14, P4, AC10–AC11 · Coverage planner,
 `climate/adapters/cache.py`, estimate view.
 
-- [ ] `T15` — Produce a read-only download plan for a specific action.
-  - [ ] `T15-A` — Validate dataset, endpoint, model, grid, revision, coordinates
+- [x] `T15` — Produce a read-only download plan for a specific action.
+  - [x] `T15-A` — Validate dataset, endpoint, model, grid, revision, coordinates
     and UTC days. Union candidate and reference needs across windows. Deduplicate
     by cell/date. Find missing fields and dates within partial files, leaving
     measured zeros intact, including zero daylight. Group identical contiguous
     gaps into requests of at most 20 cells. Keep town checks separate.
-  - [ ] `T15-B` — Show scope, cached and missing cell-days, requests, bytes and
+  - [x] `T15-B` — Show scope, cached and missing cell-days, requests, bytes and
     time ranges with assumptions, retries and uncertainty. Use [existing traffic
     evidence](european-climate-explorer-plan.md#discovery-traffic-estimate) only
     for comparable work. Flag unknown estimates. Bind explicit start to this
     scope. Recheck gaps and require a new decision if scope grows or changes.
     Decline leaves cached exploration active.
-  - [ ] `T15-V` — Test complete, overlapping, sparse and incompatible inputs,
+  - [x] `T15-V` — Test complete, overlapping, sparse and incompatible inputs,
     partial fields and shared references. Model January with 31 cell-days
     already cached. Expect 8,481,848 missing. Preview, decline, pan, zoom
     and restore produce no imports. Keep automatic retrieval disabled.
+
+**T15 evidence · December 23.** 61 focused tests passed. A disposable 30,401-file copy with 31 January days seeded produced 8,481,848 missing cell-days in 13,688 batches (10.56 s preview). The 2025 batch count drops by one because 30,400 is divisible by 20. Unseeded Chromium preview reported 8,481,879 missing, then decline left Sanremo’s 1.22 cached days available. Offline replay passed with row binding validation. Byte and time ranges are explicitly labelled planning assumptions pending T17. Automatic retrieval remains disabled.
 
 ### T16 · Run an approved download in the background
 

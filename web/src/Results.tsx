@@ -1,3 +1,4 @@
+import {CoveragePlan} from "./Downloads"
 import {GeographicMap} from "./Map"
 import { useEffect, useState } from 'react'
 import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search } from 'lucide-react'
@@ -170,6 +171,7 @@ function ExplorerSearch({restored,open}:{restored?:Item,open:(item?:Item)=>void}
       label={statisticLabel(stat,definition?.unit??'days')+' · '+(definition?.label??'Pleasant winter days')}
       preferences={rules.some(r=>r.importance!=='mandatory')} higher={stat.higher} unit={stat.method==='frequency'?'%':definition?.unit??'days'}/>
     {selected && page && registry && <Detail key={selected+page.result} page={page} id={selected} select={select} registry={registry} rules={rules} refresh={()=>{setData(undefined); retry(attempt+1)}}/>}
+    {page && <CoveragePlan key={page.result+selected} result={page.result} town={selected}/>}
     <section aria-label="Search results">
       <div className="toolbar">
         <label><Search size={17} aria-hidden />
