@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
+from itertools import batched, groupby
 from threading import Event, Lock, Thread
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -12,27 +13,13 @@ import httpx
 
 from sunward.features.climate.adapters.archive import fetch_grid_tile_with_retries
 from sunward.features.climate.application import ArchiveError
-from sunward.features.climate.domain import IFS_MODEL
+from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
 from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
 from sunward.features.explorer.adapters.gaps import Batch, Plan, Scope, point, preview
+from sunward.features.explorer.adapters.journal import Journal, Progress
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
-
-
-@dataclass(frozen=True)
-class Progress:
-    """Count work in unique cell-days, including incomplete publications."""
-
-    id: str = ""
-    state: str = "idle"
-    total: int = 0
-    written: int = 0
-    remaining: int = 0
-    failed: int = 0
-    queued: int = 0
-    active: int = 0
-    message: str = ""
 
 
 class Jobs:
@@ -46,10 +33,54 @@ class Jobs:
         self._thread: Thread | None = None
         self._progress = Progress()
         self._approved: Plan | None = None
+        self.journal = Journal(cache.directory)
+        self._restore()
+
+    def _restore(self) -> None:
+        try:
+            item = self.journal.load()
+            if item is None:
+                return
+            progress, approved = item
+            self._progress = progress
+            if progress.state == "complete":
+                if not self.cache.files():
+                    self._progress = Progress()
+                return
+            current = self._checked(approved)
+            state = "paused" if current.missing else "complete"
+            self._progress = replace(
+                progress,
+                state=state,
+                active=0,
+                remaining=current.missing,
+                written=approved.missing - current.missing,
+                queued=current.missing,
+                failed=min(progress.failed, current.missing),
+            )
+            self._approved = approved
+        except (ValueError, OSError, KeyError, TypeError, duckdb.Error) as exc:
+            self._progress = Progress(state="invalid", message=f"Recovery unavailable. Check coverage again. {exc}")
+
+    def discard(self) -> None:
+        """Forget a stopped job without deleting any published measurements."""
+        with self._lock:
+            if self._progress.state in {"active", "queued"}:
+                msg = "Pause the download first."
+                raise ValueError(msg)
+            if self.journal.state.exists():
+                with self.cache.lock_import():
+                    self.journal.clear()
+            self._progress = Progress()
+            self._approved = None
 
     def status(self) -> dict[str, object]:
         """Return a single immutable progress snapshot."""
-        return asdict(self._progress)
+        status = asdict(self._progress)
+        if self._approved:
+            scope = self._approved.scope
+            status.update(dataset=scope.dataset, cells=len(scope.cells), periods=scope.periods, revision=scope.revision)
+        return status
 
     def wait(self) -> None:
         """Finish a batch before closing the local process."""
@@ -92,7 +123,7 @@ class Jobs:
 
     def _checked(self, approved: Plan) -> Plan:
         current = preview(self.cache, approved.scope)
-        if not contained(current, approved):
+        if current.missing > self._progress.remaining or not contained(current, approved):
             msg = "The download would exceed the approved scope. Check coverage again."
             raise ValueError(msg)
         return current
@@ -109,55 +140,93 @@ class Jobs:
                     queued=current.missing,
                     written=self._progress.total - current.missing,
                 )
+                self.journal.begin(self._approved, self._progress)
                 if current.missing:
                     self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
                     self._transfer(current)
+                phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
+                finished = replace(self._progress, state=phase, active=0)
+                self.journal.save(finished)
         except (ValueError, OSError, duckdb.Error) as exc:
             self._progress = replace(
                 self._progress, state="failed", failed=self._progress.remaining, queued=0, active=0, message=str(exc)
             )
             return
-        phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
-        self._progress = replace(self._progress, state=phase, active=0)
+        self._progress = finished
 
     def _transfer(self, plan: Plan) -> None:
         with httpx.Client(timeout=60, follow_redirects=False) as client:
-            for batch in plan.batches:
-                if self._pause.is_set():
-                    break
-                self._progress = replace(
-                    self._progress, state="active", active=batch.days, queued=self._progress.queued - batch.days
-                )
-                try:
-                    written = self._publish(client, batch)
-                    message = "" if written == batch.days else "Some weather fields are missing."
-                except ArchiveError as exc:
-                    written = 0
-                    message = str(exc)
-                old = self._progress
-                self._progress = replace(
-                    old,
-                    active=0,
-                    written=old.written + written,
-                    remaining=old.remaining - written,
-                    failed=old.failed + batch.days - written,
-                    message=message or old.message,
-                )
-                if written != batch.days:
-                    break
+            client.event_hooks["request"].append(self._record_attempt)
+            ordered = sorted(plan.batches, key=lambda b: b.cells)
+            for _, items in groupby(ordered, key=lambda b: b.cells):
+                for group in batched(items, 9, strict=False):
+                    if self._pause.is_set() or self._progress.failed:
+                        return
+                    self._group(client, group)
 
-    def _publish(self, client: httpx.Client, batch: Batch) -> int:
-        locations = tuple(point(key) for key in batch.cells)
-        received = fetch_grid_tile_with_retries(client, httpx.URL(ENDPOINT), locations, batch.period, model=IFS_MODEL)
-        with self.publication:
-            partial = False
+    def _group(self, client: httpx.Client, group: tuple[Batch, ...]) -> None:
+        # Keep requests contiguous and independently pauseable. Publish up to nine
+        # complete periods together to avoid rewriting the same cell after each year.
+        locations = tuple(point(key) for key in group[0].cells)
+        pending: dict[Location, ArchiveResult] = {}
+        retries = self._progress.retries
+        periods: list[Period] = []
+        message = ""
+        for batch in group:
+            previous = self._progress
+            self._progress = replace(
+                previous, state="active", active=previous.active + batch.days, queued=previous.queued - batch.days
+            )
+            try:
+                received = fetch_grid_tile_with_retries(
+                    client, httpx.URL(ENDPOINT), locations, batch.period, model=IFS_MODEL
+                )
+            except ArchiveError as exc:
+                message = str(exc)
+                break
+            finally:
+                retries += max(0, self._progress.attempts - previous.attempts - 1)
+            periods.append(batch.period)
+            if any(r.status != "complete" for r in received.values()):
+                message = "Some weather fields are missing."
             for location in locations:
                 result = received[location.latitude, location.longitude]
+                if location in pending:
+                    old = pending[location]
+                    result = replace(
+                        result,
+                        rows=old.rows | result.rows,
+                        expected=old.expected + result.expected,
+                        units=result.units | old.units,
+                    )
+                pending[location] = result
+            if self._pause.is_set() or message:
+                break
+        written = self._publish(pending, tuple(periods))
+        old = self._progress
+        self._progress = replace(
+            old,
+            active=0,
+            retries=retries,
+            written=old.written + written,
+            remaining=old.remaining - written,
+            failed=old.active - written,
+            message=message,
+        )
+        self.journal.save(self._progress)
+
+    def _record_attempt(self, _request: httpx.Request) -> None:
+        self._progress = replace(self._progress, attempts=self._progress.attempts + 1)
+
+    def _publish(self, received: dict[Location, ArchiveResult], periods: tuple[Period, ...]) -> int:
+        with self.publication:
+            for location, result in received.items():
                 self.cache.save(location, ENDPOINT, result)
-                partial |= result.status != "complete"
-        if partial:
-            return preview(self.cache, Scope(self.cache.dataset, batch.cells, (batch.period,))).cached
-        return batch.days
+        if any(result.status != "complete" for result in received.values()):
+            return preview(
+                self.cache, Scope(self.cache.dataset, tuple(p.location_id for p in received), periods)
+            ).cached
+        return sum(len(result.rows) for result in received.values())
 
 
 def contained(current: Plan, approved: Plan) -> bool:

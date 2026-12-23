@@ -114,3 +114,114 @@ def test_competing_writer_and_no_expansion(tmp_path, monkeypatch) -> None:
     assert "exceed" in str(jobs.status()["message"])
     assert not contained(smaller, Plan(scope, 1, 1, (Batch(scope.cells, Period(FIRST.end, FIRST.end)),)))
     jobs.close()
+
+
+def test_restart_after_file_replacement_before_progress(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    calls = []
+
+    def handler(request):
+        if not calls:
+            first.pause()
+        calls.append(request.url.params["start_date"])
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    first = Jobs(cache, Lock())
+    before = first.journal.save
+
+    def stop_after_replace(progress):
+        if not progress.written:
+            before(progress)
+
+    monkeypatch.setattr(first.journal, "save", stop_after_replace)
+    first.start(preview(cache, scope))
+    first.wait()
+    jobs = Jobs(cache, Lock())
+    assert jobs.status()["state"] == "paused"
+    assert (jobs.status()["written"], jobs.status()["remaining"]) == (2, 2)
+    assert calls == ["2025-01-01"]
+    jobs.resume()
+    jobs.wait()
+    assert calls == ["2025-01-01", "2025-02-01"]
+    assert Jobs(cache, Lock()).status()["state"] == "complete"
+
+
+def test_recovery_refuses_new_gaps(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    jobs = Jobs(cache, Lock())
+
+    def handler(request):
+        jobs.pause()
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    jobs.start(preview(cache, scope))
+    jobs.wait()
+    for path in cache.directory.glob("*.parquet"):
+        path.unlink()
+    after = Jobs(cache, Lock())
+    assert after.status()["state"] == "invalid"
+    with pytest.raises(ValueError, match=r"."):
+        after.resume()
+
+
+@pytest.mark.parametrize("change", ["version", "revision", "cleared"])
+def test_restart_cannot_revive_obsolete_scope(tmp_path, monkeypatch, change) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    jobs = Jobs(cache, Lock())
+
+    def handler(request):
+        jobs.pause()
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    jobs.start(preview(cache, scope))
+    jobs.wait()
+    if change == "revision":
+        marker = cache.directory / "grid-archive.json"
+        marker.write_text(marker.read_text().replace("2026-12-17", "changed"))
+    elif change == "version":
+        path = jobs.journal.plan
+        path.write_text(path.read_text().replace('"version":1', '"version":2'))
+    else:
+        cache.directory.rename(tmp_path / "cleared")
+    other = Jobs(cache, Lock())
+    assert other.status()["state"] == ("idle" if change == "cleared" else "invalid")
+    with pytest.raises(ValueError, match=r"."):
+        other.resume()
+    other.discard()
+    assert Jobs(cache, Lock()).status()["state"] == "idle"
+
+
+def test_recover_after_bounded_transient_failure(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if len(calls) in {1, 2, 3}:
+            return httpx.Response(503)
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    jobs = Jobs(cache, Lock())
+    jobs.start(preview(cache, scope))
+    jobs.wait()
+    assert (jobs.status()["state"], jobs.status()["attempts"], jobs.status()["retries"]) == ("failed", 3, 2)
+    restored = Jobs(cache, Lock())
+    assert (restored.status()["state"], restored.status()["retries"]) == ("paused", 2)
+    restored.resume()
+    restored.wait()
+    assert (restored.status()["state"], restored.status()["written"], restored.status()["attempts"]) == (
+        "complete",
+        4,
+        5,
+    )
+    assert preview(cache, scope).missing == 0
+    restored.discard()
+    assert preview(cache, scope).missing == 0

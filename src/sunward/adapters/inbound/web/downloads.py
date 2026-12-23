@@ -61,6 +61,14 @@ def _controls(jobs: Jobs) -> APIRouter:
     def status() -> dict[str, object]:
         return jobs.status()
 
+    @router.post("/discard")
+    def discard() -> dict[str, object]:
+        try:
+            jobs.discard()
+        except (ValueError, OSError) as exc:
+            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return jobs.status()
+
     @router.post("/pause")
     def pause() -> dict[str, object]:
         jobs.pause()

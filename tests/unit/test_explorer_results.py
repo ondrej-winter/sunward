@@ -601,6 +601,7 @@ def test_controlled_download_during_new_query(study, monkeypatch) -> None:
                 await asyncio.sleep(0.01)
             assert (await client.get(base + "/status")).json()["state"] == "complete"
             assert (await client.post(base + "/resume")).is_error
+            assert (await client.post(base + "/discard")).json()["state"] == "idle"
             assert (await client.get(query)).json()["rows"][0]["days"] == date(2025, 1, 31).day
             assert (await client.get("/api/results?month=2")).json()["rows"][0]["value"] is None
 

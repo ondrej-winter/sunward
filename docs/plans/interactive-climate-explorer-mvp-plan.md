@@ -498,6 +498,12 @@ restart reconciliation and recovery controls.
     retry a failed batch. Compare unique keys, values, units, provenance
     and request logs against a clean run. Confirm December is unchanged.
 
+**T18 interim evidence · December 23.** The 75 focused cases include a lost
+checkpoint after file replacement, retry counters, changed markers and
+cleared files. Chromium displayed pending work without starting it and
+required explicit resume. The full below-HTTP controlled rehearsal is in
+progress. Keep this checkpoint open until the clean run comparison finishes.
+
 **CP4 · T15–T18**
 
 - [ ] `CP4` — With retrieval enabled repeat AC1, AC10–AC13 and the two

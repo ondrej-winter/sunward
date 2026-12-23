@@ -57,3 +57,23 @@ if(process.env.SUNWARD_STUDY){
     expect(opens).toEqual(['3166848'])
   })
 }
+
+test('show interrupted progress on launch and require explicit resume',async ({page})=>{
+  let state='paused'
+  const actions:string[]=[]
+  await page.route('**/api/downloads/**',route=>{
+    const action=new URL(route.request().url()).pathname.split('/').pop()!
+    if(action!=='status')actions.push(action)
+    if(action==='resume')state='complete'
+    if(action==='discard')state='idle'
+    return route.fulfill({json:{id:'interrupted',state,total:62,written:state==='paused'?31:62,remaining:state==='paused'?31:0,queued:0,active:0,failed:0,attempts:1,retries:0,periods:[],cells:1}})
+  })
+  await page.goto('/')
+  await expect(page.getByText('Weather download · paused')).toBeVisible()
+  expect(actions).toEqual([])
+  await page.getByRole('button',{name:'Resume download'}).click()
+  await expect(page.getByText('Weather download · complete')).toBeVisible()
+  await page.getByRole('button',{name:'Dismiss progress'}).click()
+  await expect(page.getByText(/Weather download ·/)).not.toBeVisible()
+  expect(actions).toEqual(['resume','discard'])
+})

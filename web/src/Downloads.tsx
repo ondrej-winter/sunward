@@ -93,6 +93,12 @@ interface Progress {
   failed:number
   queued:number
   active:number
+  attempts:number
+  retries:number
+  cells?:number
+  dataset?:string
+  revision?:string
+  periods?:{start:string,end:string}[]
 }
 
 export function Transfer({refresh}:{refresh:()=>void}){
@@ -127,7 +133,13 @@ export function Transfer({refresh}:{refresh:()=>void}){
     {job && job.state!=='idle' && <section aria-label="Weather transfer" className="downloads">
       <strong>Weather download · {job.state}</strong>
       <p aria-live="polite">{format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued · {format(job.active)} in progress · {format(job.failed)} failed · {format(job.remaining)} remaining</p>
+      {job.periods && <details><summary>{job.cells} cells · {job.attempts} attempts including {job.retries} retries</summary>
+        <small>{job.dataset} · {job.revision}</small>
+        {job.periods.map(p=><small key={p.start}>{p.start} – {p.end} UTC</small>)}
+      </details>}
       <progress max={Math.max(1,job.total)} value={job.written}/>
+      {job.state==='paused' && <p>Resume checks published observations first. Only the remaining approved days will be requested.</p>}
+      {!['queued','active'].includes(job.state) && <button disabled={busy} onClick={()=>act('discard')}>{job.state==='complete'?'Dismiss progress':'Forget download and keep cached days'}</button>}
       {job.message && <p role="alert">Weather archive · {job.message}</p>}
       {['queued','active'].includes(job.state) && <button disabled={busy} onClick={()=>act('pause')}>Pause after this batch</button>}
       {['paused','failed'].includes(job.state) && <button disabled={busy} onClick={()=>act('resume')}>{job.state==='paused'?'Resume download':'Retry weather'}</button>}
