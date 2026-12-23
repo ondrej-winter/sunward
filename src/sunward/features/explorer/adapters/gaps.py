@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import date, timedelta
 from itertools import batched
 from typing import TYPE_CHECKING
 
@@ -17,12 +18,12 @@ from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION, ranges
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from datetime import date
 
     from sunward.features.climate.adapters.cache import ParquetCache
 
 _GRID = {"source": ENDPOINT, "grid": IFS_GRID, "archive_revision": REVISION}
 MONTH_DAYS = 31
+_TILE_LENGTH = timedelta(days=366)
 _SCAN_SIZE = 512
 _COMPLETE = " AND ".join(f"{key} IS NOT NULL" for key in UNITS)
 
@@ -159,6 +160,11 @@ def load_checked(
 def _missing(cache: ParquetCache, keys: tuple[str, ...], days: set[date]) -> dict[Period, list[str]]:
     groups: dict[Period, list[str]] = defaultdict(list)
     all_gaps = ranges(days)
+    # Anchor the CLI's 366-day tile limit to the requested dates. The same
+    # cut points still apply if a partial response shortens a gap on resume.
+    cuts = [
+        start + step * _TILE_LENGTH for start, end in all_gaps for step in range(1, (end - start) // _TILE_LENGTH + 1)
+    ]
     with duckdb.connect(config={"threads": 2}) as db:
         for chunk in batched(keys, _SCAN_SIZE, strict=False):
             locations = [point(key) for key in chunk]
@@ -175,7 +181,12 @@ def _missing(cache: ParquetCache, keys: tuple[str, ...], days: set[date]) -> dic
             for key in chunk:
                 gaps = ranges(days.difference(complete[key])) if key in complete else all_gaps
                 for start, end in gaps:
-                    groups[Period(start, end)].append(key)
+                    first = start
+                    for cut in cuts:
+                        if first < cut <= end:
+                            groups[Period(first, cut - timedelta(days=1))].append(key)
+                            first = cut
+                    groups[Period(first, end)].append(key)
     return groups
 
 

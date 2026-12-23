@@ -105,3 +105,23 @@ def test_unknown_cost_or_broader_actions_need_confirmation(tmp_path, monkeypatch
         assert not preview(cache, replace(scope, **change)).automatic()
     monkeypatch.setattr(Plan, "summary", lambda _s: {"bytes": None, "seconds": None})
     assert not preview(cache, scope).automatic()
+
+
+def test_multi_year_stay_keeps_grid_requests_bounded_across_resume(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    full = Period(date(2023, 12, 31), date(2025, 1, 1))
+    scope = Scope(cache.dataset, (CELL.cell_id,), (full,), town="3166848", target=CELL.cell_id)
+    plan = preview(cache, scope)
+    assert [batch.period.days for batch in plan.batches] == [366, 2]
+    assert plan.missing == full.days
+    assert not plan.automatic()
+    assert plan.summary()["bytes"] is None
+    assert plan.summary()["seconds"] is None
+    assert tuple(day for batch in plan.batches for day in batch.period.dates()) == tuple(full.dates())
+    rows: dict[date, dict[str, float | None]] = {full.start: dict.fromkeys(UNITS, 0.0)}
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+        cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], 1))
+    remaining = preview(cache, scope).batches
+    assert [batch.period.days for batch in remaining] == [365, 2]
+    assert remaining[1] == plan.batches[1]
