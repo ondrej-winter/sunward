@@ -6,7 +6,7 @@ the evidence on a map, or the CLI for imports and offline reports. Both
 use the same cached ECMWF IFS observations from 2017 onwards.
 
 See the [interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md),
-[implementation and checks](docs/plans/interactive-climate-explorer-mvp-plan.md)
+[acceptance record](docs/specs/interactive-climate-explorer-mvp-spec.md#acceptance-record)
 and [earlier ERA5 pilot](docs/specs/european-climate-explorer-spec.md).
 The [full product](docs/specs/interactive-climate-explorer-full-spec.md)
 is a separate proposal.
@@ -102,7 +102,7 @@ download**. Narrow the area and dates first. **Check search coverage**
 covers the applied area and reference, even if a name filters the list.
 Each request covers up to 20 cells and 366 days. Check the estimated
 transfer and time or decline and keep browsing.
-[The cost check](docs/plans/interactive-climate-explorer-mvp-plan.md#t17--measure-before-enabling-automatic-retrieval)
+[The cost check](docs/specs/interactive-climate-explorer-mvp-spec.md#automatic-retrieval-cost)
 used one live cell-month. Larger estimates are approximate.
 
 **Pause after this batch** keeps published days. On restart, interrupted

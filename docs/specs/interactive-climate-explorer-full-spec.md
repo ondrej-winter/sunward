@@ -8,7 +8,9 @@ historical reliability and decide where and when to stay.
 
 The owner agreed to this direction in the December 22 interview. C includes
 the [B MVP](interactive-climate-explorer-mvp-spec.md) (SUNWARD-SPEC-003,
-draft 1) and the requirements below. B remains independently deliverable.
+accepted revision 1) and the requirements below. The
+[MVP acceptance record](interactive-climate-explorer-mvp-spec.md#acceptance-record)
+provides the baseline for AC1.
 This document defines the full product target. Candidate data sources and
 the proposals at the end remain subject to review.
 

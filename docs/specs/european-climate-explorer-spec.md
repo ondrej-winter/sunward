@@ -21,8 +21,9 @@ and ten-year windows are follow-on work. Prague as a reference, gloomy streaks,
 year-to-year reliability, SARAH-3, station checks and an interactive map are also
 outside the pilot scope.
 
-The [implementation plan](../plans/european-climate-explorer-plan.md) records
-the pilot closeout and tracks the follow-on work.
+See the [pilot closeout](#pilot-closeout-evidence) for the local checks and
+the [follow-on proposal](european-climate-explorer-follow-on.md) for the
+subsequent IFS workflow and historical comparisons.
 
 The repository will contain the Compose configuration and Python CLI. The
 operator handles Ubuntu provisioning, deployment and archive synchronization.
@@ -224,3 +225,28 @@ CSV export had complete coverage for all 31 days. Nice and Sanremo each had
 The [Open-Meteo Historical Weather API documentation](https://open-meteo.com/en/docs/historical-weather-api)
 describes the daily variables and response format. The Sanremo diagnostic
 verifies what the configured deployment actually returns.
+
+## Pilot closeout evidence
+
+On 2026-12-16, a fresh local checkout passed the
+bootstrap Compose config check with v5.8.1 and the documented example
+environment. A fresh Python 3.13 environment synced from the lock file
+using the local uv package cache. The installed CLI help and version,
+README synthetic import, offline comparison and export passed.
+
+| Pilot check | Observed evidence |
+| --- | --- |
+| AC1 | Compose profile rendered with the documented existing serving and writable staging bind mounts. |
+| AC2 | CLI tests checked the import host, path, exact query and invalid input handling. Import requires the endpoint, and the synthetic offline comparison passed with the endpoint unset. |
+| AC3 | Diagnostic fixtures distinguished transport, HTTP, response, unit and coverage failures. Invalid units left the affected comparison input unavailable unless a validated observation was already cached. |
+| AC4 | Cache tests checked retry and interruption behavior, exact persisted provenance, non-destructive refresh over nulls, conflict rejection, and comparison and export equality after recovery and an equivalent rerun. |
+| AC5 | Git ignored sample `.om`, Parquet and dotenv paths. The two credential-free examples and version pin were tracked. There were no tracked `.om` or Parquet files. |
+| AC6 | Offline tests checked 366-, 29- and two-day intervals, the shortlist boundary, reference and output parity with the endpoint unset. |
+| AC7 | Boundary tests isolated every threshold and zero-daylight behavior, asserted every count and temperature average, and verified partial and unavailable results and an offline threshold override. |
+| AC8 | The complete A/B/C results and the incomplete C fixture matched the expected rankings under all three choices. |
+| AC9 | The report and CSV preserved both identities and requested coordinates for a shared cell and showed ERA5 estimate attribution. |
+| AC10 | The clean-checkout workflow passed locally. Replaying the Mac cache offline reproduced the December scores of 22, 22 and 13 sunny days and complete coverage in the report and export. See [live archive verification](#live-archive-verification) for the diagnostic, import and acceptance evidence. |
+
+Ruff format and lint, ty, five import contracts, 73 tests at 100% measured
+branch coverage and `git diff --check` passed. The focused archive CLI and
+failure suite passed all 69 cases.

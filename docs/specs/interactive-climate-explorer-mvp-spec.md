@@ -11,7 +11,8 @@ The owner confirmed the MVP scope and decisions P1–P4 on December 22.
 This revision supersedes draft 1. The review clarified how to choose the
 best month, compare years with a reference and handle incomplete evidence.
 [C · Full product](interactive-climate-explorer-full-spec.md) extends B.
-Acceptance covers the requirements. Browser delivery remains unverified.
+The [acceptance record](#acceptance-record) documents browser and offline
+verification completed on December 23, 2026.
 
 ## A December search
 
@@ -291,7 +292,7 @@ Retain the source and catalogue identities needed to detect changes.
 Reopening restores the query and discloses data changes or unavailable
 inputs. Allow edits and removal. Clearing weather preserves personal work.
 
-**AC10 → R3, R9, R10, R13.** Replay the [December study](../plans/european-climate-explorer-plan.md#december-reliability-x2)
+**AC10 → R3, R9, R10, R13.** Replay the [December study](european-climate-explorer-follow-on.md#december-reliability-x2)
 with a weather request counter. Start without mandatory filters or
 preferences. Use the December 16, 2026 GeoNames Europe inputs, excluding
 FR and ES, the study's 25 km cutoff and IFS dataset
@@ -394,3 +395,96 @@ B covers personal historical research on the Mac. Forecasting, a public
 multi-user service and a preloaded Europe-wide weather archive are outside
 scope. The existing CLI remains usable independently. Advanced scoring,
 geography, sources, investigation and collections belong to C.
+
+## Acceptance record
+
+The following results cover revision 1 on December 22–23, 2026.
+See [Verify the explorer](../../README.md#verify-the-explorer) to repeat
+the checks.
+
+- **Clean build.** At `d961a7d`, a fresh offline install from locked caches
+  passed CLI startup, UI formatting, type checks, two unit tests, the
+  production build and eight isolated Chromium tests. `make quality` passed
+  201 tests with 95.99% coverage and all five import contracts. The build
+  warned about a large JavaScript chunk and Lucide directives. The optional
+  `fsevents` script remained disabled.
+- **Mac and browser.** Safari showed Sanremo with 31/31 days. The local
+  server restarted on the same port after Control-C. All 20 full-catalogue Chromium tests
+  passed at `f854db8`. With both hosts blocked in Chromium 161, reloading
+  restored the saved search, selected town, first rank and 5,909 eligible
+  towns alongside the map outage notice. A separate empty-cache launch
+  showed 279 missing Sanremo dates, no ranks and an idle queue.
+- **Offline replay.** All seven December checks passed at `d961a7d` in
+  99.42 s with the pinned GeoNames files. The transport counter detected
+  a deliberate test request and recorded zero attempts during replay.
+  The initial API measurement took 8.037 s cold and 9 ms warm for a
+  6,044-byte first page. During recovery it took 15.32 s cold and 12 ms warm.
+
+The table distinguishes checks of the running browser app from controlled
+data cases in the [Python suite](../../tests/unit/). The [browser suite](../../web/e2e/)
+runs against assets served by Python. The [December replay](../../tests/replay_december.py)
+checks the CLI and the API with archive traffic trapped at the transport.
+The [January rehearsal](../../tests/recover_january.py) substitutes decoded
+observations before publishing real Parquet files in temporary copies.
+
+| Check | Evidence |
+| --- | --- |
+| AC1 | Safari cold launch, stop and relaunch. Live Chromium map requests and visible attribution. Isolated browser tests block each service separately and retry it. |
+| AC2 | GeoNames input hashes and all 78,639 ID, cell and status combinations matched. Fixture cases cover duplicate names, islands and a retained cross-border cell. Chromium changes defaults separately from applied geography. |
+| AC3 | Calendar and API fixtures check both windows, winter, recurring boundaries, leap days and no complete stay. Chromium previews and applies UTC dates. |
+| AC4 | Daily fixtures check exact sunshine, high and rain boundaries, same-day conjunctions and independent missing inputs. Browser editor adds a fourth condition. |
+| AC5 | Controlled series checks all statistics, tied years, p90 of 4.2 and partial coverage. Browser shows 4/9, annual values and population deviation. |
+| AC6 | The cross-year fixture yields two gloomy days continuously and one per month. Missing sunshine removes that occurrence. Zero daylight retains the run. |
+| AC7 | Controlled scoring tests check mandatory precedence, weight reversal, tied ranks and unknown preferences. Browser shows near misses and rule contributions. |
+| AC8 | Browser tests exercise automatic and forced layers, explicit bounds, Sanremo and Seborga. Controlled verification conflicts withhold only the affected town. |
+| AC9 | Controlled list, detail, map and rule comparisons return −15 mm, then +15 mm with swapped roles. Losing the reference preserves the absolute 40 mm. |
+| AC10 | Original CLI export agrees on 60,802 window and cell keys. Both windows have 30,284 ranked cells and 117 gaps. Reweighting and restarting cause zero weather attempts. |
+| AC11 | See the [live measurement](#automatic-retrieval-cost) and [controlled recovery](#controlled-january-recovery). Browser tests cover decline, pause on relaunch and a complete HTTP retry through the simulated archive. |
+| AC12 | Chromium saves, restores and edits personal work across changed defaults and mixed comparison methods. Isolated storage tests clear weather, reload saved records and check removal. |
+| AC13 | Real study totals agree for both windows and methods, including all 2,148 towns sharing first rank under the nine-year means rule. Browser restores the 5,909 eligible towns. |
+| AC14 | Matched-year fixtures switch each comparison independently and check gaps, strict equality and unknown mandatory evidence. Chromium changes reference and inspects paired wins. |
+| AC15 | Controlled list and map tests compare 100/0 with 75/75 and retain both tied months. Partial and alternating failures are tested independently. Chromium restores the unresolved January tie and the December winner. |
+
+### Map verification
+
+On December 23, macOS Chromium 161 loaded a live OpenStreetMap raster tile
+with HTTP 200, the loopback Referer, default browser identity and normal
+caching. Attribution was visible at 390 and 1,280 px. The production build
+bundled the MapLibre worker locally. The [provider settings](../../web/public/map.json)
+hold the tile template and credit.
+
+Automatic layers showed regions below zoom 6, cell centres from 6 to below
+9 and towns from 9. At zoom 10 the coastal view showed 34 towns on 11 cells.
+Sanremo and Seborga shared a 1.22-day mean at 2.032 and 5.242 km from their
+cell centre. Only Sanremo had independent verification. A simulated tile
+outage preserved the comparison and retry restored the map.
+
+### Automatic retrieval cost
+
+On December 23, one explicitly started request to
+`https://meteo.tuks.cz/v1/archive` for `ecmwf_ifs:o1280:656:57` over
+January 1–31, 2025 returned HTTP 200 in 0.290 s. The deflate body was
+3,473 bytes on the wire and 19,083 bytes decoded. All 31 days were stored
+in a temporary dataset in 0.317 s. This single sample fell within the
+estimate of 1,395–4,100 bytes and 0.1–2.5 s.
+
+The measured cost supported enabling P4 for one contiguous gap in the
+opened cell, including reference needs. Multiple requests or uncertain
+cost still require explicit start. Controlled tests confirmed that a
+second town sharing the cell reused all 31 days.
+
+### Controlled January recovery
+
+The 25 min 31 s rehearsal on December 23 used temporary copies and simulated
+January data. No bulk requests went to Tuks. With 31 days already present,
+8,481,848 missing cell-days required 13,688 batches. After a pause, worker
+reconstruction, three simulated HTTP 503 failures and explicit resume,
+each request succeeded as many times as in the uninterrupted run.
+Each copy had 16,963,758 unique cell and UTC date pairs across both months.
+Two-way comparisons found no differences in values, units or provenance.
+All December rows were preserved.
+
+At `d961a7d` the planner independently reproduced the approved batches and
+found zero gaps on the recovered copy in 20.59 s. Focused tests covered a
+lost checkpoint after file replacement, retry limits, changed source
+markers, cleared files and duplicate dates across different unit metadata.

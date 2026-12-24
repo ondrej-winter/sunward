@@ -6,8 +6,33 @@ Extend the [accepted pilot](european-climate-explorer-spec.md) to historical
 shortlist comparisons against Sanremo and discovery for selected areas.
 Use the existing Tuks archive and add town observations, native cells, or
 dates when a comparison needs them. A Europe-wide scan is a separate
-follow-on. The [implementation plan](../plans/european-climate-explorer-plan.md)
-records the current workflow and rollout evidence.
+follow-on. Reuse the same endpoint, dataset and archive revision for
+[on-demand imports](../../README.md#import-and-compare-ecmwf-ifs-from-2017).
+If newer IFS files are needed, the operator can
+[refresh the Ubuntu archive](../../open_meteo_deployment/README.md)
+before importing the requested dates.
+
+## Follow-on status
+
+As of 2026-12-24 the active workflow uses IFS. The earlier ERA5 archive
+and full-grid checks are [historical work](#era5-verification-limits).
+They do not gate on-demand IFS comparisons.
+
+- **X1 · Prague.** The [sample](../../examples/ifs-europe-sample.csv)
+  includes Prague (GeoNames `3067696`) and Sanremo (`3167777`).
+  `compare-history --reference-id` and the [interactive MVP](interactive-climate-explorer-mvp-spec.md#explore-and-compare)
+  support one selected reference. Verification of each town as the
+  reference in the report and export remains open. Simultaneous references
+  are proposed in [C, R8](interactive-climate-explorer-full-spec.md#compare-and-investigate).
+- **X2 · Reliability.** The [December replay](#december-reliability-x2)
+  verified both historical windows. [CLI tests](../../tests/unit/test_history_cli.py)
+  cover calendar boundaries.
+- **X3 · SARAH-3 and station checks.** Before comparing sources, define
+  compatible variables, dates, locations, station selection and usage
+  rights. Compare coverage and disagreement over the overlap and record
+  how well each sample represents the town. See [C, R6–R7](interactive-climate-explorer-full-spec.md#broader-evidence).
+- **X4 · Interactive map.** The [MVP passed acceptance](interactive-climate-explorer-mvp-spec.md#acceptance-record).
+  The [full explorer](interactive-climate-explorer-full-spec.md) remains a draft.
 
 ## Historical comparison
 
@@ -99,6 +124,23 @@ January. Confirm the month and winter boundaries and independent coverage.
 **X2-AC3** Replay the filtered European December cache offline, reconcile
 the means with the historical export and compare both windows to Sanremo.
 
+### December reliability (X2)
+
+The December study excludes towns in France and Spain, including their
+islands, before selecting cells. It retains cross-border cells reached
+by eligible towns. The study covers 77,099 towns in 30,401 IFS cells.
+The 2017–2025 cache holds 8,481,879 daily observations. Run the
+[offline comparison](../../README.md#compare-year-to-year-reliability-offline)
+to compare the two windows using the
+[X2 rules](#year-to-year-reliability).
+
+On 2026-12-22 both windows reproduced the earlier pleasant-day means and
+coverage across 60,802 results. An independent pass over the daily rows
+confirmed each yearly count and longest gloomy spell. In each window
+30,284 cells qualified for a pleasant-day rank. The other 117 had days
+with zero daylight. All 30,401 cells had complete sunshine observations
+for measuring gloomy spells.
+
 ## Archive feasibility
 
 The selected Open-Meteo API model is `ecmwf_ifs`. The Tuks image at
@@ -161,6 +203,13 @@ hourly direct radiation matched, and derived direct normal irradiance
 and sunshine duration differed. This spot check establishes a difference
 in the derived values. Use the same endpoint and revision throughout
 each comparison and town verification.
+
+Controlled IFS tests rejected a second source even for disjoint dates,
+recovered transient failures and retried exhausted tiles on resume.
+The CLI reported progress on stderr while preserving the JSON summary
+on stdout. A local rehearsal with stored daily values and synthetic
+hourly temperatures reproduced the 780 rows. The live checks above
+used observations from Tuks.
 
 ## Earlier ERA5 feasibility evidence
 
@@ -245,13 +294,68 @@ fields and the previous year for temperature.
 | 2024-02-29 | `chunk_942.om` | `chunk_941.om` |
 | 2025-12-31 | `chunk_973.om` | `chunk_974.om` |
 
-Use the explicit allowlist with the enclosing `--year 2015-2026` filter.
-Require all six fields with matching units and complete
-coverage at each diagnostic date. Compare the December 2025 results and
-returned cell against the accepted pilot. Record actual bytes transferred,
-peak staging space, and results from an equivalent rerun. Check free space
-on the actual archive filesystem before the sample. Source compatibility
-and the measured regional budget remain open.
+The sample specified an explicit allowlist within the `--year 2015-2026`
+filter. The [historical run](#historical-era5-shortlist) checked the
+endpoint. Regional transfer bytes, peak staging space and available
+space on the archive filesystem remained unverified.
+
+### Historical ERA5 shortlist
+
+On 2026-12-16 the owner chose a ten-year European archive first, with
+five-, ten- and twenty-year windows ending in 2025. The twenty-year
+extension was deferred. The Tuks checkout at `8e6edb8` configured the
+pinned image above. Sanremo returned all six fields with the expected
+units and UTC dates for the compatibility sample and 2019-01-15.
+The December 2026 freshness probe found complete data for December 1–9
+and incomplete coverage for December 10–16.
+
+Yearly imports from `https://meteo.tuks.cz/v1/archive` populated
+`era5-europe-2016-2025`. Controlled overlapping and single imports
+agreed across 62 dates spanning New Year and leap day.
+
+The Sanremo 2016 request wrote 366 fully covered days in 0.855 s and
+14,341 Parquet bytes. The overlapping 2016-12-25 through 2017-01-03
+request returned all 10 dates in 0.281 s. The ten calendar-year imports
+for all three cities took 25.11 s in total. The resulting 241,173 bytes
+of Parquet contain 10,959 unique location/date keys, 3,653 per location,
+with all six fields finite and expected units on every row. The three
+stable returned cells were Sanremo `43.75,7.75`, Nice `43.75,7.25`
+and Genoa `44.50,9.00`.
+
+The 2025 pilot replay matched all 30 December metrics, coverage counts
+and sunny-day ranks. Controlled comparisons included a partial season,
+a cross-year winter and tied ranks.
+
+The verified 2016–2025 cache produced byte-identical console and CSV
+output on two offline runs. The CSV had 780 data rows for both windows.
+An independent count from the daily Parquet values agreed with all 78
+sunny-day averages. Every applicable monthly metric had 10 or 5 complete
+months. Winter metrics used 9 or 4 complete winters under the agreed
+January-year convention. The 10-year winter means were 74 sunny days
+in Sanremo, 73 in Nice and 56.67 in Genoa. The 5-year means were 74.5
+in Sanremo, 75.25 in Nice and 57.5 in Genoa. A subsequent replay matched
+all 780 rows on the original columns after the report added missing-date,
+missing-input and zero-daylight counts. The expanded CSV SHA-256 was
+`77409e004634a2155662bb5e4ae9056caf5562f18047d7fc802f09595f9b79c5`.
+
+### ERA5 verification limits
+
+These checks were retired on 2026-12-24 after the switch to IFS.
+The earlier results cover specific samples and local fixtures.
+
+- **H1A, H1A-V1.** Local fixtures covered the 22-file sample, 234-file
+  inventory, interrupted staging and equivalent reruns. Direct checks of
+  the installed ERA5 size, mount and host inventory remained outstanding.
+- **G1, G1-AC1, G1-V1.** The [coastal](#full-year-tile-benchmark) and
+  [European](#representative-european-sample) samples tested agreement
+  between town and cell requests. A full scan still needed agreed bounds,
+  island and coastal eligibility, matching tolerances and a resource budget.
+- **G2, G2-V1.** A 21-cell fixture recovered an interrupted second batch
+  without duplicate dates. A complete live scan with coverage, rankings,
+  failed tiles and resource measurements was never verified.
+- **G3, G3-V1, GC1-V1.** The [bounded shortlist](#era5-grid-and-town-results)
+  replayed offline. Final selection rules and an end-to-end check of the
+  full region remained open.
 
 ## Discovery feasibility
 
@@ -394,9 +498,32 @@ each, averaging 3.51 s including client processing and writes. Applying
 that mean to the full batch count gives about 17 hours. Both figures
 scale a single tile and do not measure full-run time or Ubuntu load.
 
+### Discovery traffic estimate
+
+Filtering the dated GeoNames Europe inputs by country code (`FR`, `ES`)
+leaves 77,099 towns in 30,401 IFS cells, saving 8,760 cells and 3,942
+requests over 2017–2025. The estimates use the two measured Tuks annual
+response sizes per cell-day and serial batches of up to 20 cells. They
+cover response bodies for an empty cache, before retries, request
+overhead, or individual town verification.
+[Tuks measurements](#self-hosted-ifs-discovery)
+
+| Scope | Full calendar years | Grid requests | Response traffic |
+| --- | --- | ---: | ---: |
+| GeoNames Europe excluding France and Spain | 2017–2025 | 13,689 | ~9.7 GB |
+| GeoNames Europe excluding France and Spain | 2021–2025 | 7,605 | ~5.4 GB |
+| Italy | 2017–2025 | 1,413 | ~1.0 GB |
+
+For a December ranking, import December 1–31 for each year. This uses
+the same number of grid requests. Trimming the two captured Tuks
+responses to December and recompressing them locally gives a rough
+2017–2025 estimate of 0.4–0.7 GB for the filtered Europe scope and
+40–70 MB for Italy.
+
 ### Local discovery capacity
 
-A local synthetic run covered the first scope at full size. The
+A local synthetic run covered GeoNames Europe within the archive bounds
+before the French and Spanish exclusions. The
 39,161-cell cache held 128,722,207 daily rows in 3.12 GB of Parquet.
 The resume scan found all completed 2025 cells in 3.46 s. Ranking
 the nine- and five-year windows took 157 s, used 3.15 GiB peak
@@ -540,6 +667,44 @@ responses and write about 17.3 GB of CSV if all such outputs were retained.
 These are sizing estimates for the unfiltered rectangle. The agreed
 eligible cell count, compressed cache footprint, Ubuntu service load
 and elapsed full-run budget still need evidence.
+
+### ERA5 grid and town results
+
+All 260 Sanremo metric rows in the Ligurian grid matched the historical
+town report on values and coverage. A 2025 rerun skipped all 20 cells.
+Batching writes per location cut median local replay time for 7,320
+observations from 9.40 s to 0.28 s. The live decade import fell from
+104.59 s to 11.12 s with byte-identical Parquet for all 20 cells.
+
+The bounded Tuks run verified distinct GeoNames IDs for Sanremo and
+Ospedaletti, each with 31/31 December 2025 days at the predicted cell
+`copernicus_era5:535:751`. The two towns shared rank 7 with 24.4 sunny
+days per December over 2016–2025 in the 20-cell ranking. Genoa was
+outside the tile and the export recorded its cell as unranked. Both rounds
+of offline verification produced byte-identical town and evidence CSVs.
+
+In the synthetic 1,000-cell trial, aggregating periods in DuckDB and
+reading 512 cells at a time reduced peak memory from 701 to 370 MiB and
+runtime from 5.02 to 3.72 s with identical reports.
+
+The revised ranking also completed a local synthetic run on the 12,645
+GeoNames Europe candidate cells. It processed 46,192,185 daily rows from
+445 MB of Parquet in 45.4 seconds, reached about 1.07 GiB peak process RSS,
+and wrote 3,287,700 CSV rows in an 847 MB file.
+Adding observation counts took the export to about 50 s and added
+19.7 MB. All original columns matched. The live Ligurian shortlist and
+evidence remained byte-identical.
+
+A separate scale trial joined the 99,896 in-bounds GeoNames Europe towns
+to a synthetic ranking of all 12,645 town-linked cells. The top-20 limit
+produced 71 provisional towns and the evidence covered all 99,896
+candidates. Two runs produced byte-identical CSVs. The first export took
+0.86 seconds. Peak process RSS across both runs was about 184 MiB, and the
+evidence CSV was 17.1 MB. This measures the local town join and export,
+with synthetic scores in place of historical ERA5 results.
+Using the full two-window ranking CSV from the synthetic benchmark, the
+town export took 9.7 seconds and reached about 217 MiB peak process RSS.
+All towns tied within the cutoff on synthetic scores.
 
 ### Representative European sample
 
