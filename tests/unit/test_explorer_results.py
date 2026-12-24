@@ -448,7 +448,7 @@ def test_rain_difference_across_views(study, monkeypatch, reference, candidate, 
     asyncio.run(verify())
 
 
-def test_workspace_http_and_cache_clear(study) -> None:
+def test_workspace_http_and_cache_clear(study, monkeypatch) -> None:
     cache = ParquetCache(study.cache, study.dataset)
     cell = IfsCell(656, 57)
     point = Location(cell.cell_id, "Sanremo", *cell.centre)
@@ -528,7 +528,17 @@ def test_workspace_http_and_cache_clear(study) -> None:
             failed = await client.put(url, json={"label": "Unsupported", "payload": newer})
             assert failed.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
             db = Workspace(study.workspace)
-            db.put("search", "trip", "Changed", newer)
+            # A second explorer upgrades the item just before this request reaches SQLite.
+            put = Workspace.put
+
+            def competing_write(workspace, kind, key, label, saved, *, can_replace=None):  # noqa: PLR0913 - match Workspace.put
+                put(db, "search", "trip", "Changed", newer)
+                put(workspace, kind, key, label, saved, can_replace=can_replace)
+
+            with monkeypatch.context() as patch:
+                patch.setattr(Workspace, "put", competing_write)
+                stale = await client.put(url, json={"label": "Old", "payload": data})
+            assert stale.status_code == HTTPStatus.CONFLICT
             assert (await client.get("/api/personal")).json()[0]["supported"] is False
             overwrite = await client.put(url, json={"label": "Old", "payload": data})
             assert overwrite.status_code == HTTPStatus.CONFLICT
@@ -761,5 +771,21 @@ def test_nonfinite_independent_evidence_cannot_extend_checked_dates(study) -> No
             key = (await client.get("/api/results")).json()["result"]
             detail = (await client.get(f"/api/details/{key}/3167777")).json()
             assert detail["check"]["dates"] == [["2025-12-01", "2025-12-01"], ["2025-12-03", "2025-12-03"]]
+
+    asyncio.run(verify())
+
+
+def test_invalid_cell_catalogue_does_not_disclose_local_paths(study) -> None:
+    cells = study.cache / "discovery-europe-no-fr-es-december" / "cells.csv"
+    cells.write_text("invalid")
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            response = await client.get("/api/results")
+            assert response.status_code == HTTPStatus.CONFLICT
+            assert str(study.cache) not in response.text
+            assert "catalogue" in response.json()["detail"].lower()
 
     asyncio.run(verify())

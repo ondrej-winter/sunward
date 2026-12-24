@@ -41,12 +41,12 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
     opened && !opened.automatic && opened.missing ? opened : undefined,
   )
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState<'' | 'checking' | 'starting'>('')
   const [controller] = useState(() => new AbortController())
   useEffect(() => () => controller.abort(), [controller])
   async function check(id: string) {
     setError('')
-    setPending(true)
+    setPending('checking')
     setEstimate(undefined)
     try {
       const data: Estimate = await request('/preview', 'POST', { result, town: id }, controller.signal)
@@ -54,12 +54,12 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
     } catch (e) {
       if (!controller.signal.aborted) setError(String(e))
     } finally {
-      setPending(false)
+      setPending('')
     }
   }
   async function start() {
     if (!estimate) return
-    setPending(true)
+    setPending('starting')
     setError('')
     try {
       await request('/start/' + estimate.token, 'POST')
@@ -68,7 +68,7 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
       setError(String(e))
       setEstimate(undefined)
     } finally {
-      setPending(false)
+      setPending('')
     }
   }
   async function decline() {
@@ -88,16 +88,19 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
       </small>
       {opened?.automatic && <p>Fetching one month of weather for the selected cell.</p>}
       <div className="inputs">
-        <button disabled={pending} onClick={() => check('')}>
+        <button disabled={!!pending} onClick={() => check('')}>
           <Download size={16} />
           Check search coverage
         </button>
         {town && (
-          <button disabled={pending} onClick={() => check(town)}>
+          <button disabled={!!pending} onClick={() => check(town)}>
             Check selected town
           </button>
         )}
-        {pending && <small aria-live="polite">Checking all six fields across the requested UTC days…</small>}
+        <small role="status">
+          {pending === 'checking' && 'Checking all six fields across the requested UTC days…'}
+          {pending === 'starting' && 'Starting the approved download…'}
+        </small>
       </div>
       {error && <p role="alert">{error}</p>}
       {estimate && (
@@ -140,11 +143,11 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
           )}
           <div className="inputs">
             {estimate.missing > 0 && (
-              <button disabled={pending} className="primary" onClick={start}>
+              <button disabled={!!pending} className="primary" onClick={start}>
                 Start download
               </button>
             )}
-            <button disabled={pending} onClick={decline}>
+            <button disabled={!!pending} onClick={decline}>
               {estimate.missing ? 'Decline download' : 'Close coverage'}
             </button>
           </div>
@@ -188,6 +191,8 @@ export function Transfer({ refresh }: { refresh: () => void }) {
       refresh()
   })
   useEffect(() => {
+    // Cancel older reads during a control request. Poll again even if its reply was lost.
+    if (busy) return
     let timer: number
     const controller = new AbortController()
     async function read() {
@@ -207,14 +212,15 @@ export function Transfer({ refresh }: { refresh: () => void }) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [])
+  }, [busy])
   async function act(action: string) {
     setError('')
     working(true)
     try {
       const next = await request('/' + action, 'POST')
+      setOffline(false)
       setJob(next)
-      if (next.state === 'complete') refresh()
+      if (next.state === 'complete' || next.written > (job?.written ?? 0)) refresh()
     } catch (e) {
       setError(String(e))
     } finally {
@@ -227,11 +233,14 @@ export function Transfer({ refresh }: { refresh: () => void }) {
       {offline && <p role="alert">Cannot read local download progress. Retrying…</p>}
       {job && job.state !== 'idle' && (
         <section aria-label="Weather transfer" className="downloads">
-          <strong>Weather download · {job.state}</strong>
-          <p aria-live="polite">
-            {format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued ·{' '}
-            {format(job.active)} in progress · {format(job.failed)} failed · {format(job.remaining)} remaining
-          </p>
+          <strong role="status">Weather download · {job.state}</strong>
+          {job.total > 0 && (
+            <p aria-live="polite">
+              {format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued ·{' '}
+              {format(job.active)} in progress · {format(job.failed)} failed · {format(job.remaining)}{' '}
+              remaining
+            </p>
+          )}
           {job.periods && (
             <details>
               <summary>
@@ -247,7 +256,9 @@ export function Transfer({ refresh }: { refresh: () => void }) {
               ))}
             </details>
           )}
-          <progress max={Math.max(1, job.total)} value={job.written} />
+          {job.total > 0 && (
+            <progress aria-label="Weather cell-days written" max={job.total} value={job.written} />
+          )}
           {job.state === 'paused' && (
             <p>
               Resume checks published observations first. Only the remaining approved days will be requested.
@@ -258,7 +269,7 @@ export function Transfer({ refresh }: { refresh: () => void }) {
               {job.state === 'complete' ? 'Dismiss progress' : 'Forget download and keep cached days'}
             </button>
           )}
-          {job.message && <p role="alert">Weather archive · {job.message}</p>}
+          {job.message && <p role="alert">{job.message}</p>}
           {['queued', 'active'].includes(job.state) && (
             <button disabled={busy} onClick={() => act('pause')}>
               Pause after this batch

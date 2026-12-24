@@ -111,6 +111,10 @@ retries per request. Use **Retry weather** after reconnecting. Resume
 rechecks coverage and skips completed work. If the source or scope changed,
 forget the stopped download and check coverage again. A competing CLI
 writer must finish before the explorer can take the same import lock.
+If another explorer has changed the checkpoint, restart to load its
+progress before resuming or forgetting a download. Published weather
+remains in the cache. A failed checkpoint can leave more days on disk
+than the last saved count shows.
 
 See [local diagnostics](#local-diagnostics) to check where a search spent
 time or what happened after a download started.
@@ -393,7 +397,7 @@ and redirection to see them.
 SUNWARD_DIAGNOSTICS=1 uv run sunward compare examples/pilot.csv --year 2024 --cache-dir .tmp/empty
 
 SUNWARD_DIAGNOSTICS=1 uv run sunward explore --no-browser 2>&1 |
-  jq --unbuffered -Rc 'fromjson? | select(.event == "sunward.download") | [.job_id, .operation, .outcome, .attempts, .retries, .remaining]'
+  jq --unbuffered -Rc 'fromjson? | select(.event == "sunward.download") | [.job_id, .operation, .outcome, .attempts, .retries, .remaining, .cause, .wait_ms]'
 ```
 
 - **Downloads**. Match the job ID across start, resume and recovery.
@@ -402,18 +406,29 @@ SUNWARD_DIAGNOSTICS=1 uv run sunward explore --no-browser 2>&1 |
   reset on resume. Written and remaining cell-days describe the whole
   job. Use the latest values. For `lock`, wait for the other writer.
   For `timeout` or `archive`, check connectivity and the archive response
-  before retrying. For `invalid` recovery, forget the stopped job and
-  preview again. Use the browser for live progress.
+  before retrying. For `publish` or `checkpoint`, check free space and
+  write permissions, then recheck coverage. An `invalid` recovery can
+  mean an unreadable journal (`checkpoint`) or incompatible cached data
+  (`coverage`). Check the dataset before forgetting the stopped job and
+  previewing again. Use the browser for live progress.
 - **Searches**. Run the explorer without the filter. On `sunward.http`
-  for `/api/results`, compare `elapsed_ms` through response headers with
-  `wait_ms` for the publication lock and `weather_ms` for a fresh scan.
+  for results and town details, compare `elapsed_ms` through response
+  headers with `wait_ms` for all publication lock acquisitions and
+  `weather_ms` for a fresh scan. Downloads report their own lock wait.
   Allow concurrent work to finish if waits dominate. Repeating the same
   search can reuse a snapshot (`hit`). A `rebuild` can still reuse weather.
   A `degraded` status check means coverage could not be verified. Check
-  the dataset binding and permissions before requesting weather.
+  the dataset binding and permissions before requesting weather. For
+  HTTP 409, refresh stale results on `conflict`. On `failed`, check the
+  named local dependency, such as `catalogue`, `binding` or `weather`.
 - **Commands**. Check `sunward.command` for outcome, known exit code
   and total archive request time in milliseconds. Consult the report
-  for incomplete locations. The explorer command ends at server exit.
+  for incomplete locations. For `import-grid`, compare `expected_cells`
+  with `complete_cells`, which includes `cached_cells` skipped at startup.
+  Interrupted counts cover finished tiles. Repeat the same import to
+  recheck any writes in the interrupted tile. On a `lock` conflict, wait
+  for the other writer. On `binding` rejection, check the dataset, model,
+  endpoint and archive revision. The explorer command ends at server exit.
 
 Sunward sends these records only to local stderr. It provides no storage,
 rotation or delivery guarantee. A blocked pipe can slow the process.
@@ -455,3 +470,7 @@ dependencies.
 `src/sunward/features` holds feature slices, each with its own domain,
 application use cases and ports, and adapters. Shared domain concepts and
 dependency wiring belong in `shared_kernel` and `bootstrap`, respectively.
+The [explorer download policy](src/sunward/features/explorer/domain/downloads.py)
+defines approved cell-days, automatic retrieval and resume limits. The
+explorer worker rechecks that policy under the climate cache's writer lock.
+Its journal records progress separately from the published Parquet files.

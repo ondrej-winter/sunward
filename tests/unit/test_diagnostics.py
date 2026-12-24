@@ -314,14 +314,19 @@ def test_paused_worker_and_untrusted_journal(tmp_path, monkeypatch, capsys) -> N
     for path in (jobs.journal.plan, jobs.journal.state):
         path.write_text(json.dumps(json.loads(path.read_text()) | {"id": PRIVATE}))
     assert Jobs(cache, Lock()).status()["state"] == "paused"
+    marker = cache.directory / "grid-archive.json"
+    marker.write_text(json.dumps(json.loads(marker.read_text()) | {"archive_revision": PRIVATE}))
+    assert Jobs(cache, Lock()).status()["state"] == "invalid"
     jobs.journal.plan.write_text(PRIVATE)
     assert Jobs(cache, Lock()).status()["state"] == "invalid"
-    paused, restored, invalid = events(capsys.readouterr().err)
+    paused, restored, incompatible, invalid = events(capsys.readouterr().err)
     assert (paused["outcome"], paused["written"], paused["remaining"]) == ("paused", 2, 2)
     assert restored["outcome"] == "paused"
     assert "job_id" not in restored
-    assert (invalid["outcome"], invalid["level"]) == ("invalid", "WARNING")
-    assert invalid.keys().isdisjoint({"job_id", "written", "remaining"})
+    assert (incompatible["cause"], invalid["cause"]) == ("coverage", "checkpoint")
+    for rejected in (incompatible, invalid):
+        assert (rejected["outcome"], rejected["level"]) == ("invalid", "WARNING")
+        assert rejected.keys().isdisjoint({"job_id", "written", "remaining"})
 
 
 def test_transport_recovery_still_reports_command_success(tmp_path, monkeypatch, capsys) -> None:
@@ -362,3 +367,120 @@ def test_unhandled_error_keeps_template_and_propagates(tmp_path, monkeypatch, ca
     (record,) = events(capsys.readouterr().err)
     assert (record["operation"], record["outcome"], record["level"]) == ("/api/results", "failed", "ERROR")
     assert "status" not in record
+
+
+def test_grid_resume_counts_and_preflight_conflicts(monkeypatch, tmp_path, capsys) -> None:
+    cache = ParquetCache(tmp_path, PRIVATE)
+    path = tmp_path / "cells.csv"
+    path.write_text(
+        f"location_id,name,latitude,longitude\n{CELL.cell_id},{PRIVATE},{CELL.centre[0]},{CELL.centre[1]}\n"
+    )
+    args = (
+        "import-grid",
+        str(path),
+        "--dataset",
+        PRIVATE,
+        "--cache-dir",
+        str(tmp_path),
+        "--model",
+        "ecmwf_ifs",
+        "--start",
+        "2025-01-01",
+        "--end",
+        "2025-01-02",
+        "--archive-revision",
+    )
+    replies = iter(["interrupt", "partial", "complete"])
+
+    def handler(request):
+        mode = next(replies)
+        if mode == "interrupt":
+            raise KeyboardInterrupt
+        payload = response(request)
+        if mode == "partial":
+            assert isinstance(payload["daily"], dict)
+            payload["daily"]["precipitation_sum"] = [0.0, None]
+        return httpx.Response(200, json=payload)
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    with cache.lock_import(), pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, *args, PRIVATE)
+    (busy,) = events(capsys.readouterr().err)
+    assert busy["exit_code"] == exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert (busy["outcome"], busy["cause"], busy["level"]) == ("conflict", "lock", "WARNING")
+    assert "expected_cells" not in busy
+    with pytest.raises(KeyboardInterrupt):
+        run_cli(monkeypatch, *args, PRIVATE)
+    (cancelled,) = events(capsys.readouterr().err)
+    assert (cancelled["outcome"], cancelled["expected_cells"], cancelled["complete_cells"]) == ("cancelled", 1, 0)
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, *args, "changed")
+    (rejected,) = events(capsys.readouterr().err)
+    assert (rejected["outcome"], rejected["cause"], rejected["attempts"]) == ("rejected", "binding", 0)
+    for code, cached, complete, attempts in [(1, 0, 0, 1), (0, 0, 1, 1), (0, 1, 1, 0)]:
+        assert run_cli(monkeypatch, *args, PRIVATE, "--progress") == code
+        output = capsys.readouterr()
+        summary = json.loads(output.out)
+        assert "tiles processed" in output.err
+        (record,) = events(output.err)
+        assert record["expected_cells"] == summary["expected_cells"] == 1
+        assert record["cached_cells"] == summary["skipped_cells"] == cached
+        assert record["complete_cells"] == summary["complete_cells"] == complete
+        assert record["attempts"] == attempts
+
+
+@pytest.mark.parametrize("stage", ["publish", "checkpoint"])
+def test_worker_local_write_failure_after_retry(tmp_path, monkeypatch, capsys, stage) -> None:
+    cache = ParquetCache(tmp_path, PRIVATE)
+    plan = preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST,)))
+    jobs = Jobs(cache, Lock())
+    replies = iter([503, 200])
+
+    def handler(request):
+        return httpx.Response(next(replies), json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    monkeypatch.setattr("sunward.features.climate.adapters.archive.sleep", lambda _: None)
+    if stage == "publish":
+        monkeypatch.setattr(cache, "save", Mock(side_effect=OSError(PRIVATE)))
+    else:
+        monkeypatch.setattr(jobs.journal, "save", Mock(side_effect=[None, OSError(PRIVATE)]))
+    jobs.start(plan)
+    jobs.wait()
+    status = jobs.status()
+    (worker,) = events(capsys.readouterr().err)
+    assert (worker["outcome"], worker["cause"], worker["level"]) == ("failed", stage, "ERROR")
+    assert worker["wait_ms"] >= 0
+    assert (worker["attempts"], worker["retries"]) == (status["attempts"], status["retries"]) == (2, 1)
+    assert worker["remaining"] == status["remaining"] == (FIRST.days if stage == "publish" else 0)
+
+
+def test_http_detail_timing_and_local_data_errors(tmp_path, monkeypatch, capsys) -> None:
+    study = two_towns(tmp_path)
+    marker = ParquetCache(study.cache, study.dataset).directory / "grid-archive.json"
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            key = (await client.get("/api/results")).json()["result"]
+            detail = f"/api/details/{key}/3167777"
+            assert (await client.get(detail)).is_success
+            monkeypatch.setattr(
+                "sunward.features.explorer.adapters.study.observe", Mock(side_effect=ValueError(PRIVATE))
+            )
+            assert (await client.get(detail)).status_code == HTTPStatus.CONFLICT
+            marker.write_text(PRIVATE)
+            assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
+            (study.cache / "discovery-europe-no-fr-es-december" / "cells.csv").unlink()
+            assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
+
+    asyncio.run(verify())
+    _, detail, weather, binding, catalogue = events(capsys.readouterr().err)
+    for record in (detail, weather):
+        assert record["wait_ms"] >= 0
+        assert record["weather_ms"] >= 0
+        assert "snapshot" not in record
+    assert detail["outcome"] == "success"
+    assert [r["cause"] for r in (weather, binding, catalogue)] == ["weather", "binding", "catalogue"]
+    assert {r["outcome"] for r in (weather, binding, catalogue)} == {"failed"}

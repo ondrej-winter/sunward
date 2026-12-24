@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from sunward.adapters.inbound.cli.report import ComparisonReport, HistoryReport, render_history_report, render_report
+from sunward.diagnostics import current, failure_stage
 from sunward.features.climate.adapters.analysis import RANKINGS, compare
 from sunward.features.climate.adapters.archive import (
     endpoint_url,
@@ -192,7 +193,8 @@ def _import(args: argparse.Namespace) -> int:
     cache = ParquetCache(args.cache_dir, args.dataset)
     revision = (args.archive_revision or "").strip()
     with cache.lock_import(), httpx.Client(timeout=httpx.Timeout(30, connect=5), follow_redirects=False) as client:
-        cache.bind_towns(str(endpoint), model=args.model, archive_revision=revision)
+        with failure_stage("binding"):
+            cache.bind_towns(str(endpoint), model=args.model, archive_revision=revision)
         fetch = partial(fetch_with_retries, client, endpoint, model=args.model)
         summary, complete = import_archives(cache, locations, period, fetch, str(endpoint))
     if args.model == IFS_MODEL:
@@ -218,9 +220,10 @@ def _import_grid(args: argparse.Namespace) -> int:
     cache = ParquetCache(args.cache_dir, args.dataset)
     endpoint = endpoint_url()
     revision = args.archive_revision.strip()
-    progress = partial(_write_grid_progress, period) if args.progress else None
+    progress = partial(_grid_progress, period, show=args.progress) if args.progress or current() else None
     with cache.lock_import(), httpx.Client(timeout=httpx.Timeout(30, connect=5), follow_redirects=False) as client:
-        cache.bind_grid(str(endpoint), revision, model=args.model)
+        with failure_stage("binding"):
+            cache.bind_grid(str(endpoint), revision, model=args.model)
         fetch = partial(fetch_grid_tile_with_retries, client, endpoint, model=args.model)
         summary, complete = import_grid(cache, cells, period, fetch, str(endpoint), progress=progress)
     if args.model == IFS_MODEL:
@@ -229,9 +232,13 @@ def _import_grid(args: argparse.Namespace) -> int:
     return int(not complete)
 
 
-def _write_grid_progress(period: Period, progress: GridImportProgress) -> None:
+def _grid_progress(period: Period, progress: GridImportProgress, *, show: bool) -> None:
+    if event := current():
+        event.expected_cells = progress.expected_cells
+        event.cached_cells = progress.cached_cells
+        event.complete_cells = progress.complete_cells
     finished = progress.finished_tiles
-    if finished in (1, progress.expected_tiles) or finished % _GRID_PROGRESS_INTERVAL == 0:
+    if show and (finished in (1, progress.expected_tiles) or finished % _GRID_PROGRESS_INTERVAL == 0):
         print(  # noqa: T201 - optional CLI progress uses a separate output stream
             f"import-grid {period.start} to {period.end} | "
             f"tiles processed {finished}/{progress.expected_tiles} | "

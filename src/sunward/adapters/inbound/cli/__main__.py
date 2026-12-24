@@ -26,8 +26,11 @@ def main() -> int:
         try:
             code = args.run(args)
         except (ValueError, OSError) as exc:
-            event.outcome = "rejected" if isinstance(exc, ValueError) else "failed"
-            event.cause = "input" if isinstance(exc, ValueError) else "filesystem"
+            if isinstance(exc, ValueError):
+                event.outcome = "conflict" if event.cause == "lock" else "rejected"
+                event.cause = event.cause or "input"
+            else:
+                event.cause = event.cause or "filesystem"
             event.exit_code = 2
             parser.error(str(exc))
         event.exit_code = code

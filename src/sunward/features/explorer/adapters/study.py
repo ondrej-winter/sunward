@@ -8,17 +8,18 @@ from itertools import islice
 from time import perf_counter
 from typing import TYPE_CHECKING
 
-from sunward.diagnostics import current, elapsed_ms
+from sunward.diagnostics import current, elapsed_ms, failure_stage
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
-from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION, Check, checks
-from sunward.features.explorer.adapters.gaps import Scope, binding
+from sunward.features.explorer.adapters.checks import Check, checks
+from sunward.features.explorer.adapters.gaps import binding
 from sunward.features.explorer.adapters.weather import Observations, observe
 from sunward.features.explorer.application import CellResult, Results
 from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
+from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION, Scope
 from sunward.features.explorer.domain.measures import Measure, Reading
 from sunward.features.explorer.domain.scoring import Assessment, Criteria, assess, choose, evaluate
 from sunward.features.explorer.domain.statistics import Metric, Statistic, Summary, summarize
@@ -26,6 +27,7 @@ from sunward.features.explorer.domain.statistics import Metric, Statistic, Summa
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from sunward.features.climate.domain import Period
     from sunward.features.explorer.domain import Area, Town
     from sunward.features.explorer.domain.calendar import Occurrences
 
@@ -56,10 +58,12 @@ class DecemberStudy:
 
     def generation(self) -> tuple[int, ...]:
         """Track atomic publishes by directory timestamp and the source files."""
-        if not all(path.exists() for path in self.files):
-            msg = "Missing the town catalogue. Check the GeoNames directory or the December study."
-            raise ValueError(msg)
-        binding(self.cache)
+        with failure_stage("catalogue"):
+            if not all(path.exists() for path in self.files):
+                msg = "Missing the town catalogue. Check the GeoNames directory or the December study."
+                raise ValueError(msg)
+        with failure_stage("binding"):
+            binding(self.cache)
         return tuple(
             path.stat().st_mtime_ns if path.exists() else 0
             for path in (*self.files, *self.evidence_files, self.marker, self.cache.directory)
@@ -69,8 +73,9 @@ class DecemberStudy:
         """Reuse matching decisions until catalogue files change."""
         stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in (*self.files, *self.evidence_files))
         if self._catalogue is None or stamp != self._stamp:
-            data = full(self.geonames, self.vintage) if self.geonames else evidence(self.root)
-            self.checks = checks(self.verification, data.towns)
+            with failure_stage("catalogue"):
+                data = full(self.geonames, self.vintage) if self.geonames else evidence(self.root)
+                self.checks = checks(self.verification, data.towns)
             for i, town in enumerate(data.towns):
                 check = self.checks.get(town.id)
                 if town.status == "matched" and check and check.returned != (town.cell,):
@@ -82,7 +87,11 @@ class DecemberStudy:
 
     def _locations(self, towns: list[Town]) -> list[Location]:
         if not self.geonames:
-            points = {p.location_id: p for p in read_shortlist(self.root / "cells.csv")}
+            try:
+                points = {p.location_id: p for p in read_shortlist(self.root / "cells.csv")}
+            except ValueError as exc:
+                msg = "Cannot read the grid catalogue. Restore the matching study files."
+                raise ValueError(msg) from exc
             if set(points) != {
                 t.cell for t in self.catalogue().towns if t.status in {"matched", "returned_cell_mismatch"}
             }:
@@ -130,7 +139,7 @@ class DecemberStudy:
                 )
             )
             point = Location(town.cell, town.cell, *centre)
-            measured = observe(self.cache, [point], list(group.periods), measures)
+            measured = self._weather([point], list(group.periods), measures)
             for index, m in enumerate(measures):
                 stat = (
                     criteria.display.statistic
@@ -187,6 +196,15 @@ class DecemberStudy:
             msg = "Use --geonames with the full catalogue to include France or Spain."
             raise ValueError(msg)
 
+    def _weather(self, locations: list[Location], periods: list[Period], measures: tuple[Measure, ...]) -> Observations:
+        started = perf_counter()
+        try:
+            with failure_stage("weather"):
+                return observe(self.cache, locations, periods, measures)
+        finally:
+            if event := current():
+                event.weather_ms = elapsed_ms(started)
+
     def read(self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria) -> dict[Occurrences, Results]:
         """Apply town exclusions before aggregating and ranking cells."""
         self.validate(area)
@@ -196,16 +214,12 @@ class DecemberStudy:
         unmatched = dict(Counter(t.status for t in selected if t.status != "matched"))
         reference = next((t for t in data.towns if t.id == criteria.reference and t.status == "matched"), None)
         keys = {t.cell for t in towns}
-        locations = self._locations(towns + ([reference] if reference else []))
+        with failure_stage("catalogue"):
+            locations = self._locations(towns + ([reference] if reference else []))
         measures = tuple(dict.fromkeys([criteria.display.measure, *(r.metric.measure for r in criteria.rules)]))
         identity = (self.generation(), area, groups, measures, reference.cell if reference else None)
         if self._observation_key != identity:
-            started = perf_counter()
-            try:
-                self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
-            finally:
-                if event := current():
-                    event.weather_ms = elapsed_ms(started)
+            self._observations = self._weather(locations, [p for g in groups for p in g.periods], measures)
             self._observation_key = identity
         metadata = data.metadata | {
             "dataset": self.cache.dataset,

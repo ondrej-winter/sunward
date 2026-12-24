@@ -59,3 +59,20 @@ def test_bad_stored_exclusions_can_be_replaced(tmp_path, invalid) -> None:
         db.exclusions()
     db.save_exclusions(())
     assert db.exclusions() == ()
+
+
+def test_saved_version_check_excludes_other_sqlite_writers(tmp_path) -> None:
+    store = Workspace(tmp_path)
+    store.put("search", "trip", "Future", {"version": 2})
+
+    def supported(payload):
+        with closing(sqlite3.connect(store.file, timeout=0)) as writer, pytest.raises(sqlite3.OperationalError) as err:
+            writer.execute("BEGIN IMMEDIATE")
+        assert err.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
+        return payload["version"] == 1
+
+    with pytest.raises(ValueError, match="different version"):
+        store.put("search", "trip", "Old", {"version": 1}, can_replace=supported)
+    assert Workspace(tmp_path).items() == [
+        {"kind": "search", "id": "trip", "label": "Future", "payload": {"version": 2}}
+    ]

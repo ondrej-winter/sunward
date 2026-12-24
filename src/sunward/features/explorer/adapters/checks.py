@@ -11,13 +11,11 @@ import duckdb
 
 from sunward.features.climate.domain import IFS_MODEL, UNITS, observation
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
     from sunward.features.explorer.domain import Town
-
-REVISION = "tuks-ifs-observed-2026-12-17"
-ENDPOINT = "https://meteo.tuks.cz/v1/archive"
 
 
 @dataclass(frozen=True)

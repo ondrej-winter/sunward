@@ -272,3 +272,87 @@ def test_damaged_journal_never_resumes_or_blocks_launch(tmp_path, damage) -> Non
         jobs.resume()
     jobs.discard()
     assert Jobs(cache, Lock()).status()["state"] == "idle"
+
+
+@pytest.mark.parametrize("issue", ["provider", "local"])
+def test_worker_keeps_private_errors_out_of_progress_and_recovery(tmp_path, monkeypatch, issue) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    plan = preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST,)))
+    private_detail = "private-error-detail"
+    jobs = Jobs(cache, Lock())
+
+    def handler(request):
+        if issue == "provider":
+            return httpx.Response(200, json={"error": True, "reason": private_detail})
+        return httpx.Response(200, json=response(request))
+
+    def fail_write(*_args: object) -> None:
+        raise OSError(private_detail)
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    if issue == "local":
+        monkeypatch.setattr(cache, "save", fail_write)
+    jobs.start(plan)
+    jobs.wait()
+    status = jobs.status()
+    assert status["state"] == "failed"
+    assert status["message"]
+    assert private_detail not in str(status)
+    assert private_detail not in jobs.journal.state.read_text()
+    legacy = json.loads(jobs.journal.state.read_text()) | {"message": private_detail}
+    jobs.journal.state.write_text(json.dumps(legacy))
+    restored = Jobs(cache, Lock()).status()
+    assert restored["state"] == "paused"
+    assert private_detail not in str(restored)
+
+
+def test_discard_preserves_newer_job_after_another_writer_takes_over(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    plan = preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST,)))
+    mock_http(monkeypatch, httpx.MockTransport(lambda _r: httpx.Response(403)))
+    first = Jobs(cache, Lock())
+    first.start(plan)
+    first.wait()
+    second = Jobs(cache, Lock())
+    second.discard()
+    second.start(plan)
+    second.wait()
+    assert first.status()["id"] != second.status()["id"]
+    with pytest.raises(ValueError, match="changed"):
+        first.discard()
+    assert Jobs(cache, Lock()).status()["id"] == second.status()["id"]
+
+
+def test_stale_start_cannot_replace_a_new_approval(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    first = Jobs(cache, Lock())
+    second = Jobs(cache, Lock())
+    calls = []
+
+    def denied(request):
+        calls.append(request)
+        return httpx.Response(403)
+
+    mock_http(monkeypatch, httpx.MockTransport(denied))
+    first.start(preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST,))))
+    first.wait()
+    second.start(preview(cache, Scope(cache.dataset, (CELL.cell_id,), (SECOND,))))
+    second.wait()
+    assert second.status()["state"] == "failed"
+    assert "changed" in str(second.status()["message"])
+    assert len(calls) == 1
+    assert Jobs(cache, Lock()).status()["id"] == first.status()["id"]
+
+
+def test_journal_rejects_repeated_cell_days_even_when_totals_balance(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    plan = preview(cache, scope)
+    journal = Journal(cache.directory)
+    with cache.lock_import():
+        journal.begin(plan, Progress("transfer", "queued", plan.missing, 0, plan.missing, queued=plan.missing))
+    record = json.loads(journal.plan.read_text())
+    record["batches"][1] = record["batches"][0]
+    journal.plan.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="overlap"):
+        Journal(cache.directory).load()

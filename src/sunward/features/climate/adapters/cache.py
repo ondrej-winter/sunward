@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import duckdb
 
+from sunward.diagnostics import failure_stage
 from sunward.features.climate.application import CacheProvenanceConflictError
 from sunward.features.climate.domain import IFS_MODEL, MODEL, UNITS
 from sunward.features.climate.grid import ERA5_GRID, IFS_GRID
@@ -83,7 +84,8 @@ class ParquetCache:
         self.directory.mkdir(parents=True, exist_ok=True)
         with (self.directory / ".import.lock").open("a") as lock:
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with failure_stage("lock"):
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 msg = f"An import is already writing dataset {self.dataset!r}."
                 raise ValueError(msg) from exc
@@ -207,6 +209,10 @@ class ParquetCache:
     def location_files(self, locations: Sequence[Location]) -> list[str]:
         """List the published files for the requested locations."""
         return [str(path) for location in locations if (path := self._location_path(location)).is_file()]
+
+    def published_locations(self, locations: Sequence[Location]) -> dict[str, Location]:
+        """Associate each existing Parquet path with its expected identity in one pass."""
+        return {str(path): location for location in locations if (path := self._location_path(location)).is_file()}
 
     def check_requested_coordinates(self, database: duckdb.DuckDBPyConnection, locations: Sequence[Location]) -> None:
         """Check each shortlisted ID against all of its stored observations."""

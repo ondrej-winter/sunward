@@ -1,9 +1,8 @@
 """Version personal records separately from the weather cache."""
 
-from http import HTTPStatus
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from sunward.features.explorer.adapters.workspace import Workspace
@@ -67,10 +66,9 @@ class PersonalItem(BaseModel):
     payload: dict[str, object]
 
 
-def _supported(item: dict[str, object]) -> bool:
+def _supported(payload: object) -> bool:
     try:
-        if item["kind"] == "search":
-            Snapshot.model_validate(item["payload"], extra="forbid")
+        Snapshot.model_validate(payload, extra="forbid")
     except ValidationError:
         return False
     return True
@@ -82,7 +80,9 @@ def personal_api(workspace: Workspace) -> APIRouter:
 
     @router.get("/api/personal")
     def items() -> list[dict[str, object]]:
-        return [item | {"supported": _supported(item)} for item in workspace.items()]
+        return [
+            item | {"supported": item["kind"] != "search" or _supported(item["payload"])} for item in workspace.items()
+        ]
 
     @router.put("/api/personal/{kind}/{key}")
     def put(kind: Kind, key: str, item: PersonalItem) -> list[dict[str, object]]:
@@ -91,10 +91,7 @@ def personal_api(workspace: Workspace) -> APIRouter:
             if kind == "search"
             else item.payload
         )
-        if any(row["kind"] == kind and row["id"] == key and not row["supported"] for row in items()):
-            msg = "This saved item belongs to a different version."
-            raise HTTPException(HTTPStatus.CONFLICT, msg)
-        workspace.put(kind, key, item.label, payload)
+        workspace.put(kind, key, item.label, payload, can_replace=_supported if kind == "search" else None)
         return items()
 
     @router.delete("/api/personal/{kind}/{key}")

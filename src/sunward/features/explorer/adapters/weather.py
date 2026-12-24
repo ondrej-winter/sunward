@@ -72,10 +72,10 @@ def observe(
     output: Observations = {}
     with duckdb.connect(config={"threads": 2}) as db:
         for batch in batched(locations, HISTORY_LOCATION_BATCH, strict=False):
-            paths = cache.location_files(batch)
-            if not paths:
+            files = cache.published_locations(batch)
+            if not files:
                 continue
-            load_checked(db, cache, batch, paths)
+            load_checked(db, cache.dataset, files)
             cursor = db.execute(query, [*arguments, [p.location_id for p in batch]])
             while rows := cursor.fetchmany(2048):
                 for key, start, end, days, zero, *fields in rows:

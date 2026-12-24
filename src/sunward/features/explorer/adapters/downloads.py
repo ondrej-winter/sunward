@@ -7,11 +7,12 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from sunward.diagnostics import current
-from sunward.features.explorer.adapters.gaps import Plan, preview
+from sunward.features.explorer.adapters.gaps import preview
 
 if TYPE_CHECKING:
     from sunward.features.explorer.adapters.study import DecemberStudy
     from sunward.features.explorer.application import Searches
+    from sunward.features.explorer.domain.downloads import Plan
 
 
 MAX_PENDING = 4

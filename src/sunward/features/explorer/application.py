@@ -6,11 +6,10 @@ from collections import Counter
 from dataclasses import dataclass
 from functools import cached_property
 from threading import Lock
-from time import perf_counter
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
-from sunward.diagnostics import current, elapsed_ms
+from sunward.diagnostics import current, publication_lock
 
 if TYPE_CHECKING:
     from collections.abc import Hashable
@@ -116,13 +115,9 @@ class Searches:
         self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria, selected: Occurrences
     ) -> tuple[str, Results]:
         """Read a fresh window or reuse the last coherent generation."""
-        started = perf_counter()
-        with self.publication:
-            event = current()
-            if event:
-                event.wait_ms = elapsed_ms(started)
+        with publication_lock(self.publication):
             generation = (self.study.generation(), area, groups, criteria)
-            if event:
+            if event := current():
                 event.snapshot = "hit" if generation == self._generation else "rebuild"
             if generation != self._generation:
                 windows = self.study.read(area, groups, criteria)
@@ -136,7 +131,7 @@ class Searches:
 
     def snapshot(self, key: str) -> tuple[Occurrences, Results, Criteria]:
         """Resolve the same generation used by a visible result page."""
-        with self.publication:
+        with publication_lock(self.publication):
             if self._generation and self.study.generation() == self._generation[0]:
                 for index, group in enumerate(self._generation[2]):
                     if key == f"{self._id}-{index}":

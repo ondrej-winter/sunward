@@ -13,7 +13,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await expect(page.getByText('Sunward', { exact: true })).toBeVisible()
-    await expect(page.getByRole('status')).toContainText(/31 of 31 days|December data missing/)
+    await expect(page.getByRole('banner').getByRole('status')).toContainText(
+      /31 of 31 days|December data missing/,
+    )
     expect(await page.locator('body').evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(width)
     expect(errors).toEqual([])
   })

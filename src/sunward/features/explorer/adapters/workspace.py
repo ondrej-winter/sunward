@@ -3,7 +3,7 @@
 import json
 import re
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager
 from pathlib import Path
 from threading import RLock
@@ -78,9 +78,30 @@ class Workspace:
             for kind, key, label, payload in rows
         ]
 
-    def put(self, kind: str, key: str, label: str, payload: dict[str, object]) -> None:
-        """Edit an item by stable identity."""
+    def put(
+        self,
+        kind: str,
+        key: str,
+        label: str,
+        payload: dict[str, object],
+        *,
+        can_replace: Callable[[dict[str, object]], bool] | None = None,
+    ) -> None:
+        """Check the stored payload and replace the item in one write transaction.
+
+        Raises:
+            ValueError: The caller cannot edit the current version. The item stays intact.
+
+        """
         with self._open() as db:
+            if can_replace is not None:
+                # The initial migration already owns a write transaction.
+                if not db.in_transaction:
+                    db.execute("BEGIN IMMEDIATE")
+                row = db.execute("SELECT payload FROM items WHERE kind=? AND id=?", [kind, key]).fetchone()
+                if row is not None and not can_replace(json.loads(row[0])):
+                    msg = "This saved item belongs to a different version."
+                    raise ValueError(msg)
             db.execute(
                 "INSERT OR REPLACE INTO items VALUES (?,?,?,?)",
                 [kind, key, label, json.dumps(payload, allow_nan=False)],

@@ -90,20 +90,30 @@ if (process.env.SUNWARD_STUDY) {
 }
 
 test('show interrupted progress on launch and require explicit resume', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (entry) => {
+    if (entry.type() === 'error') errors.push(entry.text())
+  })
   let state = 'paused'
   const actions: string[] = []
-  await page.route('**/api/downloads/**', (route) => {
+  let polls = 0
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/downloads/**', async (route) => {
     const action = new URL(route.request().url()).pathname.split('/').pop()!
     if (action !== 'status') actions.push(action)
     if (action === 'resume') state = 'complete'
     if (action === 'discard') state = 'idle'
+    const snapshot = state
+    if (action === 'status' && ++polls === 2) await delayed
     return route.fulfill({
       json: {
         id: 'interrupted',
-        state,
+        state: snapshot,
         total: 62,
-        written: state === 'paused' ? 31 : 62,
-        remaining: state === 'paused' ? 31 : 0,
+        written: snapshot === 'paused' ? 31 : 62,
+        remaining: snapshot === 'paused' ? 31 : 0,
         queued: 0,
         active: 0,
         failed: 0,
@@ -116,12 +126,28 @@ test('show interrupted progress on launch and require explicit resume', async ({
   })
   await page.goto('/')
   await expect(page.getByText('Weather download · paused')).toBeVisible()
+  const progress = page.getByRole('progressbar', { name: 'Weather cell-days written' })
+  await expect(progress).toHaveAttribute('value', '31')
+  await expect(progress).toHaveAttribute('max', '62')
+  const panel = page.getByRole('region', { name: 'Weather transfer' })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 850 })
+    await expect(panel).toBeVisible()
+    expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  }
   expect(actions).toEqual([])
-  await page.getByRole('button', { name: 'Resume download' }).click()
+  await expect.poll(() => polls).toBe(2)
+  const resume = page.getByRole('button', { name: 'Resume download' })
+  await resume.focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByText('Weather download · complete')).toBeVisible()
+  await expect.poll(() => polls).toBeGreaterThan(2)
+  release()
+  await expect(progress).toHaveAttribute('value', '62')
   await page.getByRole('button', { name: 'Dismiss progress' }).click()
   await expect(page.getByText(/Weather download ·/)).not.toBeVisible()
   expect(actions).toEqual(['resume', 'discard'])
+  expect(errors).toEqual([])
 })
 
 if (!process.env.SUNWARD_STUDY) {

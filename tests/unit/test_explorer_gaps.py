@@ -146,14 +146,35 @@ def test_mixed_unit_metadata_checks_all_duplicate_dates_in_one_batch(tmp_path) -
                 rows: dict[date, dict[str, float | None]] = {day: dict.fromkeys(UNITS, 0.0)}
                 cache.save(location, ENDPOINT, ArchiveResult(cell.centre, [], dict(units), rows, [], [], 1))
 
-    paths = cache.location_files(points)
+    files = cache.published_locations(points)
+    paths = list(files)
     with duckdb.connect() as db:
         calls = Mock(wraps=db)
-        load_checked(calls, cache, points, paths)
-        # One coordinate check, one metadata scan, at most one cross-group duplicate check.
-        max_queries = 3
+        load_checked(calls, cache.dataset, files)
+        # Check coordinates with metadata, then check duplicate dates across groups.
+        max_queries = 2
         assert calls.execute.call_count <= max_queries
         db.execute("CREATE TABLE corrupt AS SELECT * REPLACE(? AS date) FROM read_parquet(?)", [MONTH.start, paths[-1]])
         db.execute("COPY corrupt TO ? (FORMAT PARQUET)", [paths[-1]])
         with pytest.raises(ValueError, match="Repeated dates"):
-            load_checked(db, cache, points, paths)
+            load_checked(db, cache.dataset, files)
+
+
+def test_scan_rejects_moved_coordinates_outside_the_requested_period(tmp_path) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,))
+    older = date(2024, 12, 31)
+    rows: dict[date, dict[str, float | None]] = {d: dict.fromkeys(UNITS, 0.0) for d in [older, *MONTH.dates()]}
+    with cache.lock_import():
+        cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+        cache.save(POINT, ENDPOINT, ArchiveResult(CELL.centre, [], dict(UNITS), rows, [], [], len(rows)))
+        path = cache.files()[0]
+        with duckdb.connect() as db:
+            db.execute(
+                "CREATE TABLE moved AS SELECT * REPLACE (CASE WHEN date=? THEN 0 ELSE requested_latitude END "
+                "AS requested_latitude) FROM read_parquet(?)",
+                [older, path],
+            )
+            db.execute("COPY moved TO ? (FORMAT PARQUET)", [path])
+    with pytest.raises(ValueError, match="identity"):
+        preview(cache, scope)

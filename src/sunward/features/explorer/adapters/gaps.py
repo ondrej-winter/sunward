@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import batched
 from typing import TYPE_CHECKING
@@ -14,85 +13,16 @@ import duckdb
 from sunward.features.climate.application import GRID_TILE_CELLS
 from sunward.features.climate.domain import IFS_MODEL, UNITS, Location, Period
 from sunward.features.climate.grid import IFS_GRID, IfsCell
-from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION, ranges
+from sunward.features.explorer.adapters.checks import ranges
+from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION, Batch, Plan, Scope
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from sunward.features.climate.adapters.cache import ParquetCache
 
 _GRID = {"source": ENDPOINT, "grid": IFS_GRID, "archive_revision": REVISION}
-MONTH_DAYS = 31
 _TILE_LENGTH = timedelta(days=366)
 _SCAN_SIZE = 512
 _COMPLETE = " AND ".join(f"{key} IS NOT NULL" for key in UNITS)
-
-
-@dataclass(frozen=True)
-class Scope:
-    """Immutable original scope, independent of later viewport and query changes."""
-
-    dataset: str
-    cells: tuple[str, ...]
-    periods: tuple[Period, ...]
-    town: str = ""
-    reference: str = ""
-    source: str = ENDPOINT
-    revision: str = REVISION
-    grid: str = IFS_GRID
-    model: str = IFS_MODEL
-    target: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class Batch:
-    """A contiguous gap common to at most twenty cells."""
-
-    cells: tuple[str, ...]
-    period: Period
-
-    @property
-    def days(self) -> int:
-        """Count unique requested cell-days."""
-        return len(self.cells) * self.period.days
-
-
-@dataclass(frozen=True)
-class Plan:
-    """Bind the preview to the actual requested dates and points."""
-
-    scope: Scope
-    cached: int
-    missing: int
-    batches: tuple[Batch, ...]
-
-    def automatic(self) -> bool:
-        """P4 covers one measured request shape on deliberate town open only."""
-        cost = self.summary()
-        if not self.scope.town or not cost["bytes"] or not cost["seconds"] or len(self.batches) != 1:
-            return False
-        periods = self.scope.periods
-        months = {(d.year, d.month) for period in periods for d in (period.start, period.end)}
-        return len(months) == 1 and self.batches[0].cells == (self.scope.target,)
-
-    def summary(self) -> dict[str, object]:
-        """Do not extrapolate annual measurements to unknown payload shapes."""
-        requests = len(self.batches)
-        known = all(b.period.days <= MONTH_DAYS for b in self.batches)
-        return {
-            "cells": len(set(self.scope.cells)),
-            "periods": self.scope.periods,
-            "town": self.scope.town,
-            "reference": self.scope.reference,
-            "dataset": self.scope.dataset,
-            "revision": self.scope.revision,
-            "source": self.scope.source,
-            "cached": self.cached,
-            "missing": self.missing,
-            "requests": requests,
-            "bytes": [self.missing * 45, self.missing * 100 + requests * 1000] if known else None,
-            "seconds": [requests * 0.1, requests * 2.5] if known else None,
-        }
 
 
 def binding(cache: ParquetCache) -> None:
@@ -116,14 +46,13 @@ def point(key: str) -> Location:
     return Location(key, key, *cell.centre)
 
 
-def load_checked(
-    db: duckdb.DuckDBPyConnection, cache: ParquetCache, locations: Sequence[Location], paths: list[str]
-) -> None:
-    """Refuse mixed cache files or ambiguous days before reporting coverage."""
-    db.read_parquet(paths, filename=True).create_view("observations", replace=True)
-    cache.check_requested_coordinates(db, locations)
+def load_checked(db: duckdb.DuckDBPyConnection, dataset: str, files: dict[str, Location]) -> None:
+    """Validate all rows against the requested native IFS centres, including dates outside the query."""
+    db.read_parquet(list(files), filename=True).create_view("observations", replace=True)
     meta = db.execute("""
         SELECT filename,location_id,dataset,source,model,utc_offset_seconds,returned_latitude,returned_longitude,units,
+               bool_or(requested_latitude::FLOAT IS DISTINCT FROM returned_latitude::FLOAT
+                    OR requested_longitude::FLOAT IS DISTINCT FROM returned_longitude::FLOAT),
                count(*),count(DISTINCT date),count(sunshine_duration),count(daylight_duration),
                count(temperature_2m_mean), count(temperature_2m_min),count(temperature_2m_max),count(precipitation_sum),
                count(*) FILTER (WHERE NOT isfinite(sunshine_duration) OR NOT isfinite(daylight_duration)
@@ -132,15 +61,18 @@ def load_checked(
         FROM observations GROUP BY ALL
     """).fetchall()
     seen = set()
-    files = dict(zip(paths, [p.location_id for p in locations if cache.location_files([p])], strict=True))
-    for filename, key, dataset, source, model, offset, lat, lon, raw, count, distinct, *counts, invalid in meta:
-        if (key, dataset, source, model, offset) != (files[filename], cache.dataset, ENDPOINT, IFS_MODEL, 0):
+    for filename, key, stored, source, model, offset, lat, lon, raw, moved, count, distinct, *counts, invalid in meta:
+        expected = files[filename]
+        if (key, stored, source, model, offset) != (expected.location_id, dataset, ENDPOINT, IFS_MODEL, 0):
             msg = "Cached source, model, UTC basis, dataset or location conflicts with the selected archive."
             raise ValueError(msg)
+        cell = IfsCell.nearest(lat, lon)
         if (
             count != distinct
-            or not IfsCell.nearest(lat, lon).matches_centre(lat, lon)
-            or IfsCell.nearest(lat, lon).cell_id != key
+            or moved
+            or cell.cell_id != key
+            or not cell.matches_centre(lat, lon)
+            or not cell.matches_centre(expected.latitude, expected.longitude)
         ):
             msg = "Cached cell or UTC date identity is inconsistent."
             raise ValueError(msg)
@@ -177,10 +109,10 @@ def _missing(cache: ParquetCache, keys: tuple[str, ...], days: set[date]) -> dic
     with duckdb.connect(config={"threads": 2}) as db:
         for chunk in batched(keys, _SCAN_SIZE, strict=False):
             locations = [point(key) for key in chunk]
-            paths = cache.location_files(locations)
+            files = cache.published_locations(locations)
             complete = {}
-            if paths:
-                load_checked(db, cache, locations, paths)
+            if files:
+                load_checked(db, cache.dataset, files)
                 rows = db.execute(
                     f"SELECT location_id,list(date) FROM observations WHERE {_COMPLETE} "  # noqa: S608 - fixed fields
                     "AND date IN (SELECT unnest(?::DATE[])) GROUP BY location_id",

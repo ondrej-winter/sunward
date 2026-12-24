@@ -12,7 +12,7 @@ ORIGIN = "http://127.0.0.1:8765"
 
 def test_explore_launch(tmp_path, monkeypatch, capsys) -> None:
     with pytest.raises(SystemExit) as exc:
-        run_cli(monkeypatch, "explore", "--assets", str(tmp_path))
+        run_cli(monkeypatch, "explore", "--assets", str(tmp_path), "--cache-dir", str(tmp_path))
     assert exc.value.code == USAGE_ERROR_EXIT_CODE
     assert "npm run build" in capsys.readouterr().err
 
@@ -51,7 +51,7 @@ def test_cli_interrupt_after_start(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("uvicorn.Server.run", stop)
     monkeypatch.setattr("webbrowser.open", opened.append)
     for flags in [(), ("--no-browser",)]:
-        assert run_cli(monkeypatch, "explore", "--assets", str(tmp_path), *flags) == 0
+        assert run_cli(monkeypatch, "explore", "--assets", str(tmp_path), "--cache-dir", str(tmp_path), *flags) == 0
     assert opened == [ORIGIN]
 
 

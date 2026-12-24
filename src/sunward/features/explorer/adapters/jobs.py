@@ -15,12 +15,30 @@ from sunward import diagnostics
 from sunward.features.climate.adapters.archive import fetch_grid_tile_with_retries
 from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
-from sunward.features.explorer.adapters.checks import ENDPOINT, REVISION
-from sunward.features.explorer.adapters.gaps import Batch, Plan, Scope, point, preview
-from sunward.features.explorer.adapters.journal import Journal, Progress
+from sunward.features.explorer.adapters.gaps import point, preview
+from sunward.features.explorer.adapters.journal import Journal, JournalChangedError, Progress
+from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION, Batch, Plan, Scope, contained
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
+
+
+_FAILURES = {
+    "lock": "Cannot lock the dataset. Check permissions or wait for a writer already using it.",
+    "coverage": "Cannot verify coverage. The request may exceed the approved scope. Check coverage again.",
+    "checkpoint": "Cannot save progress. Check disk space and permissions before retrying.",
+    "binding": "Cannot bind the weather cache. Check the dataset and archive revision.",
+    "transfer": "Cannot transfer weather. Check connectivity and retry.",
+    "publish": "Cannot publish weather. Check disk space, permissions and cached observations.",
+}
+
+
+def _archive_message(error: ArchiveError) -> str:
+    if error.status == "http_error":
+        return f"The archive returned HTTP {error.http_status}. Check the service before retrying."
+    if error.status == "unreachable":
+        return "Cannot reach the archive. Check connectivity and retry."
+    return "The archive response could not be used. Check the archive and requested dates."
 
 
 def _record(event: diagnostics.Event, progress: Progress) -> None:
@@ -41,6 +59,7 @@ class Jobs:
         self._pause = Event()
         self._thread: Thread | None = None
         self._progress = Progress()
+        self._stage = "lock"
         self._approved: Plan | None = None
         self.journal = Journal(cache.directory)
         with diagnostics.observe(diagnostics.Event("sunward.recovery", "restore")) as event:
@@ -52,18 +71,22 @@ class Jobs:
 
     def _restore(self) -> None:
         try:
-            item = self.journal.load()
+            with diagnostics.failure_stage("checkpoint"):
+                item = self.journal.load()
             if item is None:
                 return
             progress, approved = item
+            # Earlier journals may contain raw provider or filesystem error text.
+            progress = replace(progress, message="")
             self._progress = progress
-            if progress.state == "complete":
-                if not self.cache.files():
-                    self._progress = Progress()
-                else:
-                    self._approved = approved
-                return
-            current = self._checked(approved)
+            with diagnostics.failure_stage("coverage"):
+                if progress.state == "complete":
+                    if not self.cache.files():
+                        self._progress = Progress()
+                    else:
+                        self._approved = approved
+                    return
+                current = self._checked(approved)
             state = "paused" if current.missing else "complete"
             failed = min(progress.failed, current.missing)
             self._progress = replace(
@@ -94,7 +117,11 @@ class Jobs:
             self._approved = None
 
     def status(self) -> dict[str, object]:
-        """Return a single immutable progress snapshot."""
+        """Copy cumulative job counts and their matching approved scope.
+
+        Written days include work already covered when the worker resumed.
+        A failed local write can leave more data on disk than this snapshot shows.
+        """
         with self._lock:
             status = asdict(self._progress)
             approved = self._approved
@@ -104,16 +131,20 @@ class Jobs:
         return status
 
     def wait(self) -> None:
-        """Finish a batch before closing the local process."""
+        """Wait for the current worker to stop without requesting a pause."""
         if self._thread:
             self._thread.join()
 
     def pause(self) -> None:
-        """Never interrupt an atomic file replacement."""
+        """Request a pause after the current request and any pending publication."""
         self._pause.set()
 
     def start(self, plan: Plan) -> None:
-        """Reject a duplicate start or empty proposal."""
+        """Queue approved gaps. A successful return only acknowledges launch.
+
+        The worker rechecks scope and obtains the dataset lock before retrieval.
+        Read status for the outcome, including any partially published work.
+        """
         with self._lock:
             if self._progress.state in {"queued", "active", "paused"} or not plan.missing:
                 msg = "Finish the current download or check coverage again."
@@ -164,10 +195,10 @@ class Jobs:
             self._progress = finished
 
     def _execute(self, approved: Plan, event: diagnostics.Event) -> Progress:
-        stage = "lock"
+        self._stage = "lock"
         try:
             with self.cache.lock_import():
-                stage = "coverage"
+                self._stage = "coverage"
                 current = self._checked(approved)
                 self._progress = replace(
                     self._progress,
@@ -175,21 +206,22 @@ class Jobs:
                     queued=current.missing,
                     written=self._progress.total - current.missing,
                 )
-                stage = "checkpoint"
+                self._stage = "checkpoint"
                 self.journal.begin(approved, self._progress)
                 if current.missing:
-                    stage = "binding"
+                    self._stage = "binding"
                     self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
-                    stage = "transfer"
+                    self._stage = "transfer"
                     self._transfer(current)
                 phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
                 finished = replace(self._progress, state=phase, active=0)
-                stage = "checkpoint"
+                self._stage = "checkpoint"
                 self.journal.save(finished)
         except (ValueError, OSError, duckdb.Error) as exc:
-            event.cause = stage
+            event.cause = self._stage
+            message = str(exc) if isinstance(exc, JournalChangedError) else _FAILURES[self._stage]
             return replace(
-                self._progress, state="failed", failed=self._progress.remaining, queued=0, active=0, message=str(exc)
+                self._progress, state="failed", failed=self._progress.remaining, queued=0, active=0, message=message
             )
         return finished
 
@@ -208,7 +240,6 @@ class Jobs:
         # complete periods together to avoid rewriting the same cell after each year.
         locations = tuple(point(key) for key in group[0].cells)
         pending: dict[Location, ArchiveResult] = {}
-        retries = self._progress.retries
         periods: list[Period] = []
         message = ""
         for batch in group:
@@ -223,10 +254,12 @@ class Jobs:
             except ArchiveError as exc:
                 if event := diagnostics.current():
                     event.cause = "timeout" if isinstance(exc.__cause__, httpx.TimeoutException) else "archive"
-                message = str(exc)
+                message = _archive_message(exc)
                 break
             finally:
-                retries += max(0, self._progress.attempts - previous.attempts - 1)
+                retries = max(0, self._progress.attempts - previous.attempts - 1)
+                if retries:
+                    self._progress = replace(self._progress, retries=previous.retries + retries)
             periods.append(batch.period)
             if any(r.status != "complete" for r in received.values()):
                 if event := diagnostics.current():
@@ -245,24 +278,26 @@ class Jobs:
                 pending[location] = result
             if self._pause.is_set() or message:
                 break
+        self._stage = "publish"
         written = self._publish(pending, tuple(periods))
         old = self._progress
         self._progress = replace(
             old,
             active=0,
-            retries=retries,
             written=old.written + written,
             remaining=old.remaining - written,
             failed=old.active - written,
             message=message,
         )
+        self._stage = "checkpoint"
         self.journal.save(self._progress)
+        self._stage = "transfer"
 
     def _record_attempt(self, _request: httpx.Request) -> None:
         self._progress = replace(self._progress, attempts=self._progress.attempts + 1)
 
     def _publish(self, received: dict[Location, ArchiveResult], periods: tuple[Period, ...]) -> int:
-        with self.publication:
+        with diagnostics.publication_lock(self.publication):
             for location, result in received.items():
                 self.cache.save(location, ENDPOINT, result)
         if any(result.status != "complete" for result in received.values()):
@@ -270,20 +305,3 @@ class Jobs:
                 self.cache, Scope(self.cache.dataset, tuple(p.location_id for p in received), periods)
             ).cached
         return sum(len(result.rows) for result in received.values())
-
-
-def contained(current: Plan, approved: Plan) -> bool:
-    """Reject expansion even if a different area now has identical gap totals."""
-    if current.scope != approved.scope or current.missing > approved.missing:
-        return False
-    if current.batches == approved.batches:
-        return True
-    allowed: dict[str, list] = {}
-    for batch in approved.batches:
-        for cell in batch.cells:
-            allowed.setdefault(cell, []).append(batch.period)
-    return all(
-        any(p.start <= b.period.start <= b.period.end <= p.end for p in allowed.get(key, ()))
-        for b in current.batches
-        for key in b.cells
-    )

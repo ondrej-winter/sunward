@@ -6,9 +6,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from sunward.features.climate.domain import IFS_START, Period, parse_date
-from sunward.features.climate.grid import IfsCell
-from sunward.features.explorer.adapters.gaps import Batch, Plan, Scope
 from sunward.features.explorer.domain.calendar import last_day
+from sunward.features.explorer.domain.downloads import Batch, Plan, Scope
 
 
 @dataclass(frozen=True)
@@ -29,10 +28,10 @@ class Progress:
 
 
 def _write(path: Path, payload: dict[str, object]) -> None:
-    with NamedTemporaryFile("w", dir=path.parent, delete=False) as file:
-        temporary = Path(file.name)
+    with NamedTemporaryFile("w", dir=path.parent, delete_on_close=False) as file:
         json.dump(payload, file, separators=(",", ":"), allow_nan=False)
-    temporary.replace(path)
+        file.close()
+        Path(file.name).replace(path)
 
 
 def _period(pair: list[str]) -> Period:
@@ -65,18 +64,11 @@ def _validate(progress: Progress, plan: Plan) -> None:
     ):
         msg = "Inconsistent download progress."
         raise ValueError(msg)
-    cells = set(plan.scope.cells)
-    for key in cells:
-        IfsCell.from_id(key)
-    days = {day for period in plan.scope.periods for day in period.dates()}
-    if (
-        not plan.missing
-        or plan.cached + plan.missing != len(cells) * len(days)
-        or sum(batch.days for batch in plan.batches) != plan.missing
-        or any(not cells.issuperset(batch.cells) or not days.issuperset(batch.period.dates()) for batch in plan.batches)
-    ):
-        msg = "Inconsistent download scope."
-        raise ValueError(msg)
+    plan.validate_approval()
+
+
+class JournalChangedError(ValueError):
+    """Another writer replaced this explorer's last checkpoint."""
 
 
 class Journal:
@@ -86,9 +78,23 @@ class Journal:
         self.directory = root / ".explorer-job"
         self.state = self.directory / "progress.json"
         self.plan = self.directory / "approval.json"
+        self._observed: bytes | None = None
+
+    def _checkpoint(self) -> bytes | None:
+        try:
+            return self.state.read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def _check_current(self) -> None:
+        # All cooperating writers hold the dataset lock from this check through replacement.
+        if self._checkpoint() != self._observed:
+            msg = "Download progress changed in another explorer. Restart to read the current job."
+            raise JournalChangedError(msg)
 
     def begin(self, plan: Plan, progress: Progress) -> None:
-        """Persist the original authorization before the first request."""
+        """Under the dataset lock, reject stale ownership before replacing the approval."""
+        self._check_current()
         self.directory.mkdir(exist_ok=True)
         scope = asdict(plan.scope)
         scope["periods"] = [(p.start.isoformat(), p.end.isoformat()) for p in plan.scope.periods]
@@ -107,19 +113,23 @@ class Journal:
         self.save(progress)
 
     def save(self, progress: Progress) -> None:
-        """Replace a checkpoint only after publishing validated observations."""
+        """Replace progress under the same lock as begin, after any pending publication."""
         _write(self.state, asdict(progress))
+        self._observed = self.state.read_bytes()
 
     def clear(self) -> None:
-        """Remove recovery only."""
+        """Forget only the checkpoint this explorer observed, under the dataset lock."""
+        self._check_current()
         self.state.unlink(missing_ok=True)
+        self._observed = None
         self.plan.unlink(missing_ok=True)
 
     def load(self) -> tuple[Progress, Plan] | None:
         """Reject unknown formats and torn job identities before resumption."""
-        if not self.state.exists():
+        self._observed = self._checkpoint()
+        if self._observed is None:
             return None
-        progress = Progress(**json.loads(self.state.read_text()))
+        progress = Progress(**json.loads(self._observed))
         payload = json.loads(self.plan.read_text())
         if progress.state not in {"queued", "active", "paused", "failed", "complete"}:
             msg = "Unrecognized recovery state."

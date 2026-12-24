@@ -35,7 +35,7 @@ async def _failure(_request: Request, error: Exception) -> JSONResponse:
         detail = "Cannot access local data. Check the configured directories and permissions."
     else:
         detail = str(error)
-    if event := current():
+    if cause and (event := current()):
         event.cause = cause
     return JSONResponse({"detail": detail}, status_code=status)
 
@@ -48,10 +48,10 @@ def _template(request: Request) -> str:
 def _outcome(event: Event, status: int) -> str:
     if status == HTTPStatus.OK and event.cause == "coverage_check":
         return "degraded"
+    if status == HTTPStatus.CONFLICT and event.cause in {None, "lock"}:
+        return "conflict"
     if status >= HTTPStatus.INTERNAL_SERVER_ERROR or event.cause is not None:
         return "failed"
-    if status == HTTPStatus.CONFLICT:
-        return "conflict"
     if status >= HTTPStatus.BAD_REQUEST:
         return "rejected"
     return "skip" if event.operation == "/api/downloads/status" else "success"
