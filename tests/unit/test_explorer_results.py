@@ -741,3 +741,25 @@ def test_catalogue_provenance_changes_expire_results(study) -> None:
             assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
 
     asyncio.run(verify())
+
+
+def test_nonfinite_independent_evidence_cannot_extend_checked_dates(study) -> None:
+    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    source = "https://meteo.tuks.cz/v1/archive"
+    town = Location("3167777", "Sanremo", 43.81725, 7.7772)
+    cell = IfsCell(656, 57)
+    rows: dict[date, dict[str, float | None]] = {date(2025, 12, day): dict.fromkeys(UNITS, 0.0) for day in (1, 2, 3)}
+    rows[date(2025, 12, 2)]["precipitation_sum"] = float("nan")
+    with cache.lock_import():
+        cache.bind_towns(source, model=IFS_MODEL, archive_revision="tuks-ifs-observed-2026-12-17")
+        cache.save(town, source, ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], len(rows)))
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            key = (await client.get("/api/results")).json()["result"]
+            detail = (await client.get(f"/api/details/{key}/3167777")).json()
+            assert detail["check"]["dates"] == [["2025-12-01", "2025-12-01"], ["2025-12-03", "2025-12-03"]]
+
+    asyncio.run(verify())

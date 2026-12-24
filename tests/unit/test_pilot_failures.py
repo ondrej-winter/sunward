@@ -688,3 +688,22 @@ def test_bad_cache_identity_is_not_an_era5_report(monkeypatch, tmp_path, capsys,
     output = capsys.readouterr()
     assert not output.out
     assert "dataset" in output.err
+
+
+def test_unwritable_export_reports_a_cli_error(monkeypatch, tmp_path, capsys) -> None:
+    with pytest.raises(SystemExit) as exc:
+        run_cli(
+            monkeypatch,
+            "compare",
+            "examples/pilot.csv",
+            "--year",
+            "2025",
+            "--cache-dir",
+            str(tmp_path),
+            "--csv",
+            str(tmp_path / "missing" / "report.csv"),
+        )
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    output = capsys.readouterr()
+    assert "report.csv" in output.err
+    assert "Traceback" not in output.err
