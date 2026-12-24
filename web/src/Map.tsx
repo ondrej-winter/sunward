@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Map as MapIcon } from 'lucide-react'
-import { Map as GLMap, NavigationControl, setWorkerUrl } from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre-gl.css'
-
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-setWorkerUrl(workerUrl)
+import type { Map as GLMap } from 'maplibre-gl'
 
 interface Provider {
   tiles: string
@@ -30,7 +26,10 @@ export function GeographicMap(props: Overlay) {
     setState('loading')
     async function start() {
       try {
-        const response = await fetch('/map.json', { signal: controller.signal })
+        const [{ GLMap, NavigationControl }, response] = await Promise.all([
+          import('./mapEngine'),
+          fetch('/map.json', { signal: controller.signal }),
+        ])
         const config: Provider = await response.json()
         if (
           !response.ok ||
@@ -84,7 +83,7 @@ export function GeographicMap(props: Overlay) {
   return (
     <section className="map" aria-label="Geographic map">
       <div className="toolbar">
-        <button onClick={() => show(!shown)} aria-expanded={shown}>
+        <button className="primary" onClick={() => show(!shown)} aria-expanded={shown}>
           <MapIcon size={16} />
           {shown ? 'Hide map' : 'Show map'}
         </button>

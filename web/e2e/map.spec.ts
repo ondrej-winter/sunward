@@ -106,3 +106,24 @@ if (process.env.SUNWARD_STUDY) {
     expect(errors).toEqual([])
   })
 }
+
+test('load the map engine on demand and reuse it across toggles', async ({ page }) => {
+  const assets: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/assets/mapEngine-') && r.resourceType() === 'script') assets.push(r.url())
+  })
+  await page.route(tiles + '**', (route) => route.fulfill({ contentType: 'image/png', body: tileImage }))
+  await page.goto('/')
+  const show = page.getByRole('button', { name: 'Show map' })
+  await expect(show).toBeVisible()
+  expect(assets).toHaveLength(0)
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await show.click()
+    await expect(page.getByText('Map ready', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible()
+    expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: 'Hide map' }).click()
+  }
+  expect(assets).toHaveLength(1)
+})
