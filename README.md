@@ -112,6 +112,9 @@ rechecks coverage and skips completed work. If the source or scope changed,
 forget the stopped download and check coverage again. A competing CLI
 writer must finish before the explorer can take the same import lock.
 
+See [local diagnostics](#local-diagnostics) to check where a search spent
+time or what happened after a download started.
+
 ### Backup and rollback
 
 - Stop Sunward before copying or restoring data. Back up
@@ -376,6 +379,49 @@ The import reports complete, incomplete and failed batches. Run the same
 command again to retry cells with coverage gaps. A changed endpoint or
 archive revision needs a new dataset. The GeoNames discovery probe can
 export candidate cells using `--cells-csv` and their towns using `--towns-csv`.
+
+## Local diagnostics
+
+Set `SUNWARD_DIAGNOSTICS=1` for one run to get JSON lines on stderr.
+Omit it on the next launch to turn them off. CLI reports still go to
+stdout. Try an offline comparison, then use the optional `jq` filter to
+watch download runs while using the explorer at `http://127.0.0.1:8765`.
+The filter hides ordinary startup and error messages. Remove the pipe
+and redirection to see them.
+
+```sh
+SUNWARD_DIAGNOSTICS=1 uv run sunward compare examples/pilot.csv --year 2024 --cache-dir .tmp/empty
+
+SUNWARD_DIAGNOSTICS=1 uv run sunward explore --no-browser 2>&1 |
+  jq --unbuffered -Rc 'fromjson? | select(.event == "sunward.download") | [.job_id, .operation, .outcome, .attempts, .retries, .remaining]'
+```
+
+- **Downloads**. Match the job ID across start, resume and recovery.
+  HTTP success acknowledges submission. Each `sunward.download` line
+  reports one worker run. Attempts include retries. Counts for requests
+  reset on resume. Written and remaining cell-days describe the whole
+  job. Use the latest values. For `lock`, wait for the other writer.
+  For `timeout` or `archive`, check connectivity and the archive response
+  before retrying. For `invalid` recovery, forget the stopped job and
+  preview again. Use the browser for live progress.
+- **Searches**. Run the explorer without the filter. On `sunward.http`
+  for `/api/results`, compare `elapsed_ms` through response headers with
+  `wait_ms` for the publication lock and `weather_ms` for a fresh scan.
+  Allow concurrent work to finish if waits dominate. Repeating the same
+  search can reuse a snapshot (`hit`). A `rebuild` can still reuse weather.
+  A `degraded` status check means coverage could not be verified. Check
+  the dataset binding and permissions before requesting weather.
+- **Commands**. Check `sunward.command` for outcome, known exit code
+  and total archive request time in milliseconds. Consult the report
+  for incomplete locations. The explorer command ends at server exit.
+
+Sunward sends these records only to local stderr. It provides no storage,
+rotation or delivery guarantee. A blocked pipe can slow the process.
+Forced exits or write failures can leave gaps. Other stderr messages may
+include paths and input values. Keep captures private and discard them
+after diagnosis. For a recurring problem, give the maintainer the version,
+operation, outcome, cause and counts after reviewing them for sensitive
+details. See the [event definitions and verification](docs/audits/2026-12-24-observability.md).
 
 ## Verification
 
