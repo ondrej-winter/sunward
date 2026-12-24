@@ -524,6 +524,15 @@ def test_workspace_http_and_cache_clear(study) -> None:
             assert current["rows"][0]["value"] is None
             assert current["rows"][0]["missing_dates"] > response["rows"][0]["missing_dates"]
             assert (await client.put(url, json={"label": "Changed", "payload": data})).is_success
+            newer = {**data, "view": {**data["view"], "future_setting": 42}}
+            failed = await client.put(url, json={"label": "Unsupported", "payload": newer})
+            assert failed.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+            db = Workspace(study.workspace)
+            db.put("search", "trip", "Changed", newer)
+            assert (await client.get("/api/personal")).json()[0]["supported"] is False
+            overwrite = await client.put(url, json={"label": "Old", "payload": data})
+            assert overwrite.status_code == HTTPStatus.CONFLICT
+            assert db.items()[0]["payload"] == newer
             assert (await client.delete(url)).is_success
             assert (await client.delete(favourite)).json() == []
 
@@ -666,5 +675,49 @@ def test_posted_search_preserves_repeated_values_and_origin(study) -> None:
             assert len(response.json()["calendar"]["groups"]) == len(filters["month"])
             assert response.json()["excluded"] == ["ES", "FR"]
             assert response.json()["total"] == len(["Seborga", "Sanremo"])
+
+    asyncio.run(verify())
+
+
+def test_misspelled_controls_never_run_a_default_search(study) -> None:
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers={"origin": study.origin}
+        ) as client:
+            key = (await client.get("/api/results")).json()["result"]
+            for url in (
+                "/api/preview?months=1",
+                "/api/results?countries=IT",
+                f"/api/map/{key}?layers=town&bounds=42&bounds=7&bounds=44&bounds=8",
+            ):
+                assert (await client.get(url)).status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+            for body in (
+                {"countries": ["IT"]},
+                {"measure": '{"keys":"sunshine_hours"}'},
+                {"stat": '{"methods":"median"}'},
+                {"rules": '[{"important":"high"}]'},
+            ):
+                response = await client.post("/api/results", json=body)
+                assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+                assert "detail" in response.json()
+            assert (await client.get(f"/api/details/{key}/3167777")).is_success
+
+    asyncio.run(verify())
+
+
+def test_workspace_read_failures_are_safe_conflicts(study) -> None:
+    db = Workspace(study.workspace)
+    study.workspace.mkdir()
+    db.file.write_bytes(b"not a database")
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            for path in ("/api/defaults", "/api/results", "/api/personal"):
+                response = await client.get(path)
+                assert response.status_code == HTTPStatus.CONFLICT
+                assert "workspace" in response.json()["detail"].lower()
+                assert str(db.file) not in response.text
 
     asyncio.run(verify())

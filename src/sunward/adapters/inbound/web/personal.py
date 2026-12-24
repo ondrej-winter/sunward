@@ -1,6 +1,5 @@
 """Version personal records separately from the weather cache."""
 
-import sqlite3
 from http import HTTPStatus
 from typing import Annotated, Literal
 
@@ -63,7 +62,7 @@ class Snapshot(BaseModel):
 class PersonalItem(BaseModel):
     """A stable place identity or a named query."""
 
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     label: Annotated[str, Field(min_length=1, max_length=160)]
     payload: dict[str, object]
 
@@ -71,7 +70,7 @@ class PersonalItem(BaseModel):
 def _supported(item: dict[str, object]) -> bool:
     try:
         if item["kind"] == "search":
-            Snapshot.model_validate(item["payload"])
+            Snapshot.model_validate(item["payload"], extra="forbid")
     except ValidationError:
         return False
     return True
@@ -83,33 +82,24 @@ def personal_api(workspace: Workspace) -> APIRouter:
 
     @router.get("/api/personal")
     def items() -> list[dict[str, object]]:
-        try:
-            return [item | {"supported": _supported(item)} for item in workspace.items()]
-        except (ValueError, sqlite3.Error, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return [item | {"supported": _supported(item)} for item in workspace.items()]
 
     @router.put("/api/personal/{kind}/{key}")
     def put(kind: Kind, key: str, item: PersonalItem) -> list[dict[str, object]]:
-        try:
-            payload = (
-                Snapshot.model_validate(item.payload).model_dump(mode="json", by_alias=True)
-                if kind == "search"
-                else item.payload
-            )
-            if any(row["kind"] == kind and row["id"] == key and not row["supported"] for row in items()):
-                msg = "This saved item belongs to a different version."
-                raise HTTPException(HTTPStatus.CONFLICT, msg)
-            workspace.put(kind, key, item.label, payload)
-        except (ValueError, sqlite3.Error, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        payload = (
+            Snapshot.model_validate(item.payload, extra="forbid").model_dump(mode="json", by_alias=True)
+            if kind == "search"
+            else item.payload
+        )
+        if any(row["kind"] == kind and row["id"] == key and not row["supported"] for row in items()):
+            msg = "This saved item belongs to a different version."
+            raise HTTPException(HTTPStatus.CONFLICT, msg)
+        workspace.put(kind, key, item.label, payload)
         return items()
 
     @router.delete("/api/personal/{kind}/{key}")
     def delete(kind: Kind, key: str) -> list[dict[str, object]]:
-        try:
-            workspace.delete(kind, key)
-        except (ValueError, sqlite3.Error, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        workspace.delete(kind, key)
         return items()
 
     return router

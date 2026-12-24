@@ -23,10 +23,7 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
 
     @router.post("/preview")
     def estimate(action: Action) -> dict[str, object]:
-        try:
-            return downloads.prepare(action.result, action.town)
-        except (ValueError, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return downloads.prepare(action.result, action.town)
 
     @router.post("/open")
     def opened(action: Action) -> dict[str, object]:
@@ -44,10 +41,7 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
 
     @router.post("/start/{token}")
     def start(token: str) -> dict[str, object]:
-        try:
-            jobs.start(downloads.consume(token))
-        except (ValueError, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        jobs.start(downloads.consume(token))
         return jobs.status()
 
     router.include_router(_controls(jobs))
@@ -63,10 +57,7 @@ def _controls(jobs: Jobs) -> APIRouter:
 
     @router.post("/discard")
     def discard() -> dict[str, object]:
-        try:
-            jobs.discard()
-        except (ValueError, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        jobs.discard()
         return jobs.status()
 
     @router.post("/pause")
@@ -76,10 +67,7 @@ def _controls(jobs: Jobs) -> APIRouter:
 
     @router.post("/resume")
     def resume() -> dict[str, object]:
-        try:
-            jobs.resume()
-        except ValueError as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        jobs.resume()
         return jobs.status()
 
     return router

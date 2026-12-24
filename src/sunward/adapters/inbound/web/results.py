@@ -1,11 +1,9 @@
 """Expose bounded views of local search results."""
 
-import sqlite3
 from dataclasses import asdict
-from http import HTTPStatus
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, TypeAdapter
 
 from sunward.adapters.inbound.web.calendar import DateQuery
@@ -24,7 +22,7 @@ STAT = TypeAdapter(Statistic)
 MEASURE = TypeAdapter(Measure)
 
 
-class Defaults(BaseModel):
+class Defaults(BaseModel, extra="forbid"):
     """Persistent country exclusions."""
 
     excluded: list[Annotated[str, Field(pattern=r"^[A-Z]{2}$")]]
@@ -62,17 +60,11 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
 
     @router.get("/api/places")
     def places(name: Annotated[str, Query(min_length=1)]) -> list[dict[str, object]]:
-        try:
-            return [asdict(place) for place in searches.study.find(name)]
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return [asdict(place) for place in searches.study.find(name)]
 
     @router.get("/api/details/{key}/{town_id}")
     def detail(key: str, town_id: str) -> dict[str, object]:
-        try:
-            return searches.detail(key, town_id)
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        return searches.detail(key, town_id)
 
     @router.get("/api/results")
     def results(q: Annotated[ListQuery, Query()]) -> dict[str, object]:
@@ -83,17 +75,17 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
         # A saved search with many rules can exceed a browser's URL limit.
         calendar = q.calendar()
         exclude = q.exclude
-        try:
-            exclusions = workspace.exclusions() if exclude is None else tuple(sorted(set(exclude) - {""}))
-            area = Area(exclusions, tuple(q.country), tuple(q.bounds))
-            measure = MEASURE.validate_json(q.measure)
-            stat = STAT.validate_json(q.stat)
-            criteria = Criteria(
-                Metric(measure, stat), RULES.validate_json(q.rules), q.reference, alternatives=len(calendar.groups) > 1
-            )
-            key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        exclusions = workspace.exclusions() if exclude is None else tuple(sorted(set(exclude) - {""}))
+        area = Area(exclusions, tuple(q.country), tuple(q.bounds))
+        measure = MEASURE.validate_json(q.measure, extra="forbid")
+        stat = STAT.validate_json(q.stat, extra="forbid")
+        criteria = Criteria(
+            Metric(measure, stat),
+            RULES.validate_json(q.rules, extra="forbid"),
+            q.reference,
+            alternatives=len(calendar.groups) > 1,
+        )
+        key, window = searches.window(area, calendar.batch, criteria, calendar.groups[calendar.part])
         return _page(q, key, area, window) | {
             "calendar": calendar.response(),
             "measure": asdict(measure),
@@ -139,11 +131,8 @@ def _settings(searches: Searches, workspace: Workspace) -> APIRouter:
     @router.put("/api/defaults")
     def save(settings: Defaults) -> Defaults:
         exclusions = tuple(sorted(set(settings.excluded)))
-        try:
-            searches.study.validate(Area(exclusions))
-            workspace.save_exclusions(exclusions)
-        except (ValueError, OSError, sqlite3.Error) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        searches.study.validate(Area(exclusions))
+        workspace.save_exclusions(exclusions)
         return defaults()
 
     return router

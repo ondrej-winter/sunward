@@ -1,6 +1,7 @@
 """Transactional, versioned personal storage kept outside the observation cache."""
 
 import json
+import re
 import sqlite3
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -51,7 +52,15 @@ class Workspace:
             return DEFAULT_EXCLUSIONS
         with self._open() as db:
             row = db.execute("SELECT value FROM preferences WHERE key='excluded'").fetchone()
-        return tuple(json.loads(row[0])) if row else DEFAULT_EXCLUSIONS
+        if row is None:
+            return DEFAULT_EXCLUSIONS
+        codes = json.loads(row[0])
+        if not isinstance(codes, list) or not all(
+            isinstance(code, str) and re.fullmatch("[A-Z]{2}", code) for code in codes
+        ):
+            msg = "Invalid workspace exclusions. Save the country defaults again."
+            raise ValueError(msg)
+        return tuple(codes)
 
     def save_exclusions(self, countries: tuple[str, ...]) -> None:
         """Replace only the country preference."""

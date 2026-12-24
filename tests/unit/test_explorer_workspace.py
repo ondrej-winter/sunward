@@ -47,3 +47,15 @@ def test_bad_upgrade_keeps_original(tmp_path) -> None:
     with closing(sqlite3.connect(db.file)) as conn:
         assert conn.execute("PRAGMA user_version").fetchone() == (0,)
         assert conn.execute("SELECT name FROM sqlite_master WHERE name='preferences'").fetchone() is None
+
+
+@pytest.mark.parametrize("invalid", ["null", '"ES"', '["FR", null]', '["es"]'])
+def test_bad_stored_exclusions_can_be_replaced(tmp_path, invalid) -> None:
+    db = Workspace(tmp_path)
+    db.save_exclusions(("FR",))
+    with closing(sqlite3.connect(db.file)) as conn, conn:
+        conn.execute("UPDATE preferences SET value=? WHERE key='excluded'", [invalid])
+    with pytest.raises(ValueError, match="exclusions"):
+        db.exclusions()
+    db.save_exclusions(())
+    assert db.exclusions() == ()

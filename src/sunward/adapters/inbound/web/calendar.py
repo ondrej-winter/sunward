@@ -29,7 +29,7 @@ class Calendar:
         }
 
 
-class DateQuery(BaseModel):
+class DateQuery(BaseModel, extra="forbid"):
     """Use a preset or a custom window and one type of stay."""
 
     years: int = 9

@@ -1,13 +1,34 @@
 """Serve the local browser client and guard its origin."""
 
 import asyncio
+import sqlite3
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
 
+import duckdb
 from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+
+async def _failure(_request: Request, error: Exception) -> JSONResponse:
+    """Keep the browser's detail field without exposing database or filesystem internals."""
+    status = HTTPStatus.CONFLICT
+    if isinstance(error, ValidationError):
+        status = HTTPStatus.UNPROCESSABLE_ENTITY
+        detail = "Check the search settings and their versions."
+    elif isinstance(error, sqlite3.Error):
+        detail = "Cannot read or update the personal workspace. Check the database and retry."
+    elif isinstance(error, duckdb.Error):
+        detail = "Cannot read the weather cache. Check the dataset and retry."
+    elif isinstance(error, OSError):
+        detail = "Cannot access local data. Check the configured directories and permissions."
+    else:
+        detail = str(error)
+    return JSONResponse({"detail": detail}, status_code=status)
 
 
 def application(
@@ -26,6 +47,9 @@ def application(
             await asyncio.to_thread(stop)
 
     app = FastAPI(openapi_url=None, lifespan=lifetime)
+
+    for error in (ValueError, OSError, sqlite3.Error, duckdb.Error):
+        app.add_exception_handler(error, _failure)
 
     @app.middleware("http")
     async def local_only(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:

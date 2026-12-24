@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from functools import lru_cache
-from http import HTTPStatus
 from math import floor
 from statistics import fmean
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from sunward.features.climate.grid import IfsCell
@@ -23,7 +22,7 @@ if TYPE_CHECKING:
 LIMIT = 1500
 
 
-class View(BaseModel):
+class View(BaseModel, extra="forbid"):
     """Viewport controls are independent of the applied candidate area."""
 
     bounds: list[float] = Field(min_length=4, max_length=4)
@@ -127,10 +126,7 @@ def map_api(searches: Searches) -> APIRouter:
 
     @router.get("/api/map/{key}")
     def viewport(key: str, q: Annotated[View, Query()]) -> dict[str, object]:
-        try:
-            group, window, _ = searches.snapshot(key)
-            return _features(q, window, len(group.periods))
-        except (ValueError, OSError) as exc:
-            raise HTTPException(HTTPStatus.CONFLICT, str(exc)) from exc
+        group, window, _ = searches.snapshot(key)
+        return _features(q, window, len(group.periods))
 
     return router
