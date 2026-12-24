@@ -1,0 +1,2556 @@
+lockfile_version: '4'
+apm_version: 1.0.1
+manifest_targets:
+- agent-skills
+dependencies:
+- repo_url: ondrej-winter/ritebook-shelf
+  name: ritebook-shelf
+  host: github.com
+  resolved_commit: 15d57f722beb12d9edec1e70512b4ac17c600e42
+  version: unknown
+  virtual_path: skills/agnostic-software-development
+  is_virtual: true
+  package_type: skill_bundle
+  deployed_files:
+  - .agents/skills/add-observability
+  - .agents/skills/add-observability/LICENSE
+  - .agents/skills/add-observability/SKILL.md
+  - .agents/skills/add-observability/references/telemetry-design-checklist.md
+  - .agents/skills/api-and-interface-design
+  - .agents/skills/api-and-interface-design/LICENSE
+  - .agents/skills/api-and-interface-design/SKILL.md
+  - .agents/skills/api-and-interface-design/references/boundary-checklist.md
+  - .agents/skills/author-agent-skill
+  - .agents/skills/author-agent-skill/LICENSE
+  - .agents/skills/author-agent-skill/SKILL.md
+  - .agents/skills/author-agents-config
+  - .agents/skills/author-agents-config/LICENSE
+  - .agents/skills/author-agents-config/README.md
+  - .agents/skills/author-agents-config/SKILL.md
+  - .agents/skills/author-agents-config/assets/agents.md.template
+  - .agents/skills/author-agents-config/assets/claude-adapter.md.template
+  - .agents/skills/author-agents-config/assets/clinerules/000-readme.md
+  - .agents/skills/author-agents-config/assets/clinerules/001-command-execution.md
+  - .agents/skills/author-agents-config/assets/clinerules/002-plan-act-modes.md
+  - .agents/skills/author-agents-config/assets/scoped-agents.md.template
+  - .agents/skills/author-agents-config/references/client-adapters.md
+  - .agents/skills/author-agents-config/references/ownership.md
+  - .agents/skills/author-agents-config/references/validation.md
+  - .agents/skills/browser-runtime-verification
+  - .agents/skills/browser-runtime-verification/LICENSE
+  - .agents/skills/browser-runtime-verification/SKILL.md
+  - .agents/skills/ci-cd-and-automation
+  - .agents/skills/ci-cd-and-automation/LICENSE
+  - .agents/skills/ci-cd-and-automation/SKILL.md
+  - .agents/skills/code-review-and-quality
+  - .agents/skills/code-review-and-quality/LICENSE
+  - .agents/skills/code-review-and-quality/SKILL.md
+  - .agents/skills/code-review-and-quality/references/performance-checklist.md
+  - .agents/skills/code-review-and-quality/references/review-template.md
+  - .agents/skills/code-review-and-quality/references/security-checklist.md
+  - .agents/skills/code-simplification
+  - .agents/skills/code-simplification/LICENSE
+  - .agents/skills/code-simplification/SKILL.md
+  - .agents/skills/context-engineering
+  - .agents/skills/context-engineering/LICENSE
+  - .agents/skills/context-engineering/SKILL.md
+  - .agents/skills/conventional-commits
+  - .agents/skills/conventional-commits/LICENSE
+  - .agents/skills/conventional-commits/SKILL.md
+  - .agents/skills/debugging-and-error-recovery
+  - .agents/skills/debugging-and-error-recovery/LICENSE
+  - .agents/skills/debugging-and-error-recovery/SKILL.md
+  - .agents/skills/deprecation-and-migration
+  - .agents/skills/deprecation-and-migration/LICENSE
+  - .agents/skills/deprecation-and-migration/SKILL.md
+  - .agents/skills/documentation-and-adrs
+  - .agents/skills/documentation-and-adrs/LICENSE
+  - .agents/skills/documentation-and-adrs/SKILL.md
+  - .agents/skills/doubt-driven-development
+  - .agents/skills/doubt-driven-development/LICENSE
+  - .agents/skills/doubt-driven-development/SKILL.md
+  - .agents/skills/doubt-driven-development/references/orchestration-patterns.md
+  - .agents/skills/frontend-ui-engineering
+  - .agents/skills/frontend-ui-engineering/LICENSE
+  - .agents/skills/frontend-ui-engineering/SKILL.md
+  - .agents/skills/frontend-ui-engineering/references/accessibility-checklist.md
+  - .agents/skills/git-workflow-and-versioning
+  - .agents/skills/git-workflow-and-versioning/LICENSE
+  - .agents/skills/git-workflow-and-versioning/SKILL.md
+  - .agents/skills/hexagonal-vertical-slices
+  - .agents/skills/hexagonal-vertical-slices/LICENSE
+  - .agents/skills/hexagonal-vertical-slices/SKILL.md
+  - .agents/skills/idea-refine
+  - .agents/skills/idea-refine/LICENSE
+  - .agents/skills/idea-refine/SKILL.md
+  - .agents/skills/idea-refine/references/examples.md
+  - .agents/skills/idea-refine/references/frameworks.md
+  - .agents/skills/idea-refine/references/refinement-criteria.md
+  - .agents/skills/idea-refine/scripts/idea-refine.sh
+  - .agents/skills/incremental-implementation
+  - .agents/skills/incremental-implementation/LICENSE
+  - .agents/skills/incremental-implementation/SKILL.md
+  - .agents/skills/interview-me
+  - .agents/skills/interview-me/LICENSE
+  - .agents/skills/interview-me/SKILL.md
+  - .agents/skills/interview-me/references/interview-examples.md
+  - .agents/skills/performance-optimization
+  - .agents/skills/performance-optimization/LICENSE
+  - .agents/skills/performance-optimization/SKILL.md
+  - .agents/skills/performance-optimization/references/optimization-patterns.md
+  - .agents/skills/performance-optimization/references/performance-checklist.md
+  - .agents/skills/performance-optimization/references/web-performance.md
+  - .agents/skills/persistent-data-modeling
+  - .agents/skills/persistent-data-modeling/LICENSE
+  - .agents/skills/persistent-data-modeling/SKILL.md
+  - .agents/skills/planning-and-task-breakdown
+  - .agents/skills/planning-and-task-breakdown/LICENSE
+  - .agents/skills/planning-and-task-breakdown/SKILL.md
+  - .agents/skills/planning-and-task-breakdown/assets/implementation-plan-template.md
+  - .agents/skills/production-incident-response
+  - .agents/skills/production-incident-response/LICENSE
+  - .agents/skills/production-incident-response/SKILL.md
+  - .agents/skills/review-implementation-plan
+  - .agents/skills/review-implementation-plan/LICENSE
+  - .agents/skills/review-implementation-plan/SKILL.md
+  - .agents/skills/risk-based-test-strategy
+  - .agents/skills/risk-based-test-strategy/LICENSE
+  - .agents/skills/risk-based-test-strategy/SKILL.md
+  - .agents/skills/run-local-quality-gate
+  - .agents/skills/run-local-quality-gate/LICENSE
+  - .agents/skills/run-local-quality-gate/SKILL.md
+  - .agents/skills/security-and-hardening
+  - .agents/skills/security-and-hardening/LICENSE
+  - .agents/skills/security-and-hardening/SKILL.md
+  - .agents/skills/security-and-hardening/references/security-checklist.md
+  - .agents/skills/shipping-and-launch
+  - .agents/skills/shipping-and-launch/LICENSE
+  - .agents/skills/shipping-and-launch/SKILL.md
+  - .agents/skills/shipping-and-launch/references/accessibility-checklist.md
+  - .agents/skills/shipping-and-launch/references/launch-planning-examples.md
+  - .agents/skills/shipping-and-launch/references/launch-readiness-checklist.md
+  - .agents/skills/shipping-and-launch/references/performance-checklist.md
+  - .agents/skills/shipping-and-launch/references/security-checklist.md
+  - .agents/skills/source-driven-development
+  - .agents/skills/source-driven-development/LICENSE
+  - .agents/skills/source-driven-development/SKILL.md
+  - .agents/skills/spec-driven-development
+  - .agents/skills/spec-driven-development/LICENSE
+  - .agents/skills/spec-driven-development/SKILL.md
+  - .agents/skills/spec-driven-development/assets/specification-template.md
+  - .agents/skills/system-design
+  - .agents/skills/system-design/LICENSE
+  - .agents/skills/system-design/SKILL.md
+  - .agents/skills/test-driven-development
+  - .agents/skills/test-driven-development/LICENSE
+  - .agents/skills/test-driven-development/SKILL.md
+  - .agents/skills/test-driven-development/references/testing-patterns.md
+  - .agents/skills/update-project-docs
+  - .agents/skills/update-project-docs/LICENSE
+  - .agents/skills/update-project-docs/SKILL.md
+  - .agents/skills/using-agnostic-software-development-skills
+  - .agents/skills/using-agnostic-software-development-skills/LICENSE
+  - .agents/skills/using-agnostic-software-development-skills/SKILL.md
+  - .agents/skills/using-agnostic-software-development-skills/references/catalog-reference.md
+  - .agents/skills/write-adr
+  - .agents/skills/write-adr/LICENSE
+  - .agents/skills/write-adr/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/add-observability/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/add-observability/SKILL.md: sha256:140da37acebad6e86eb2866927e65dc3b9d3acf15cb3171b9ca276c275fa134e
+    .agents/skills/add-observability/references/telemetry-design-checklist.md: sha256:1193a265e47dd0eb8f443223c57cf25d6293434edf4812bfcc2d058b62f83896
+    .agents/skills/api-and-interface-design/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/api-and-interface-design/SKILL.md: sha256:0d8a0396fc664e83961b3b334af0316a7c2b952ebc9d8f012ea95800391adbc8
+    .agents/skills/api-and-interface-design/references/boundary-checklist.md: sha256:9a3fa2b57d56353c9f8bb1e90a4311f972ea11af93219077e056550a5627bb6e
+    .agents/skills/author-agent-skill/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/author-agent-skill/SKILL.md: sha256:9c27cdeecce584ee56a08e126ebaa9176952bcb263c55f53d0567c187a64e502
+    .agents/skills/author-agents-config/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/author-agents-config/README.md: sha256:225cb254dbe138871f000c4b6ba3ec9bdcf890cd776f99b1c938399a9b321f19
+    .agents/skills/author-agents-config/SKILL.md: sha256:323bb1e2fefa3685b5f5e4d56f3d3c6c05b76823791ce723389fde3a7b0b0de5
+    .agents/skills/author-agents-config/assets/agents.md.template: sha256:940fdce68c46401b0ea8582398523b81fc1ccb4623a1d0191869c30648279c5c
+    .agents/skills/author-agents-config/assets/claude-adapter.md.template: sha256:5be712a8b1acd9da29ae1211071d1165421ae6a1ff0f044de1bfb8bf144f58a5
+    .agents/skills/author-agents-config/assets/clinerules/000-readme.md: sha256:08a4ac3e095c5babbc3f56650f38ad6746753013871639e6cf48355bd2d6dc59
+    .agents/skills/author-agents-config/assets/clinerules/001-command-execution.md: sha256:9af0c177d5787581d69292e127b9ff7a0ccf78550fc26a008954176b8707609a
+    .agents/skills/author-agents-config/assets/clinerules/002-plan-act-modes.md: sha256:4326a72c1e735a5389000686a3e60ba5b0256540c768b6e450e9304e6102df94
+    .agents/skills/author-agents-config/assets/scoped-agents.md.template: sha256:f8746c6cfa863b9e6155444dec72e455e70427d0fadf0e24d4e77e1102b2ea52
+    .agents/skills/author-agents-config/references/client-adapters.md: sha256:8a93d5ca6dcb26f4c221dd2b1f9e8f341ebf13d5c526f8672040debab3275f4e
+    .agents/skills/author-agents-config/references/ownership.md: sha256:0d5c91b46119de171c82b36b22d623d2c6468454770bf19e4975b7311e169c87
+    .agents/skills/author-agents-config/references/validation.md: sha256:92d3c7004d1693a9027dc47ec3ecfa0c184af0faf1cc9f6b517e4fd1b53631ce
+    .agents/skills/browser-runtime-verification/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/browser-runtime-verification/SKILL.md: sha256:9fd8de1d411bf0ade55e080c948636bc90eaf10f0e2757721c31b445af2d44be
+    .agents/skills/ci-cd-and-automation/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/ci-cd-and-automation/SKILL.md: sha256:82a0a08a0d8fe696899fedacad081ddff698aa45e35a71fabf7a04bf654e5926
+    .agents/skills/code-review-and-quality/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/code-review-and-quality/SKILL.md: sha256:9f47b0b62ad4bfacb9a4e9d74acdea27cdcf4f515896e6ec1c49281be29d68b9
+    .agents/skills/code-review-and-quality/references/performance-checklist.md: sha256:02bf208e73c39eb205ef562a7d33b102b294bfcfba2487d7fd710db8787cbc62
+    .agents/skills/code-review-and-quality/references/review-template.md: sha256:d783b9f0403d303b0668f76c950107d16b323155950e969bb12f965906baecc7
+    .agents/skills/code-review-and-quality/references/security-checklist.md: sha256:c0fc6f0699becd777dac7a4f0533d2b1168083db83e06e6e34db657222089a50
+    .agents/skills/code-simplification/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/code-simplification/SKILL.md: sha256:1b67e8f87fe153196d0681f5707f6430314be5637f44f7040165424c9bc626b5
+    .agents/skills/context-engineering/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/context-engineering/SKILL.md: sha256:acad24d376726982f041c80302921c122c577b8da935228320b6a6e7418c4f97
+    .agents/skills/conventional-commits/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/conventional-commits/SKILL.md: sha256:5e0234dbeccf1aacc7f84bd7fdcfd0e35629bb4b1f746d431a0c5d58a1a74703
+    .agents/skills/debugging-and-error-recovery/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/debugging-and-error-recovery/SKILL.md: sha256:96d9662cb53a1dbf3f03e7c4afa5f41d699125e1b866f7d5a428c3c9f36ebf8a
+    .agents/skills/deprecation-and-migration/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/deprecation-and-migration/SKILL.md: sha256:e572ecaba4cff3c61531d3055854cadd778f81035d54251ab1be696c1a174f3e
+    .agents/skills/documentation-and-adrs/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/documentation-and-adrs/SKILL.md: sha256:430179e985d375087663636a9e53370a79d20580305dd0fe56f608ca7decba8a
+    .agents/skills/doubt-driven-development/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/doubt-driven-development/SKILL.md: sha256:cc4de455a1e0167c046e80072321f02d26bfb9098f007367e871e12e6d1cc2ed
+    .agents/skills/doubt-driven-development/references/orchestration-patterns.md: sha256:188699892669e4ae3b31722a47a7be79eb29bf00cfb98d89c59bbd528da96f02
+    .agents/skills/frontend-ui-engineering/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/frontend-ui-engineering/SKILL.md: sha256:1f0e39cd1e73972b042f3934f58dfde7deacc451374dccdbd47b3f8e365c1fb8
+    .agents/skills/frontend-ui-engineering/references/accessibility-checklist.md: sha256:66243a425fae804a002e54419897fca58ed7d87296ab596a4d129872f85a7fe3
+    .agents/skills/git-workflow-and-versioning/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/git-workflow-and-versioning/SKILL.md: sha256:0f94e09a1df4db8028e349f61d8f1964f3329f75a73703e664f3a06e383b3dd7
+    .agents/skills/hexagonal-vertical-slices/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/hexagonal-vertical-slices/SKILL.md: sha256:8e4652fd95e1b277425604a842c2ea69657974daeaec4646fbae3e3c339a42f7
+    .agents/skills/idea-refine/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/idea-refine/SKILL.md: sha256:a4be97cc2713cc50fe92a55046c1f4fcbfee65c54430267d3b78aa7223b57370
+    .agents/skills/idea-refine/references/examples.md: sha256:9211d5747b9bfb6f823e40a00ae3aabdc3fd63e537314329486db1aaee9c757c
+    .agents/skills/idea-refine/references/frameworks.md: sha256:3e41c577a57c566b5ec5db87bd5df0751453566fe56196d4bd1c1f18867b3ed1
+    .agents/skills/idea-refine/references/refinement-criteria.md: sha256:9ed7f1cf9e6c311cbd8dbd50940d46cc3c94ad77c2ec027dfc4208d5a9912122
+    .agents/skills/idea-refine/scripts/idea-refine.sh: sha256:39919b86e8e1fe16bc8177d155f138d6c20815695d67be8ac06aa710d65e1ba2
+    .agents/skills/incremental-implementation/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/incremental-implementation/SKILL.md: sha256:28c7b89374706994abb87fa228e2c76ee82cdb1e9fb7501b53ff92dc336b5434
+    .agents/skills/interview-me/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/interview-me/SKILL.md: sha256:decb4c4ff864723c148c04f08367ade384bc8fbf34fa0cee94b66c2b4de8a0ee
+    .agents/skills/interview-me/references/interview-examples.md: sha256:e79bfea8d641aa1cda88f414af841c3f949857882bdee2d0f35efef1462412a9
+    .agents/skills/performance-optimization/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/performance-optimization/SKILL.md: sha256:9121d0d86cb27bf9324dc2d26e399ed69e2bc915ca895cee2c624c934d88a03a
+    .agents/skills/performance-optimization/references/optimization-patterns.md: sha256:d486d860f0200d4fd836f98c639bfb4d1e4e0b356f74aabdf267817e940b5756
+    .agents/skills/performance-optimization/references/performance-checklist.md: sha256:c9f05b8e527a9b36b81cc7e4d9b59ed2af7e931a8338553b32b40850bf5a9c0c
+    .agents/skills/performance-optimization/references/web-performance.md: sha256:c8dea8588de02f628b59d85a630d9941ac07d70447f966017578f715b625cb4c
+    .agents/skills/persistent-data-modeling/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/persistent-data-modeling/SKILL.md: sha256:ab0993e9ffbc5316585e4509aee18be4d8392cca5d56c6929567fcbeef7cf885
+    .agents/skills/planning-and-task-breakdown/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/planning-and-task-breakdown/SKILL.md: sha256:53d7ddde86457c02c688c41eb6cbcc0cfe72e2aa8ca5558157508b33c0d1b467
+    .agents/skills/planning-and-task-breakdown/assets/implementation-plan-template.md: sha256:f1ee8e141e2e268ff672aa6cdc72d5b637a41421d60dcca0b304471e1b5fb2f7
+    .agents/skills/production-incident-response/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/production-incident-response/SKILL.md: sha256:e2c63394c5bdd27d9463fc24ad8e2e8a183e0e32da0f1b300a0f4921af1f2aa8
+    .agents/skills/review-implementation-plan/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/review-implementation-plan/SKILL.md: sha256:40c27c17f19f48fdb62fd31ee7446d2ecafc45dc1ee13af02b49ae6cef79a0d9
+    .agents/skills/risk-based-test-strategy/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/risk-based-test-strategy/SKILL.md: sha256:f9e5cb268a9467665f38ce37bf9a6d35478412fbf2f9603cb333c63c12b64dc7
+    .agents/skills/run-local-quality-gate/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/run-local-quality-gate/SKILL.md: sha256:35ba9d0c4462815a601b0a81033477c6dbd81c8b4140af3f226045d0d414c20a
+    .agents/skills/security-and-hardening/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/security-and-hardening/SKILL.md: sha256:2779b6e2594c0d1c4eae21027018925dd002fe78159da27b62a1c1e513e5e1fe
+    .agents/skills/security-and-hardening/references/security-checklist.md: sha256:761050ca85e27d670f0d0f51f4d0efef3a30ad1e178b8af8ef016857f4001bbc
+    .agents/skills/shipping-and-launch/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/shipping-and-launch/SKILL.md: sha256:f106f2d9217ae7e44d3086ac558ae36f3e7422ed9bc0ecb7b78feaf9382f9ddf
+    .agents/skills/shipping-and-launch/references/accessibility-checklist.md: sha256:b2f69eb6ba815561322e2c75a436fb171d112357eb44ca940145fb982a97e5f7
+    .agents/skills/shipping-and-launch/references/launch-planning-examples.md: sha256:0df1eb81691c1ccae1eaad5d2ca8b524287e91eb8a519d55e81f5c8990828f5f
+    .agents/skills/shipping-and-launch/references/launch-readiness-checklist.md: sha256:1c5614d0ecd5dc4bda33639b6b9965d1a6223dc57dc368c2d9621646c7c34e80
+    .agents/skills/shipping-and-launch/references/performance-checklist.md: sha256:913e23dcb471ff46e8ff70d2cc86f743725f3eceefa2f6aa6a0911db33c2428d
+    .agents/skills/shipping-and-launch/references/security-checklist.md: sha256:16631141771c98d3247907028fa881df6424c91657793ba0f323b786d3c9a22a
+    .agents/skills/source-driven-development/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/source-driven-development/SKILL.md: sha256:027b8255155d7c3b3f101db5e6d2ea5031621dd759e89bf14948554eab319774
+    .agents/skills/spec-driven-development/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/spec-driven-development/SKILL.md: sha256:c6e72bba56a9218ef5efa4f34cac6835835cbd743f02027abaf0cc6123146a13
+    .agents/skills/spec-driven-development/assets/specification-template.md: sha256:9430f7e7cd830057ee8cea1e373d8fb2187e4d61a156b2203f5e877779a45215
+    .agents/skills/system-design/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/system-design/SKILL.md: sha256:816416d3e2613418ff7d416a8eafe05b8cbc2e1d90b68213f3fa8119229824bf
+    .agents/skills/test-driven-development/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/test-driven-development/SKILL.md: sha256:2aa4cfc0afef4677de53be60ed8d7126d78a976e05348ca27c902cf2a6e85dd3
+    .agents/skills/test-driven-development/references/testing-patterns.md: sha256:0dd229862afc271fef5c6c45162bef0c697ac60cb33442b400bb06eb8e552f5a
+    .agents/skills/update-project-docs/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/update-project-docs/SKILL.md: sha256:3746970f388ed05dba039a0c6f1c06d56b295046943c25d57a8c92f383bb2c27
+    .agents/skills/using-agnostic-software-development-skills/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/using-agnostic-software-development-skills/SKILL.md: sha256:d9a1c28a0e1d0411448ef4a69c05463ae6de9130de38b04055ee985367337a6c
+    .agents/skills/using-agnostic-software-development-skills/references/catalog-reference.md: sha256:beeaacce5fdd4ed8236ec9a1d951cc26d8cf46e8d25ae0f1b9d233601bea269e
+    .agents/skills/write-adr/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/write-adr/SKILL.md: sha256:493b4b6a3d64398a1fcce73216db70daddcd0812df32f9d2f7ea2d70385a521c
+  content_hash: sha256:592c306af32ea0765ab57ddb2984d6c97c3829916c4c90a6801c0a287e09a3b0
+  skill_paths:
+    add-observability: add-observability
+    api-and-interface-design: api-and-interface-design
+    author-agent-skill: author-agent-skill
+    author-agents-config: author-agents-config
+    browser-runtime-verification: browser-runtime-verification
+    ci-cd-and-automation: ci-cd-and-automation
+    code-review-and-quality: code-review-and-quality
+    code-simplification: code-simplification
+    context-engineering: context-engineering
+    conventional-commits: conventional-commits
+    debugging-and-error-recovery: debugging-and-error-recovery
+    deprecation-and-migration: deprecation-and-migration
+    documentation-and-adrs: documentation-and-adrs
+    doubt-driven-development: doubt-driven-development
+    frontend-ui-engineering: frontend-ui-engineering
+    git-workflow-and-versioning: git-workflow-and-versioning
+    hexagonal-vertical-slices: hexagonal-vertical-slices
+    idea-refine: idea-refine
+    incremental-implementation: incremental-implementation
+    interview-me: interview-me
+    performance-optimization: performance-optimization
+    persistent-data-modeling: persistent-data-modeling
+    planning-and-task-breakdown: planning-and-task-breakdown
+    production-incident-response: production-incident-response
+    review-implementation-plan: review-implementation-plan
+    risk-based-test-strategy: risk-based-test-strategy
+    run-local-quality-gate: run-local-quality-gate
+    security-and-hardening: security-and-hardening
+    shipping-and-launch: shipping-and-launch
+    source-driven-development: source-driven-development
+    spec-driven-development: spec-driven-development
+    system-design: system-design
+    test-driven-development: test-driven-development
+    update-project-docs: update-project-docs
+    using-agnostic-software-development-skills: using-agnostic-software-development-skills
+    write-adr: write-adr
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: add-observability/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: api-and-interface-design/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: author-agent-skill/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: author-agents-config/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: browser-runtime-verification/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: ci-cd-and-automation/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: code-review-and-quality/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: code-simplification/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: context-engineering/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: conventional-commits/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: debugging-and-error-recovery/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: deprecation-and-migration/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: documentation-and-adrs/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: doubt-driven-development/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: frontend-ui-engineering/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: git-workflow-and-versioning/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: hexagonal-vertical-slices/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: idea-refine/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: incremental-implementation/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: interview-me/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: performance-optimization/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: persistent-data-modeling/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: planning-and-task-breakdown/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: production-incident-response/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: review-implementation-plan/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: risk-based-test-strategy/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: run-local-quality-gate/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: security-and-hardening/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: shipping-and-launch/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: source-driven-development/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: spec-driven-development/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: system-design/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: test-driven-development/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: update-project-docs/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: using-agnostic-software-development-skills/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: write-adr/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- repo_url: ondrej-winter/ritebook-shelf
+  name: ritebook-shelf
+  host: github.com
+  resolved_commit: 15d57f722beb12d9edec1e70512b4ac17c600e42
+  version: unknown
+  virtual_path: skills/python-software-development
+  is_virtual: true
+  package_type: skill_bundle
+  deployed_files:
+  - .agents/skills/bootstrap-python-app
+  - .agents/skills/bootstrap-python-app/LICENSE
+  - .agents/skills/bootstrap-python-app/SKILL.md
+  - .agents/skills/bootstrap-python-app/assets/Makefile.template
+  - .agents/skills/bootstrap-python-app/assets/ci-cd.yaml.template
+  - .agents/skills/bootstrap-python-app/assets/gitignore.template
+  - .agents/skills/bootstrap-python-app/assets/pre-commit-config.yaml.template
+  - .agents/skills/bootstrap-python-app/assets/pyproject.toml.template
+  - .agents/skills/bootstrap-python-app/assets/smoke-wheel.sh.template
+  - .agents/skills/bootstrap-python-app/assets/test_cli.py.template
+  - .agents/skills/python-add-adapter
+  - .agents/skills/python-add-adapter/LICENSE
+  - .agents/skills/python-add-adapter/SKILL.md
+  - .agents/skills/python-add-env-settings-adapter
+  - .agents/skills/python-add-env-settings-adapter/LICENSE
+  - .agents/skills/python-add-env-settings-adapter/SKILL.md
+  - .agents/skills/python-add-env-settings-adapter/assets/app_settings.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/configuration.template.md
+  - .agents/skills/python-add-env-settings-adapter/assets/env.example.template
+  - .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_adapter.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_init.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_settings.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/exceptions.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/readme_configuration_section.template.md
+  - .agents/skills/python-add-env-settings-adapter/assets/test_app_settings.template.py
+  - .agents/skills/python-add-env-settings-adapter/assets/test_env_settings.template.py
+  - .agents/skills/python-add-port
+  - .agents/skills/python-add-port/LICENSE
+  - .agents/skills/python-add-port/SKILL.md
+  - .agents/skills/python-async-concurrency
+  - .agents/skills/python-async-concurrency/LICENSE
+  - .agents/skills/python-async-concurrency/SKILL.md
+  - .agents/skills/python-build-extensible-cli
+  - .agents/skills/python-build-extensible-cli/LICENSE
+  - .agents/skills/python-build-extensible-cli/SKILL.md
+  - .agents/skills/python-build-extensible-cli/references/product-cli-shell-pattern.md
+  - .agents/skills/python-upgrade-dependencies
+  - .agents/skills/python-upgrade-dependencies/LICENSE
+  - .agents/skills/python-upgrade-dependencies/SKILL.md
+  - .agents/skills/split-python-module
+  - .agents/skills/split-python-module/LICENSE
+  - .agents/skills/split-python-module/SKILL.md
+  - .agents/skills/using-python-software-development-skills
+  - .agents/skills/using-python-software-development-skills/LICENSE
+  - .agents/skills/using-python-software-development-skills/SKILL.md
+  - .agents/skills/verify-python-distribution
+  - .agents/skills/verify-python-distribution/LICENSE
+  - .agents/skills/verify-python-distribution/SKILL.md
+  - .agents/skills/write-pytest-tests
+  - .agents/skills/write-pytest-tests/LICENSE
+  - .agents/skills/write-pytest-tests/SKILL.md
+  - .agents/skills/write-python-docstrings
+  - .agents/skills/write-python-docstrings/LICENSE
+  - .agents/skills/write-python-docstrings/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/bootstrap-python-app/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/bootstrap-python-app/SKILL.md: sha256:1a3aed352cd02292a402d6567e266d06939c5452d90102d6da694764b6c9843f
+    .agents/skills/bootstrap-python-app/assets/Makefile.template: sha256:35a04b3f429fe0aa975993291b678294719de1f756f310b6ba108b831f3e83b2
+    .agents/skills/bootstrap-python-app/assets/ci-cd.yaml.template: sha256:f479a7756c01ef189c5af20e83f3924d3707b095c372cad67ff6ea20f94b8bdc
+    .agents/skills/bootstrap-python-app/assets/gitignore.template: sha256:15d15e97c50c461957d9883fadc9b56c04e0ad9a45c0e584dcf944f25e4fc6f8
+    .agents/skills/bootstrap-python-app/assets/pre-commit-config.yaml.template: sha256:7c5f1e988e3cbadc84eaba58dec37bcaf3d41bf331752cb7ca5a5a4c413ea050
+    .agents/skills/bootstrap-python-app/assets/pyproject.toml.template: sha256:e763466f7d68dbbbaf34213895b8138bf7106aac0ec288d89ad2e3e7d388813f
+    .agents/skills/bootstrap-python-app/assets/smoke-wheel.sh.template: sha256:4521c196ce329681eee344a889d27ae19096451add311755de3193c646f2fb14
+    .agents/skills/bootstrap-python-app/assets/test_cli.py.template: sha256:ac3d8154cb5447700611eb8a881d7c2433c007b318af225c0dc7da803ec4c59e
+    .agents/skills/python-add-adapter/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-add-adapter/SKILL.md: sha256:a1db2999c12fcdda0f8abeb79303e3d7dc5b3f98ecf6e447fa9527086f80597f
+    .agents/skills/python-add-env-settings-adapter/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-add-env-settings-adapter/SKILL.md: sha256:8b8653d49007f8d68df16f8bb589322539226d6812c1c2fe8bdd4e2114f94bd1
+    .agents/skills/python-add-env-settings-adapter/assets/app_settings.template.py: sha256:e1de7102344283891896ca51c4da8f3f2d3df3bd41e7a76104ddb68accf99126
+    .agents/skills/python-add-env-settings-adapter/assets/configuration.template.md: sha256:f812ddc521c76875855b1d53b69deed319069ac8fe08ea6cac486ac24f265c24
+    .agents/skills/python-add-env-settings-adapter/assets/env.example.template: sha256:d248e569db2a6dcf9f0659321b36540602ea0391c77347585f1699c7a2d222f8
+    .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_adapter.template.py: sha256:78661a68944da93c4e28a34a97d0eafe214b94468539d4bdfd6ec61d860d68ae
+    .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_init.template.py: sha256:75800a3bdcea915bd5fb2ce2f6906a9cd7b5c1b95a1a4512a58fdcf84c10ba43
+    .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_settings.template.py: sha256:beeae17c0f1bc86ade2698eab20167a93e56a754432aa27c2e37825e2ed1bacd
+    .agents/skills/python-add-env-settings-adapter/assets/exceptions.template.py: sha256:d780c4fcf5f9d9d032b0fb8efd87c1487de875e294e56908afe4bf01db92f9aa
+    .agents/skills/python-add-env-settings-adapter/assets/readme_configuration_section.template.md: sha256:01678de078ffba9a42245bd687e8a286f1842853b40a2628dc9c3329305947df
+    .agents/skills/python-add-env-settings-adapter/assets/test_app_settings.template.py: sha256:c46412a594566a1e70975e6ee10c4ce0a5a867ff70fdd272dda1890941bbd3e9
+    .agents/skills/python-add-env-settings-adapter/assets/test_env_settings.template.py: sha256:fb3f30658792ecc49e673eda0c6b06322697a677bd6fcc1e9052d3c2005e5d21
+    .agents/skills/python-add-port/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-add-port/SKILL.md: sha256:c981b4414b1a9660b7554b720cff8d8e1a68949099572bd6e45184b40c899557
+    .agents/skills/python-async-concurrency/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-async-concurrency/SKILL.md: sha256:b91e10b6451e70f8a8f891cf7a1a92693cbaa1e0bf5d8ccc32b2906c0bc675b8
+    .agents/skills/python-build-extensible-cli/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-build-extensible-cli/SKILL.md: sha256:285102cbca7d2a99a295331870ed7b22a15d649ef907cf0d61d6c502ad92afe4
+    .agents/skills/python-build-extensible-cli/references/product-cli-shell-pattern.md: sha256:ee55214c31e688b620a0d4aca6c504313c80b09490ea066e3e457b1d4875df5d
+    .agents/skills/python-upgrade-dependencies/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/python-upgrade-dependencies/SKILL.md: sha256:2832d131d84d8d8d4465c4ddfd30bf8070680fc482bf036fab5df6eb4869a1a1
+    .agents/skills/split-python-module/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/split-python-module/SKILL.md: sha256:6278df5b25df2567f0cf1af84ec8253d3273dc16c2be82cba5db9cc04d040bf6
+    .agents/skills/using-python-software-development-skills/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/using-python-software-development-skills/SKILL.md: sha256:1e33723bef2fc7c001c58a16ccceae291623b66cca67f7c0e3118cd7e59f2063
+    .agents/skills/verify-python-distribution/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/verify-python-distribution/SKILL.md: sha256:13633c6ddef2a0699c7c94c7054a3d44f080f28df4ea816641cf3846e7698ddf
+    .agents/skills/write-pytest-tests/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/write-pytest-tests/SKILL.md: sha256:eb0b7d2d729dfaf0248c32fdca31b0ddef5e2ea851406bee72b81ed217a26969
+    .agents/skills/write-python-docstrings/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/write-python-docstrings/SKILL.md: sha256:cf4ba7227818a668db99390e5548b6fe9fab133760195feabfc1255a8a0c8c5e
+  content_hash: sha256:d92f43d73d4892b789ac668b38003a834c60bbb913694d3c28f27bd461ddb9ac
+  skill_paths:
+    bootstrap-python-app: bootstrap-python-app
+    python-add-adapter: python-add-adapter
+    python-add-env-settings-adapter: python-add-env-settings-adapter
+    python-add-port: python-add-port
+    python-async-concurrency: python-async-concurrency
+    python-build-extensible-cli: python-build-extensible-cli
+    python-upgrade-dependencies: python-upgrade-dependencies
+    split-python-module: split-python-module
+    using-python-software-development-skills: using-python-software-development-skills
+    verify-python-distribution: verify-python-distribution
+    write-pytest-tests: write-pytest-tests
+    write-python-docstrings: write-python-docstrings
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: bootstrap-python-app/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-add-adapter/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-add-env-settings-adapter/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-add-port/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-async-concurrency/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-build-extensible-cli/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: python-upgrade-dependencies/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: split-python-module/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: using-python-software-development-skills/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: verify-python-distribution/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: write-pytest-tests/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: write-python-docstrings/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- repo_url: ondrej-winter/ritebook-shelf
+  name: ritebook-shelf
+  host: github.com
+  resolved_commit: 15d57f722beb12d9edec1e70512b4ac17c600e42
+  version: unknown
+  virtual_path: skills/writing-and-editing
+  is_virtual: true
+  package_type: skill_bundle
+  deployed_files:
+  - .agents/skills/condensed-prose-refactor
+  - .agents/skills/condensed-prose-refactor/LICENSE
+  - .agents/skills/condensed-prose-refactor/SKILL.md
+  - .agents/skills/condensed-prose-refactor/references/rhetorical-techniques.md
+  - .agents/skills/copyedit-and-proofread
+  - .agents/skills/copyedit-and-proofread/LICENSE
+  - .agents/skills/copyedit-and-proofread/SKILL.md
+  - .agents/skills/draft-from-brief
+  - .agents/skills/draft-from-brief/LICENSE
+  - .agents/skills/draft-from-brief/SKILL.md
+  - .agents/skills/structural-editing
+  - .agents/skills/structural-editing/LICENSE
+  - .agents/skills/structural-editing/SKILL.md
+  - .agents/skills/verify-claims-and-citations
+  - .agents/skills/verify-claims-and-citations/LICENSE
+  - .agents/skills/verify-claims-and-citations/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/condensed-prose-refactor/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/condensed-prose-refactor/SKILL.md: sha256:e34508582d25872f1832f033866a3fd235b6c692408b3b8d9ad6a47f34fc821e
+    .agents/skills/condensed-prose-refactor/references/rhetorical-techniques.md: sha256:49872c88e35f4b14204bff2b8bdd5f1caf49d02f00d8aca890255da627a6d660
+    .agents/skills/copyedit-and-proofread/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/copyedit-and-proofread/SKILL.md: sha256:8fca014307ea3f7d0836eff9946f7724d8e3ae4338000eda2d44c8b932f17368
+    .agents/skills/draft-from-brief/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/draft-from-brief/SKILL.md: sha256:520994dcb6dfb76e73837a8cff453b55eb23cf59181ba4ae121f1e9ddd3c5765
+    .agents/skills/structural-editing/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/structural-editing/SKILL.md: sha256:f53b6e868016eb0d7d89631a8f91be516a5d4a43ac9b9fd8c066708cacf61fb8
+    .agents/skills/verify-claims-and-citations/LICENSE: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+    .agents/skills/verify-claims-and-citations/SKILL.md: sha256:8dbc7cdc3794c17ec8cdeffef53de2e864c1111433f599318d32db9f1b18a755
+  content_hash: sha256:a5ae644a224e5eb056ff7c4f67c40be5da676be6b50028d5fddfde13a28a35a1
+  skill_paths:
+    condensed-prose-refactor: condensed-prose-refactor
+    copyedit-and-proofread: copyedit-and-proofread
+    draft-from-brief: draft-from-brief
+    structural-editing: structural-editing
+    verify-claims-and-citations: verify-claims-and-citations
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: condensed-prose-refactor/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: copyedit-and-proofread/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: draft-from-brief/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: structural-editing/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+  - path: verify-claims-and-citations/LICENSE
+    source: LICENSE
+    hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+deployments:
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/add-observability
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/add-observability/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/add-observability/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:140da37acebad6e86eb2866927e65dc3b9d3acf15cb3171b9ca276c275fa134e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/add-observability/references/telemetry-design-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:1193a265e47dd0eb8f443223c57cf25d6293434edf4812bfcc2d058b62f83896
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-and-interface-design
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-and-interface-design/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-and-interface-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:0d8a0396fc664e83961b3b334af0316a7c2b952ebc9d8f012ea95800391adbc8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/api-and-interface-design/references/boundary-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9a3fa2b57d56353c9f8bb1e90a4311f972ea11af93219077e056550a5627bb6e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agent-skill
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agent-skill/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agent-skill/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9c27cdeecce584ee56a08e126ebaa9176952bcb263c55f53d0567c187a64e502
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/README.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:225cb254dbe138871f000c4b6ba3ec9bdcf890cd776f99b1c938399a9b321f19
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:323bb1e2fefa3685b5f5e4d56f3d3c6c05b76823791ce723389fde3a7b0b0de5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/agents.md.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:940fdce68c46401b0ea8582398523b81fc1ccb4623a1d0191869c30648279c5c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/claude-adapter.md.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:5be712a8b1acd9da29ae1211071d1165421ae6a1ff0f044de1bfb8bf144f58a5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/clinerules/000-readme.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:08a4ac3e095c5babbc3f56650f38ad6746753013871639e6cf48355bd2d6dc59
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/clinerules/001-command-execution.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9af0c177d5787581d69292e127b9ff7a0ccf78550fc26a008954176b8707609a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/clinerules/002-plan-act-modes.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:4326a72c1e735a5389000686a3e60ba5b0256540c768b6e450e9304e6102df94
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/assets/scoped-agents.md.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:f8746c6cfa863b9e6155444dec72e455e70427d0fadf0e24d4e77e1102b2ea52
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/references/client-adapters.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:8a93d5ca6dcb26f4c221dd2b1f9e8f341ebf13d5c526f8672040debab3275f4e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/references/ownership.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:0d5c91b46119de171c82b36b22d623d2c6468454770bf19e4975b7311e169c87
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/author-agents-config/references/validation.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:92d3c7004d1693a9027dc47ec3ecfa0c184af0faf1cc9f6b517e4fd1b53631ce
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:1a3aed352cd02292a402d6567e266d06939c5452d90102d6da694764b6c9843f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/Makefile.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:35a04b3f429fe0aa975993291b678294719de1f756f310b6ba108b831f3e83b2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/ci-cd.yaml.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:f479a7756c01ef189c5af20e83f3924d3707b095c372cad67ff6ea20f94b8bdc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/gitignore.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:15d15e97c50c461957d9883fadc9b56c04e0ad9a45c0e584dcf944f25e4fc6f8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/pre-commit-config.yaml.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:7c5f1e988e3cbadc84eaba58dec37bcaf3d41bf331752cb7ca5a5a4c413ea050
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/pyproject.toml.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e763466f7d68dbbbaf34213895b8138bf7106aac0ec288d89ad2e3e7d388813f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/smoke-wheel.sh.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:4521c196ce329681eee344a889d27ae19096451add311755de3193c646f2fb14
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bootstrap-python-app/assets/test_cli.py.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:ac3d8154cb5447700611eb8a881d7c2433c007b318af225c0dc7da803ec4c59e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/browser-runtime-verification
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/browser-runtime-verification/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/browser-runtime-verification/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9fd8de1d411bf0ade55e080c948636bc90eaf10f0e2757721c31b445af2d44be
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ci-cd-and-automation
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ci-cd-and-automation/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ci-cd-and-automation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:82a0a08a0d8fe696899fedacad081ddff698aa45e35a71fabf7a04bf654e5926
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9f47b0b62ad4bfacb9a4e9d74acdea27cdcf4f515896e6ec1c49281be29d68b9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality/references/performance-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:02bf208e73c39eb205ef562a7d33b102b294bfcfba2487d7fd710db8787cbc62
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality/references/review-template.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:d783b9f0403d303b0668f76c950107d16b323155950e969bb12f965906baecc7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-review-and-quality/references/security-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:c0fc6f0699becd777dac7a4f0533d2b1168083db83e06e6e34db657222089a50
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-simplification
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-simplification/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/code-simplification/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:1b67e8f87fe153196d0681f5707f6430314be5637f44f7040165424c9bc626b5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/condensed-prose-refactor
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/condensed-prose-refactor/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/condensed-prose-refactor/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e34508582d25872f1832f033866a3fd235b6c692408b3b8d9ad6a47f34fc821e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/condensed-prose-refactor/references/rhetorical-techniques.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:49872c88e35f4b14204bff2b8bdd5f1caf49d02f00d8aca890255da627a6d660
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/context-engineering
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/context-engineering/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/context-engineering/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:acad24d376726982f041c80302921c122c577b8da935228320b6a6e7418c4f97
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/conventional-commits
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/conventional-commits/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/conventional-commits/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:5e0234dbeccf1aacc7f84bd7fdcfd0e35629bb4b1f746d431a0c5d58a1a74703
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/copyedit-and-proofread
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/copyedit-and-proofread/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/copyedit-and-proofread/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:8fca014307ea3f7d0836eff9946f7724d8e3ae4338000eda2d44c8b932f17368
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/debugging-and-error-recovery
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/debugging-and-error-recovery/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/debugging-and-error-recovery/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:96d9662cb53a1dbf3f03e7c4afa5f41d699125e1b866f7d5a428c3c9f36ebf8a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deprecation-and-migration
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deprecation-and-migration/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deprecation-and-migration/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e572ecaba4cff3c61531d3055854cadd778f81035d54251ab1be696c1a174f3e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/documentation-and-adrs
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/documentation-and-adrs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/documentation-and-adrs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:430179e985d375087663636a9e53370a79d20580305dd0fe56f608ca7decba8a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/doubt-driven-development
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/doubt-driven-development/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/doubt-driven-development/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:cc4de455a1e0167c046e80072321f02d26bfb9098f007367e871e12e6d1cc2ed
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/doubt-driven-development/references/orchestration-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:188699892669e4ae3b31722a47a7be79eb29bf00cfb98d89c59bbd528da96f02
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/draft-from-brief
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/draft-from-brief/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/draft-from-brief/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:520994dcb6dfb76e73837a8cff453b55eb23cf59181ba4ae121f1e9ddd3c5765
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/frontend-ui-engineering
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/frontend-ui-engineering/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/frontend-ui-engineering/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:1f0e39cd1e73972b042f3934f58dfde7deacc451374dccdbd47b3f8e365c1fb8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/frontend-ui-engineering/references/accessibility-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:66243a425fae804a002e54419897fca58ed7d87296ab596a4d129872f85a7fe3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-workflow-and-versioning
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-workflow-and-versioning/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-workflow-and-versioning/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:0f94e09a1df4db8028e349f61d8f1964f3329f75a73703e664f3a06e383b3dd7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/hexagonal-vertical-slices
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/hexagonal-vertical-slices/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/hexagonal-vertical-slices/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:8e4652fd95e1b277425604a842c2ea69657974daeaec4646fbae3e3c339a42f7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:a4be97cc2713cc50fe92a55046c1f4fcbfee65c54430267d3b78aa7223b57370
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/references/examples.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9211d5747b9bfb6f823e40a00ae3aabdc3fd63e537314329486db1aaee9c757c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/references/frameworks.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:3e41c577a57c566b5ec5db87bd5df0751453566fe56196d4bd1c1f18867b3ed1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/references/refinement-criteria.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9ed7f1cf9e6c311cbd8dbd50940d46cc3c94ad77c2ec027dfc4208d5a9912122
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/idea-refine/scripts/idea-refine.sh
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:39919b86e8e1fe16bc8177d155f138d6c20815695d67be8ac06aa710d65e1ba2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/incremental-implementation
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/incremental-implementation/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/incremental-implementation/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:28c7b89374706994abb87fa228e2c76ee82cdb1e9fb7501b53ff92dc336b5434
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/interview-me
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/interview-me/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/interview-me/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:decb4c4ff864723c148c04f08367ade384bc8fbf34fa0cee94b66c2b4de8a0ee
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/interview-me/references/interview-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e79bfea8d641aa1cda88f414af841c3f949857882bdee2d0f35efef1462412a9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9121d0d86cb27bf9324dc2d26e399ed69e2bc915ca895cee2c624c934d88a03a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/references/optimization-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:d486d860f0200d4fd836f98c639bfb4d1e4e0b356f74aabdf267817e940b5756
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/references/performance-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:c9f05b8e527a9b36b81cc7e4d9b59ed2af7e931a8338553b32b40850bf5a9c0c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/performance-optimization/references/web-performance.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:c8dea8588de02f628b59d85a630d9941ac07d70447f966017578f715b625cb4c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/persistent-data-modeling
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/persistent-data-modeling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/persistent-data-modeling/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:ab0993e9ffbc5316585e4509aee18be4d8392cca5d56c6929567fcbeef7cf885
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/planning-and-task-breakdown
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/planning-and-task-breakdown/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/planning-and-task-breakdown/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:53d7ddde86457c02c688c41eb6cbcc0cfe72e2aa8ca5558157508b33c0d1b467
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/planning-and-task-breakdown/assets/implementation-plan-template.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:f1ee8e141e2e268ff672aa6cdc72d5b637a41421d60dcca0b304471e1b5fb2f7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/production-incident-response
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/production-incident-response/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/production-incident-response/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e2c63394c5bdd27d9463fc24ad8e2e8a183e0e32da0f1b300a0f4921af1f2aa8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-adapter
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-adapter/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-adapter/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:a1db2999c12fcdda0f8abeb79303e3d7dc5b3f98ecf6e447fa9527086f80597f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:8b8653d49007f8d68df16f8bb589322539226d6812c1c2fe8bdd4e2114f94bd1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/app_settings.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e1de7102344283891896ca51c4da8f3f2d3df3bd41e7a76104ddb68accf99126
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/configuration.template.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:f812ddc521c76875855b1d53b69deed319069ac8fe08ea6cac486ac24f265c24
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/env.example.template
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:d248e569db2a6dcf9f0659321b36540602ea0391c77347585f1699c7a2d222f8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_adapter.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:78661a68944da93c4e28a34a97d0eafe214b94468539d4bdfd6ec61d860d68ae
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_init.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:75800a3bdcea915bd5fb2ce2f6906a9cd7b5c1b95a1a4512a58fdcf84c10ba43
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/env_settings_adapter_settings.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:beeae17c0f1bc86ade2698eab20167a93e56a754432aa27c2e37825e2ed1bacd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/exceptions.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:d780c4fcf5f9d9d032b0fb8efd87c1487de875e294e56908afe4bf01db92f9aa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/readme_configuration_section.template.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:01678de078ffba9a42245bd687e8a286f1842853b40a2628dc9c3329305947df
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/test_app_settings.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:c46412a594566a1e70975e6ee10c4ce0a5a867ff70fdd272dda1890941bbd3e9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-env-settings-adapter/assets/test_env_settings.template.py
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:fb3f30658792ecc49e673eda0c6b06322697a677bd6fcc1e9052d3c2005e5d21
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-port
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-port/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-add-port/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:c981b4414b1a9660b7554b720cff8d8e1a68949099572bd6e45184b40c899557
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-async-concurrency
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-async-concurrency/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-async-concurrency/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:b91e10b6451e70f8a8f891cf7a1a92693cbaa1e0bf5d8ccc32b2906c0bc675b8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-build-extensible-cli
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-build-extensible-cli/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-build-extensible-cli/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:285102cbca7d2a99a295331870ed7b22a15d649ef907cf0d61d6c502ad92afe4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-build-extensible-cli/references/product-cli-shell-pattern.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:ee55214c31e688b620a0d4aca6c504313c80b09490ea066e3e457b1d4875df5d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-upgrade-dependencies
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-upgrade-dependencies/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/python-upgrade-dependencies/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:2832d131d84d8d8d4465c4ddfd30bf8070680fc482bf036fab5df6eb4869a1a1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-implementation-plan
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-implementation-plan/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-implementation-plan/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:40c27c17f19f48fdb62fd31ee7446d2ecafc45dc1ee13af02b49ae6cef79a0d9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/risk-based-test-strategy
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/risk-based-test-strategy/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/risk-based-test-strategy/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:f9e5cb268a9467665f38ce37bf9a6d35478412fbf2f9603cb333c63c12b64dc7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/run-local-quality-gate
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/run-local-quality-gate/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/run-local-quality-gate/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:35ba9d0c4462815a601b0a81033477c6dbd81c8b4140af3f226045d0d414c20a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/security-and-hardening
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/security-and-hardening/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/security-and-hardening/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:2779b6e2594c0d1c4eae21027018925dd002fe78159da27b62a1c1e513e5e1fe
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/security-and-hardening/references/security-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:761050ca85e27d670f0d0f51f4d0efef3a30ad1e178b8af8ef016857f4001bbc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:f106f2d9217ae7e44d3086ac558ae36f3e7422ed9bc0ecb7b78feaf9382f9ddf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/references/accessibility-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:b2f69eb6ba815561322e2c75a436fb171d112357eb44ca940145fb982a97e5f7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/references/launch-planning-examples.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:0df1eb81691c1ccae1eaad5d2ca8b524287e91eb8a519d55e81f5c8990828f5f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/references/launch-readiness-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:1c5614d0ecd5dc4bda33639b6b9965d1a6223dc57dc368c2d9621646c7c34e80
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/references/performance-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:913e23dcb471ff46e8ff70d2cc86f743725f3eceefa2f6aa6a0911db33c2428d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/shipping-and-launch/references/security-checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:16631141771c98d3247907028fa881df6424c91657793ba0f323b786d3c9a22a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/source-driven-development
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/source-driven-development/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/source-driven-development/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:027b8255155d7c3b3f101db5e6d2ea5031621dd759e89bf14948554eab319774
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/spec-driven-development
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/spec-driven-development/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/spec-driven-development/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:c6e72bba56a9218ef5efa4f34cac6835835cbd743f02027abaf0cc6123146a13
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/spec-driven-development/assets/specification-template.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:9430f7e7cd830057ee8cea1e373d8fb2187e4d61a156b2203f5e877779a45215
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/split-python-module
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/split-python-module/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/split-python-module/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:6278df5b25df2567f0cf1af84ec8253d3273dc16c2be82cba5db9cc04d040bf6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/structural-editing
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/structural-editing/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/structural-editing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:f53b6e868016eb0d7d89631a8f91be516a5d4a43ac9b9fd8c066708cacf61fb8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/system-design
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/system-design/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/system-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:816416d3e2613418ff7d416a8eafe05b8cbc2e1d90b68213f3fa8119229824bf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-driven-development
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-driven-development/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-driven-development/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:2aa4cfc0afef4677de53be60ed8d7126d78a976e05348ca27c902cf2a6e85dd3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/test-driven-development/references/testing-patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:0dd229862afc271fef5c6c45162bef0c697ac60cb33442b400bb06eb8e552f5a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/update-project-docs
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/update-project-docs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/update-project-docs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:3746970f388ed05dba039a0c6f1c06d56b295046943c25d57a8c92f383bb2c27
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-agnostic-software-development-skills
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-agnostic-software-development-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-agnostic-software-development-skills/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:d9a1c28a0e1d0411448ef4a69c05463ae6de9130de38b04055ee985367337a6c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-agnostic-software-development-skills/references/catalog-reference.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:beeaacce5fdd4ed8236ec9a1d951cc26d8cf46e8d25ae0f1b9d233601bea269e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-python-software-development-skills
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-python-software-development-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/using-python-software-development-skills/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:1e33723bef2fc7c001c58a16ccceae291623b66cca67f7c0e3118cd7e59f2063
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-claims-and-citations
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-claims-and-citations/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-claims-and-citations/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  active_owner: ondrej-winter/ritebook-shelf/skills/writing-and-editing
+  content_hash: sha256:8dbc7cdc3794c17ec8cdeffef53de2e864c1111433f599318d32db9f1b18a755
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-python-distribution
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-python-distribution/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-python-distribution/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:13633c6ddef2a0699c7c94c7054a3d44f080f28df4ea816641cf3846e7698ddf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-adr
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-adr/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-adr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+  content_hash: sha256:493b4b6a3d64398a1fcce73216db70daddcd0812df32f9d2f7ea2d70385a521c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-pytest-tests
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-pytest-tests/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-pytest-tests/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:eb0b7d2d729dfaf0248c32fdca31b0ddef5e2ea851406bee72b81ed217a26969
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-python-docstrings
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-python-docstrings/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:e96337715fcb966d54c7f60742252ad154203eb8bac6a3f9f477a915f901ca51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/write-python-docstrings/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ondrej-winter/ritebook-shelf/skills/python-software-development
+  active_owner: ondrej-winter/ritebook-shelf/skills/python-software-development
+  content_hash: sha256:cf4ba7227818a668db99390e5548b6fe9fab133760195feabfc1255a8a0c8c5e

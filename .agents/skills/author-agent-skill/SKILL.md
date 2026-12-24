@@ -2,8 +2,8 @@
 name: author-agent-skill
 description: Create, update, or review Agent Skill directories and SKILL.md files for valid frontmatter, structure, portability, progressive disclosure, and validation readiness.
 metadata:
-  version: "2.3.0"
-  last-verified: "2026-12-07T20:10:41Z"
+  version: "2.3.1"
+  last-verified: "2026-12-24T12:49:49Z"
 ---
 
 # Author Agent Skill
@@ -181,10 +181,10 @@ when available, the open reference validator:
 skills-ref validate <path/to/skill-directory>
 ```
 
-For this shelf, run `ritebook skills lint --root skills` from the repository root.
-For a focused check, copy the complete skill directory under an empty temporary
-parent and pass that parent to `--root`. Ritebook builds catalog paths relative
-to the scan root. Pass the individual skill directory to `skills-ref validate`.
+For this shelf, pass the individual canonical directory to `skills-ref validate`.
+After reconciling copies in step 6, run `make check-apm-state` from the shelf
+root. The check verifies the locked selection and Cline scaffold. Validate
+skills outside that selection individually too.
 When a validator is unavailable, manually check the format rules
 above and report the missing automated check. A validator pass never substitutes
 for content review; if its result conflicts with the current specification,

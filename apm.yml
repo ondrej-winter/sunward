@@ -1,0 +1,11 @@
+name: my-project
+version: 1.0.0
+
+targets:
+  - agent-skills
+
+dependencies:
+  apm:
+    - ondrej-winter/ritebook-shelf/skills/agnostic-software-development
+    - ondrej-winter/ritebook-shelf/skills/python-software-development
+    - ondrej-winter/ritebook-shelf/skills/writing-and-editing
