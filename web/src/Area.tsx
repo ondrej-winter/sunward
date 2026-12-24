@@ -1,3 +1,4 @@
+import { Globe2, Database } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 export interface Geography {
@@ -50,13 +51,18 @@ export function Area({
     }
   }
   return (
-    <div className="area">
-      <strong>
-        {countries.length ? list(countries) : 'Europe'}
-        {excluded.length ? ' · Excluding ' + list(excluded) : ''}
-      </strong>
-      <details>
-        <summary>Search area</summary>
+    <>
+      <details className="area">
+        <summary>
+          <Globe2 />
+          <span>
+            <span>Search area</span>
+            <small>
+              {countries.length ? list(countries) : 'Europe'}
+              {excluded.length ? ' · Excluding ' + list(excluded) : ''}
+            </small>
+          </span>
+        </summary>
         <div className="geography">
           <label>
             Countries to include
@@ -114,8 +120,11 @@ export function Area({
           </div>
         </div>
       </details>
-      <details>
-        <summary>Catalogue &amp; coverage</summary>
+      <details className="area">
+        <summary>
+          <Database />
+          <span>Catalogue &amp; coverage</span>
+        </summary>
         <p>
           GeoNames · {catalogue.date} · CC BY 4.0 · {catalogue.grid} within {catalogue.cutoff} km
         </p>
@@ -131,7 +140,7 @@ export function Area({
           Countries SHA-256 {catalogue.countries}
         </small>
       </details>
-    </div>
+    </>
   )
 }
 

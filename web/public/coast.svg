@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="180" viewBox="0 0 1280 180">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#b9dedb"/><stop offset=".52" stop-color="#ffebc6"/><stop offset="1" stop-color="#ffd097"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".12" y2="1">
+      <stop stop-color="#9fcfcc"/><stop offset="1" stop-color="#58a7ab"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffb24c"/><stop offset="1" stop-color="#ffd175"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#fcf5e5"/><stop offset=".23" stop-color="#fcf5e5"/><stop offset=".38" stop-color="#fcf5e5" stop-opacity=".85"/><stop offset=".58" stop-color="#fff5da" stop-opacity="0"/>
+    </linearGradient>
+    <g id="tree">
+      <path d="M0 0V-10" stroke="#264d43" stroke-width="2"/>
+      <path d="M0-67Q-3-58-4-42L-6-29L-5-26Q-8-7-1-5Q6-4 5-23L6-24L4-38L4-43Z" fill="#164b43"/>
+      <path d="M0-67Q-3-58-4-42L-6-29L-5-26Q-8-7-1-5L-2-29L0-33L-1-42Z" fill="#37705a"/>
+    </g>
+    <g id="house">
+      <path d="M0 0V-23H26V0" fill="#fff1cd"/>
+      <path d="M17 0V-23H26V0" fill="#d79768"/>
+      <path d="M-2-23L3-29H22L28-23Z" fill="#bf5937"/>
+      <path d="M-2-23L3-29H14L19-23Z" fill="#e68248"/>
+      <path d="M3-17H6M10-17H13M3-8H6M10-8H13M21-17H23M21-8H23" stroke="#326059" stroke-width="5"/>
+    </g>
+    <g id="village">
+      <use xlink:href="#house" transform="translate(24 -6) scale(.8 1.4)"/>
+      <use xlink:href="#house" transform="translate(3 1) scale(.9 1.1)"/>
+      <use xlink:href="#house" transform="translate(40 3) scale(1.2 .9)"/>
+      <use xlink:href="#house" transform="translate(16 6) scale(1.2 .7)"/>
+    </g>
+    <path id="gull" d="M0 0Q7-1 11 5Q15 0 24 1Q15 2 11 8Q6 2 0 0" fill="#33605c"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1280V180H0Z"/>
+  <circle cx="776" cy="76" r="51" fill="#fff0b3" opacity=".5"/>
+  <circle cx="776" cy="76" r="43" fill="url(#sun)"/>
+  <path d="M420 55H724L687 52L673 48L644 47Q620 18 585 44L534 43ZM830 62H1080L978 56L951 49L922 50L896 46L877 54ZM726 88H807L789 86H760Z" fill="#fff7df" opacity=".8"/>
+  <use xlink:href="#gull" transform="translate(850 23) rotate(-9) scale(.9)"/>
+  <use xlink:href="#gull" transform="translate(881 16) rotate(12) scale(.54)"/>
+  <use xlink:href="#gull" transform="translate(876 37) rotate(-8) scale(.64)"/>
+  <!-- Distant ridges and the inlet -->
+  <path d="M0 85L458 52L525 68L593 60L620 68L640 69L678 89L724 93L755 103L816 116H0Z" fill="#a2c2b9"/>
+  <path d="M0 72L453 48L520 88L568 76L620 87L661 102L730 115H0Z" fill="#6ba6a2"/>
+  <path d="M1280 18L1170 30L1130 21L1090 36L1049 31L992 53L967 51L927 72L901 74L852 96L807 106L785 115H1280Z" fill="#91b9b1"/>
+  <path d="M1280 32L1142 43L1098 62L1060 58L998 80L970 77L930 87L912 98L873 104L836 115H1280Z" fill="#5a9994"/>
+  <path d="M0 111H1280V180H0Z" fill="url(#water)"/>
+  <path d="M629 112H953M699 120H889M648 132H743M811 141H971M586 161H716M834 169H968" stroke="#f4f2d1" stroke-width="1.5" opacity=".7"/>
+  <path d="M722 112H830L802 115H747ZM749 118H803L782 121H740ZM727 124H796L811 126H751ZM761 130H820L770 134ZM731 137H785L773 140H723ZM764 145H806L784 148H754ZM738 155H782L763 158H721ZM784 162H828L770 165ZM752 173H785L740 177Z" fill="#ffdfa1"/>
+  <path d="M949 77L923 98L885 108L864 116L925 120L951 126H1280V32L1192 32L1132 39L1089 55L1020 61L978 81Z" fill="#397f79"/>
+  <path d="M892 147H939L981 140L966 136L999 132L958 123L945 121L933 115L1280 102V180H994L1034 167L965 148Z" fill="#fbe8bf"/>
+  <!-- A sailing boat -->
+  <path d="M851 114V145H832Z" fill="#fff9e7"/>
+  <path d="M853 121V145H865Z" fill="#ffdd99"/>
+  <path d="M829 147H869L863 152H836Z" fill="#23595a"/>
+  <path d="M822 153H872M836 157H853" stroke="#d3e6cf" stroke-width="2"/>
+  <!-- Ochre cliffs and hillside town -->
+  <path d="M1280 16L1210 35L1141 52L1117 70L1061 84L1020 83L1006 100L970 101L953 112L928 118L966 122L990 130L1030 137L993 144L969 149L1023 159L1060 180H1280Z" fill="#e3a469"/>
+  <path d="M970 149L993 144L1036 138L1001 130L1022 129L1014 119L1052 125L1093 105L1126 97L1158 105L1119 134L1106 151L1166 180H1050L1026 165Z" fill="#b9764e"/>
+  <path d="M998 148L1035 141L1023 158L1059 147L1048 164L1085 180H1050L1023 161L975 150Z" fill="#f7c383"/>
+  <path d="M928 118L957 105L992 81L1048 89L1092 59L1124 55L1156 37L1190 41L1238 4L1280 0V97L1184 103L1074 94L1040 113L982 117Z" fill="#437963"/>
+  <use xlink:href="#tree" transform="translate(1014 99) scale(.48)"/>
+  <use xlink:href="#tree" transform="translate(1078 80) scale(.59)"/>
+  <use xlink:href="#tree" transform="translate(1090 84) scale(.77)"/>
+  <use xlink:href="#village" transform="translate(1110 64) scale(.68)"/>
+  <use xlink:href="#village" transform="translate(1060 92) scale(.83)"/>
+  <use xlink:href="#village" transform="translate(974 112) scale(.61)"/>
+  <path d="M1037 99V56H1052V99Z" fill="#fff2cc"/>
+  <path d="M1047 56H1052V99H1047Z" fill="#d89962"/>
+  <path d="M1035 56L1044 37L1054 56Z" fill="#bf5b39"/>
+  <path d="M1040 69V63Q1042 59 1044 63V69Z" fill="#375d56"/>
+  <use xlink:href="#house" transform="translate(1019 107) scale(1 .85)"/>
+  <use xlink:href="#village" transform="translate(1040 119) scale(.71)"/>
+  <use xlink:href="#tree" transform="translate(1122 113) scale(1.19)"/>
+  <use xlink:href="#tree" transform="translate(1139 107) scale(1.55)"/>
+  <use xlink:href="#village" transform="translate(1140 104) scale(1.25)"/>
+  <path d="M944 115Q949 107 962 111Q977 99 987 113L1007 113Q1017 101 1030 114Q1059 107 1073 118Q1078 102 1097 109Q1116 82 1147 99Q1164 85 1175 86L1280 34V180H1104L1075 163L1117 131L1051 127L1024 118Z" fill="#28665a"/>
+  <use xlink:href="#tree" transform="translate(1174 131) scale(1.25)"/>
+  <use xlink:href="#tree" transform="translate(1200 134) scale(1.92)"/>
+  <use xlink:href="#tree" transform="translate(1228 130) scale(2.4)"/>
+  <use xlink:href="#tree" transform="translate(1252 124) scale(1.5)"/>
+  <path d="M1013 180Q1038 161 1073 173Q1086 148 1118 154Q1138 124 1170 132Q1182 113 1200 113Q1217 85 1253 94L1280 61V180Z" fill="#143f3c"/>
+  <path fill="url(#fade)" d="M0 0H1280V180H0Z"/>
+</svg>

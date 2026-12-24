@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Series } from './Dates'
 import type { Summary } from './Statistics'
@@ -39,33 +40,35 @@ export function Reference({ current, select }: { current?: Place | null; select:
     return () => controller.abort()
   }, [name])
   return (
-    <div className="area">
-      <strong>
-        Reference ·{' '}
-        {current ? current.name + ', ' + current.country : current === null ? 'Unavailable' : 'Checking…'}
-      </strong>
-      <details ref={panel}>
-        <summary>Change reference</summary>
-        <p>Search the entire catalogue. The reference can fall outside your filters.</p>
-        <label>
-          Reference town
-          <input type="search" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <p aria-live="polite">{error}</p>
-        {matches.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => {
-              select(t.id)
-              setName('')
-              if (panel.current) panel.current.open = false
-            }}
-          >
-            {t.name}, {t.country} · {t.latitude.toFixed(3)}°, {t.longitude.toFixed(3)}° · {t.id}
-          </button>
-        ))}
-      </details>
-    </div>
+    <details className="area" ref={panel}>
+      <summary>
+        <MapPin />
+        <span>
+          <span>Change reference</span>
+          <small>
+            {current ? current.name + ', ' + current.country : current === null ? 'Unavailable' : 'Checking…'}
+          </small>
+        </span>
+      </summary>
+      <p>Search the entire catalogue. The reference can fall outside your filters.</p>
+      <label>
+        Reference town
+        <input type="search" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <p aria-live="polite">{error}</p>
+      {matches.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => {
+            select(t.id)
+            setName('')
+            if (panel.current) panel.current.open = false
+          }}
+        >
+          {t.name}, {t.country} · {t.latitude.toFixed(3)}°, {t.longitude.toFixed(3)}° · {t.id}
+        </button>
+      ))}
+    </details>
   )
 }
 

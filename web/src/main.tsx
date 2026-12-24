@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
+import './rankings.css'
 import { Coverage } from './Coverage'
 import { Results } from './Results'
 
@@ -28,7 +29,8 @@ function Explorer() {
       <header>
         <span className="brand">
           <img width="34" height="34" src="/sunward.svg" alt="" />
-          Sunward
+          <span>Sunward</span>
+          <span className="product">Climate explorer</span>
         </span>
         {error ? (
           <div role="alert">

@@ -1,13 +1,30 @@
-import { CoveragePlan, Transfer, openTown, type Estimate } from './Downloads'
+import { WeatherDownloads, openTown, type Estimate } from './Downloads'
 import { GeographicMap } from './Map'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownWideNarrow, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import {
+  ArrowDownWideNarrow,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+  ChevronDown,
+  CircleCheck,
+  Info,
+  CircleDashed,
+} from 'lucide-react'
 
 import { Area, MissingTown, type Geography } from './Area'
 
 import { DateEditor, datesQuery, initial, title, type Series, type Calendar } from './Dates'
 
-import { configured, MeasureEditor, useRegistry, type Measure, type Registry } from './Measures'
+import {
+  configured,
+  MeasureDefinition,
+  MeasureEditor,
+  useRegistry,
+  type Measure,
+  type Registry,
+} from './Measures'
 
 import { Annual, standard, statisticLabel, type Statistic, type Summary } from './Statistics'
 
@@ -16,6 +33,7 @@ import { RuleEditor, Reasons, Months, type Choice, statuses, type Rule, type Ass
 import { Reference, Comparison, type Place } from './Reference'
 
 import { Detail } from './Detail'
+import { Personal, initialMap, type Item } from './Personal'
 export interface Town {
   choice: Choice | null
   delta: number | null
@@ -77,26 +95,45 @@ function TownTable({
   label: string
   unit: string
 }) {
+  const preferences = rules.some((r) => r.importance !== 'mandatory')
+  const metric =
+    (page.calendar?.groups.length > 1 ? series?.label + ' · ' : '') +
+    statisticLabel(stat, unit) +
+    ' · ' +
+    label +
+    ' (' +
+    (stat.method === 'frequency' ? '%' : unit) +
+    ')'
   return (
-    <table>
+    <table aria-label="Town rankings" className={preferences ? 'preferences' : undefined}>
       <thead>
         <tr>
-          <th>Metric rank</th>
-          {rules.some((r) => r.importance !== 'mandatory') && <th>Preference rank</th>}
-          <th>Town</th>
-          <th>
-            {page.calendar?.groups.length > 1 && series?.label + ' · '}
-            {statisticLabel(stat, unit)} · {label} ({stat.method === 'frequency' ? '%' : unit})
+          <th scope="col" className="rank">
+            Metric rank
           </th>
-          <th>Coverage</th>
+          {preferences && (
+            <th scope="col" className="score">
+              Preference rank
+            </th>
+          )}
+          <th scope="col">Town</th>
+          <th scope="col" className="metric">
+            {metric}
+          </th>
+          <th scope="col" className="availability">
+            Coverage
+          </th>
         </tr>
       </thead>
       <tbody>
         {rows.map((town) => (
           <tr key={town.id} aria-selected={selected === town.id}>
-            <td>{town.rank ?? '—'}</td>
-            {rules.some((r) => r.importance !== 'mandatory') && (
-              <td>
+            <td className="rank">
+              <span title="Metric rank">{town.rank ?? '—'}</span>
+            </td>
+            {preferences && (
+              <td className="score">
+                <span className="compact-label">Preference rank </span>
                 {town.preference_rank ?? '—'}
                 <small>
                   {(town.choice ?? town.assessment).score === null
@@ -105,7 +142,7 @@ function TownTable({
                 </small>
               </td>
             )}
-            <td>
+            <td className="place">
               <button className="town" aria-label={'Inspect ' + town.name} onClick={() => select(town.id)}>
                 {town.name}
               </button>{' '}
@@ -132,7 +169,8 @@ function TownTable({
                 />
               )}
             </td>
-            <td>
+            <td className="metric">
+              <span className="compact-label">{metric}</span>
               <span className="measure">
                 {stat.method !== 'frequency' && unit === 'days' && town.value !== null && (
                   <meter
@@ -146,26 +184,31 @@ function TownTable({
                   ? town.summary.hits + '/' + town.summary.size + ' · ' + town.value?.toFixed(2) + '%'
                   : (town.value?.toFixed(2) ?? 'Unavailable')}
               </span>
-              {series && town.summary && <Annual summary={town.summary} series={series} unit={unit} />}
-              {series && page.reference && page.baseline && (
-                <Comparison
-                  series={series}
-                  town={town.name}
-                  reference={page.reference}
-                  baseline={page.baseline}
-                  summary={town.summary}
-                  delta={town.delta}
-                  unit={unit}
-                  frequency={stat.method === 'frequency'}
-                  higher={stat.higher}
-                />
-              )}
+              <div className="breakdown">
+                {series && town.summary && <Annual summary={town.summary} series={series} unit={unit} />}
+                {series && page.reference && page.baseline && (
+                  <Comparison
+                    series={series}
+                    town={town.name}
+                    reference={page.reference}
+                    baseline={page.baseline}
+                    summary={town.summary}
+                    delta={town.delta}
+                    unit={unit}
+                    frequency={stat.method === 'frequency'}
+                    higher={stat.higher}
+                  />
+                )}
+              </div>
               {town.occurrences < years || !years ? (
                 <small>{years ? 'Incomplete' : 'No complete stay'} · Unranked</small>
               ) : null}
             </td>
-            <td>
-              {town.occurrences}/{years} stays
+            <td className="availability">
+              <span>
+                {years && town.occurrences === years ? <CircleCheck size={16} /> : <CircleDashed size={16} />}
+                {town.occurrences}/{years} stays
+              </span>
               <small>
                 {town.days}/{days} days
               </small>
@@ -180,7 +223,6 @@ function TownTable({
   )
 }
 
-import { Personal, initialMap, type Item } from './Personal'
 interface Refresh {
   refreshCoverage: () => void
 }
@@ -202,6 +244,7 @@ function ExplorerSearch({
   open,
   refreshCoverage,
 }: Refresh & { restored?: Item; open: (item?: Item) => void }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const start = restored?.payload
   const [view, setView] = useState(start?.view ?? initialMap)
   const [selected, setSelected] = useState(start?.selected ?? '')
@@ -277,7 +320,17 @@ function ExplorerSearch({
     estimate?: Estimate
     error?: string
   }>()
+  const focusDetail = useRef(false)
+  const returnFocus = useRef<HTMLElement | null>(null)
   function select(town: string) {
+    if (town && document.activeElement instanceof HTMLElement && !document.activeElement.closest('.detail'))
+      returnFocus.current = document.activeElement
+    if (!town) {
+      const trigger = returnFocus.current
+      if (trigger?.isConnected) trigger.focus()
+      else document.querySelector<HTMLInputElement>('.town-search input')?.focus()
+    }
+    focusDetail.current = Boolean(town)
     setSelected(town)
     setOpened(undefined)
     if (!town || !page) return
@@ -289,14 +342,12 @@ function ExplorerSearch({
   const action = opened && opened.result === page?.result && opened.town === selected ? opened : undefined
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <h1>{title(dates)} in Europe</h1>
-          <p>
-            ECMWF IFS historical estimates ·{' '}
-            {dates.kind === 'fixed' ? 'Single stay' : dates.first + '–' + dates.last}
-          </p>
-        </div>
+      <div className="hero">
+        <h1>{title(dates)} in Europe</h1>
+        <p>
+          ECMWF IFS historical estimates ·{' '}
+          {dates.kind === 'fixed' ? 'Single stay' : dates.first + '–' + dates.last}
+        </p>
         {dates.kind !== 'fixed' && (
           <div className="switch" role="group" aria-label="Observation window">
             {[9, 5].map((n) => (
@@ -315,312 +366,354 @@ function ExplorerSearch({
           </div>
         )}
       </div>
-      <div className="controls">
-        <Personal
-          restored={restored}
-          open={open}
-          selected={selected}
-          select={select}
-          snapshot={
-            page &&
-            current && {
-              version: 1,
-              scoring: 'binary-1-2-3-4-v1',
-              view,
-              selected,
-              area: { countries: area?.countries ?? [], excluded: page.excluded, bounds },
-              dates,
-              part,
-              reference,
-              rules,
-              display: { measure: current, statistic: stat },
-              category,
-              name,
-              sort,
-              source: page.catalogue,
-            }
-          }
-        />
-        <DateEditor
-          key={JSON.stringify(dates)}
-          current={dates}
-          apply={(value) => {
-            setDates(value)
-            setCategory('eligible')
-            setPart(0)
-            setOffset(0)
-          }}
-        />
-        {failed && <button onClick={reload}>Reload weather measures</button>}
-        {current && registry && (
-          <MeasureEditor
-            registry={registry}
-            current={current}
-            stat={stat}
-            apply={(m, s) => {
-              setOffset(0)
-              setMeasure(m)
-              setStat(s)
-            }}
-          />
-        )}
-        {registry && (
-          <RuleEditor
-            rules={rules}
-            registry={registry}
-            apply={(next) => {
-              setRules(next)
-              setCategory('eligible')
-              setOffset(0)
-              setSort(next.some((r) => r.importance !== 'mandatory') ? 'preference' : 'rank')
-            }}
-          />
-        )}
-        {!!rules.length && (
-          <small>
-            {rules.length} applied {rules.length === 1 ? 'rule' : 'rules'}
-          </small>
-        )}
-        {page?.catalogue && (
-          <Area
-            page={page}
-            countries={area?.countries ?? []}
-            onApply={(countries, excluded) => {
-              setOffset(0)
-              setArea({ countries, excluded })
-            }}
-          />
-        )}
-        <Reference
-          current={page?.reference}
-          select={(id) => {
-            setReference(id)
-            setOffset(0)
-          }}
-        />
-      </div>
-      {!!bounds.length && (
-        <div className="inputs">
-          Applied bounds · {bounds.map((n) => n.toFixed(3)).join(', ')}
-          <button
-            onClick={() => {
-              setBounds([])
-              setOffset(0)
-            }}
-          >
-            Clear bounds
-          </button>
-        </div>
-      )}
-      <div className="tools">
-        <GeographicMap
-          options={view}
-          configureView={setView}
-          page={page}
-          name={name}
-          category={category}
-          selected={selected}
-          select={select}
-          apply={(b) => {
-            setBounds(b)
-            setOffset(0)
-          }}
-          refresh={() => {
-            setData(undefined)
-            retry(attempt + 1)
-          }}
-          label={
-            statisticLabel(stat, definition?.unit ?? 'days') +
-            ' · ' +
-            (definition?.label ?? 'Pleasant winter days')
-          }
-          preferences={rules.some((r) => r.importance !== 'mandatory')}
-          higher={stat.higher}
-          unit={stat.method === 'frequency' ? '%' : (definition?.unit ?? 'days')}
-        />
-        {selected && page && registry && (
-          <Detail
-            key={selected + page.result}
-            page={page}
-            id={selected}
-            select={select}
-            registry={registry}
-            rules={rules}
+
+      <div className="workspace">
+        <aside>
+          <section className="settings">
+            <h2>
+              <SlidersHorizontal size={18} />
+              Search settings
+            </h2>
+            <button
+              className="settings-toggle"
+              aria-controls="settings"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              <SlidersHorizontal size={18} /> Search settings <ChevronDown size={17} />
+            </button>
+            <div className="controls" id="settings">
+              <DateEditor
+                key={JSON.stringify(dates)}
+                current={dates}
+                apply={(value) => {
+                  setDates(value)
+                  setCategory('eligible')
+                  setPart(0)
+                  setOffset(0)
+                }}
+              />
+              {failed && <button onClick={reload}>Reload weather measures</button>}
+              {current && registry && (
+                <MeasureEditor
+                  registry={registry}
+                  current={current}
+                  stat={stat}
+                  apply={(m, s) => {
+                    setOffset(0)
+                    setMeasure(m)
+                    setStat(s)
+                  }}
+                />
+              )}
+              {registry && (
+                <RuleEditor
+                  rules={rules}
+                  registry={registry}
+                  apply={(next) => {
+                    setRules(next)
+                    setCategory('eligible')
+                    setOffset(0)
+                    setSort(next.some((r) => r.importance !== 'mandatory') ? 'preference' : 'rank')
+                  }}
+                />
+              )}
+              <Reference
+                current={page?.reference}
+                select={(id) => {
+                  setReference(id)
+                  setOffset(0)
+                }}
+              />
+              {page?.catalogue && (
+                <Area
+                  page={page}
+                  countries={area?.countries ?? []}
+                  onApply={(countries, excluded) => {
+                    setOffset(0)
+                    setArea({ countries, excluded })
+                  }}
+                />
+              )}
+              <Personal
+                restored={restored}
+                open={open}
+                selected={selected}
+                select={select}
+                snapshot={
+                  page &&
+                  current && {
+                    version: 1,
+                    scoring: 'binary-1-2-3-4-v1',
+                    view,
+                    selected,
+                    area: { countries: area?.countries ?? [], excluded: page.excluded, bounds },
+                    dates,
+                    part,
+                    reference,
+                    rules,
+                    display: { measure: current, statistic: stat },
+                    category,
+                    name,
+                    sort,
+                    source: page.catalogue,
+                  }
+                }
+              />
+            </div>
+          </section>
+          <WeatherDownloads
+            result={page?.result}
+            town={selected}
+            opened={action?.estimate}
             refresh={() => {
               setData(undefined)
-              retry(attempt + 1)
+              setOpened(undefined)
+              retry((n) => n + 1)
+              refreshCoverage()
             }}
           />
-        )}
-        <Transfer
-          refresh={() => {
-            setData(undefined)
-            setOpened(undefined)
-            retry((n) => n + 1)
-            refreshCoverage()
-          }}
-        />
-        {action?.error && <p role="alert">{action.error}</p>}
-        {page && (
-          <CoveragePlan
-            opened={action?.estimate}
-            key={page.result + selected + (action?.estimate?.token ?? '')}
-            result={page.result}
-            town={selected}
-          />
-        )}
-      </div>
-      <section aria-label="Search results">
-        <div className="toolbar">
-          <label>
-            <Search size={17} aria-hidden />
-            <input
-              type="search"
-              aria-label="Find a town"
-              placeholder="Find a town"
-              value={name}
-              onChange={(event) => {
-                setOffset(0)
-                setName(event.target.value)
-              }}
-            />
-          </label>
-          {(page?.calendar?.groups.length ?? 0) > 1 && (
-            <label>
-              Sort month
-              <select
-                value={part}
-                onChange={(e) => {
-                  setPart(Number(e.target.value))
+          {action?.error && <p role="alert">{action.error}</p>}
+        </aside>
+        <div className="exploration">
+          {registry && current && <MeasureDefinition current={current} registry={registry} />}
+          {!!bounds.length && (
+            <div className="inputs">
+              Applied bounds · {bounds.map((n) => n.toFixed(3)).join(', ')}
+              <button
+                onClick={() => {
+                  setBounds([])
                   setOffset(0)
                 }}
               >
-                {page?.calendar.groups.map((g, i) => (
-                  <option value={i} key={g.label}>
-                    {g.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                Clear bounds
+              </button>
+            </div>
           )}
-          <label>
-            <ArrowDownWideNarrow size={17} aria-hidden />
-            <select
-              aria-label="Sort results"
-              value={sort}
-              onChange={(event) => {
-                setOffset(0)
-                setSort(event.target.value)
-              }}
-            >
-              {rules.some((r) => r.importance !== 'mandatory') && (
-                <option value="preference">Preference score</option>
+
+          <section className="rankings" aria-label="Search results">
+            <div className="tools">
+              <div className="results-heading">
+                <h2>Town rankings</h2>
+                <div aria-live="polite">
+                  {page && (
+                    <p>
+                      <strong>
+                        {number(page.total)} {page.total === 1 ? 'town' : 'towns'}
+                      </strong>{' '}
+                      · {number(page.ranked)} of {number(page.cells)} study cells ranked
+                    </p>
+                  )}
+                  {!active && <p>Checking cached weather…</p>}
+                </div>
+              </div>
+              <GeographicMap
+                options={view}
+                configureView={setView}
+                page={page}
+                name={name}
+                category={category}
+                selected={selected}
+                select={select}
+                apply={(b) => {
+                  setBounds(b)
+                  setOffset(0)
+                }}
+                refresh={() => {
+                  setData(undefined)
+                  retry(attempt + 1)
+                }}
+                label={
+                  statisticLabel(stat, definition?.unit ?? 'days') +
+                  ' · ' +
+                  (definition?.label ?? 'Pleasant winter days')
+                }
+                preferences={rules.some((r) => r.importance !== 'mandatory')}
+                higher={stat.higher}
+                unit={stat.method === 'frequency' ? '%' : (definition?.unit ?? 'days')}
+              />
+              {selected && page && registry && (
+                <Detail
+                  key={selected + page.result}
+                  onReady={(panel) => {
+                    if (focusDetail.current) panel.focus()
+                    focusDetail.current = false
+                  }}
+                  page={page}
+                  id={selected}
+                  select={select}
+                  registry={registry}
+                  rules={rules}
+                  refresh={() => {
+                    setData(undefined)
+                    retry(attempt + 1)
+                  }}
+                />
               )}
-              <option value="rank">{stat.higher ? 'Highest first' : 'Lowest first'}</option>
-              <option value="name">Town name</option>
-            </select>
-          </label>
-        </div>
-        {!active && <p aria-live="polite">Checking cached weather…</p>}
-        {active?.error && (
-          <p role="alert">
-            {active.error}{' '}
-            <button
-              onClick={() => {
-                setData(undefined)
-                retry(attempt + 1)
-              }}
-            >
-              Retry
-            </button>{' '}
-            <button
-              onClick={() => {
-                setArea({ countries: [], excluded: ['ES', 'FR'] })
-                setBounds([])
-                setOffset(0)
-              }}
-            >
-              Reset search area
-            </button>
-          </p>
-        )}
-        {page && (
-          <>
-            {(!!rules.length || !!page.counts?.insufficient.towns) && (
-              <div className="inputs">
-                {Object.entries(statuses).map(([key, label]) => (
-                  <button
-                    key={key}
-                    aria-pressed={category === key}
-                    onClick={() => {
-                      setCategory(key)
+            </div>
+            <div className="result-controls">
+              <label className="town-search">
+                <Search size={17} aria-hidden />
+                <input
+                  type="search"
+                  aria-label="Find a town"
+                  placeholder="Find a town"
+                  value={name}
+                  onChange={(event) => {
+                    setOffset(0)
+                    setName(event.target.value)
+                  }}
+                />
+              </label>
+              {(page?.calendar?.groups.length ?? 0) > 1 && (
+                <label>
+                  Sort month
+                  <select
+                    value={part}
+                    onChange={(e) => {
+                      setPart(Number(e.target.value))
                       setOffset(0)
                     }}
                   >
-                    {label} · {number(page.counts[key].towns)} ({number(page.counts[key].cells)} cells)
+                    {page?.calendar.groups.map((g, i) => (
+                      <option value={i} key={g.label}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                <ArrowDownWideNarrow size={17} aria-hidden />
+                <select
+                  aria-label="Sort results"
+                  value={sort}
+                  onChange={(event) => {
+                    setOffset(0)
+                    setSort(event.target.value)
+                  }}
+                >
+                  {rules.some((r) => r.importance !== 'mandatory') && (
+                    <option value="preference">Preference score</option>
+                  )}
+                  <option value="rank">{stat.higher ? 'Highest first' : 'Lowest first'}</option>
+                  <option value="name">Town name</option>
+                </select>
+              </label>
+
+              {page && (
+                <div className="paging">
+                  <span>
+                    {page.total ? number(offset + 1) : 0}–{number(offset + page.rows.length)}
+                  </span>
+                  <button
+                    aria-label="Previous page"
+                    disabled={!offset}
+                    onClick={() => setOffset(offset - pageSize)}
+                  >
+                    <ChevronLeft size={17} />
                   </button>
-                ))}
-              </div>
-            )}
-            <small>Equal unrounded results share a cell rank. Tied towns appear by name, then ID.</small>
-            <div className="toolbar">
-              <p aria-live="polite">
-                <strong>
-                  {number(page.total)} {page.total === 1 ? 'town' : 'towns'}
-                </strong>{' '}
-                · {number(page.ranked)} of {number(page.cells)} study cells ranked
-              </p>
-              <div className="paging">
-                <span>
-                  {page.total ? number(offset + 1) : 0}–{number(offset + page.rows.length)}
-                </span>
-                <button
-                  aria-label="Previous page"
-                  disabled={!offset}
-                  onClick={() => setOffset(offset - pageSize)}
-                >
-                  <ChevronLeft size={17} />
-                </button>
-                <button
-                  aria-label="Next page"
-                  disabled={offset + pageSize >= page.total}
-                  onClick={() => setOffset(offset + pageSize)}
-                >
-                  <ChevronRight size={17} />
-                </button>
-              </div>
+                  <button
+                    aria-label="Next page"
+                    disabled={offset + pageSize >= page.total}
+                    onClick={() => setOffset(offset + pageSize)}
+                  >
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+              )}
             </div>
-            {page.rows.length ? (
-              <TownTable
-                selected={selected}
-                select={select}
-                page={page}
-                rules={rules}
-                registry={registry}
-                stat={stat}
-                series={series}
-                label={definition?.label ?? 'Pleasant winter days'}
-                unit={definition?.unit ?? 'days'}
-                rows={page.rows}
-                years={series?.periods.length ?? years}
-                days={series?.days ?? years * 31}
-              />
-            ) : rules.length ? (
-              <p>
-                {name.trim()
-                  ? 'No matching town in this group. Check the other groups or change the search.'
-                  : category === 'eligible'
-                    ? 'No towns meet all requirements.'
-                    : 'No towns in this group.'}
-              </p>
-            ) : name.trim() ? (
-              <MissingTown select={select} key={name} name={name} />
-            ) : (
-              <p>No towns in the applied search area.</p>
+            <small className="retrieval">
+              <Info size={15} />
+              Opening a town may fetch one missing cell for one month. Other gaps need approval. Restoring a
+              search never downloads weather.
+            </small>
+            {!active && (
+              <div className="pending-results" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
             )}
-          </>
-        )}
-      </section>
+            {active?.error && (
+              <div role="alert" className="search-error">
+                <span>{active.error}</span>
+                <button
+                  onClick={() => {
+                    setData(undefined)
+                    retry(attempt + 1)
+                  }}
+                >
+                  Retry
+                </button>
+                <button
+                  onClick={() => {
+                    setArea({ countries: [], excluded: ['ES', 'FR'] })
+                    setBounds([])
+                    setOffset(0)
+                  }}
+                >
+                  Reset search area
+                </button>
+              </div>
+            )}
+            {page && (
+              <>
+                {(!!rules.length || !!page.counts?.insufficient.towns) && (
+                  <div className="inputs groups">
+                    {Object.entries(statuses).map(([key, label]) => (
+                      <button
+                        key={key}
+                        aria-pressed={category === key}
+                        onClick={() => {
+                          setCategory(key)
+                          setOffset(0)
+                        }}
+                      >
+                        {label} · {number(page.counts[key].towns)} ({number(page.counts[key].cells)} cells)
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {page.rows.length ? (
+                  <>
+                    <TownTable
+                      selected={selected}
+                      select={select}
+                      page={page}
+                      rules={rules}
+                      registry={registry}
+                      stat={stat}
+                      series={series}
+                      label={definition?.label ?? 'Pleasant winter days'}
+                      unit={definition?.unit ?? 'days'}
+                      rows={page.rows}
+                      years={series?.periods.length ?? years}
+                      days={series?.days ?? years * 31}
+                    />
+                    <small className="ties">
+                      Equal unrounded results share a cell rank. Tied towns appear by name, then ID.
+                    </small>
+                  </>
+                ) : rules.length ? (
+                  <p>
+                    {name.trim()
+                      ? 'No matching town in this group. Check the other groups or change the search.'
+                      : category === 'eligible'
+                        ? 'No towns meet all requirements.'
+                        : 'No towns in this group.'}
+                  </p>
+                ) : name.trim() ? (
+                  <MissingTown select={select} key={name} name={name} />
+                ) : (
+                  <p>No towns in the applied search area.</p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
       <p className="credit">
         Towns from <a href="https://www.geonames.org/">GeoNames</a> ·{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Matched to ECMWF IFS cells

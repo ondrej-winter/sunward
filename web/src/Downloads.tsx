@@ -36,7 +36,20 @@ export async function openTown(result: string, town: string): Promise<Estimate> 
   return request('/open', 'POST', { result, town })
 }
 
-export function CoveragePlan({ result, town, opened }: { result: string; town: string; opened?: Estimate }) {
+interface Selection {
+  town: string
+  opened?: Estimate
+}
+
+function CoveragePlan({
+  result,
+  town,
+  opened,
+  startJob,
+}: Selection & {
+  result: string
+  startJob: (token: string) => Promise<void>
+}) {
   const [estimate, setEstimate] = useState<Estimate | undefined>(
     opened && !opened.automatic && opened.missing ? opened : undefined,
   )
@@ -61,15 +74,9 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
     if (!estimate) return
     setPending('starting')
     setError('')
-    try {
-      await request('/start/' + estimate.token, 'POST')
-      setEstimate(undefined)
-    } catch (e) {
-      setError(String(e))
-      setEstimate(undefined)
-    } finally {
-      setPending('')
-    }
+    await startJob(estimate.token)
+    setEstimate(undefined)
+    setPending('')
   }
   async function decline() {
     if (!estimate) return
@@ -81,16 +88,16 @@ export function CoveragePlan({ result, town, opened }: { result: string; town: s
     }
   }
   return (
-    <section className="downloads" aria-label="Weather downloads">
-      <small>
-        Opening a town can fetch one missing cell for one month. Other gaps require confirmation. Restoring a
-        search never starts a download.
-      </small>
+    <section
+      className={'downloads plan' + (town || estimate || error || pending ? ' expanded' : '')}
+      aria-label="Weather downloads"
+    >
       {opened?.automatic && <p>Fetching one month of weather for the selected cell.</p>}
       <div className="inputs">
-        <button disabled={!!pending} onClick={() => check('')}>
+        <button aria-label="Check search coverage" disabled={!!pending} onClick={() => check('')}>
           <Download size={16} />
-          Check search coverage
+          <span>Check search coverage</span>
+          <span className="short-name">Coverage</span>
         </button>
         {town && (
           <button disabled={!!pending} onClick={() => check(town)}>
@@ -175,7 +182,15 @@ interface Progress {
   periods?: { start: string; end: string }[]
 }
 
-export function Transfer({ refresh }: { refresh: () => void }) {
+export function WeatherDownloads({
+  refresh,
+  result,
+  town,
+  opened,
+}: Selection & {
+  refresh: () => void
+  result?: string
+}) {
   const [job, setJob] = useState<Progress>()
   const [error, setError] = useState('')
   const [busy, working] = useState(false)
@@ -217,6 +232,7 @@ export function Transfer({ refresh }: { refresh: () => void }) {
     setError('')
     working(true)
     try {
+      // Show the server's acknowledgement immediately, including a fast failure.
       const next = await request('/' + action, 'POST')
       setOffline(false)
       setJob(next)
@@ -229,55 +245,76 @@ export function Transfer({ refresh }: { refresh: () => void }) {
   }
   return (
     <>
+      {result && (
+        <CoveragePlan
+          key={result + town + (opened?.token ?? '')}
+          opened={opened}
+          result={result}
+          town={town}
+          startJob={(token) => act('start/' + token)}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       {offline && <p role="alert">Cannot read local download progress. Retrying…</p>}
       {job && job.state !== 'idle' && (
-        <section aria-label="Weather transfer" className="downloads">
-          <strong role="status">Weather download · {job.state}</strong>
-          {job.total > 0 && (
-            <p aria-live="polite">
-              {format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued ·{' '}
-              {format(job.active)} in progress · {format(job.failed)} failed · {format(job.remaining)}{' '}
-              remaining
-            </p>
-          )}
-          {job.periods && (
-            <details>
-              <summary>
-                {job.cells} cells · {job.attempts} attempts including {job.retries} retries
-              </summary>
-              <small>
-                {job.dataset} · {job.revision}
-              </small>
-              {job.periods.map((p) => (
-                <small key={p.start}>
-                  {p.start} – {p.end} UTC
-                </small>
-              ))}
-            </details>
-          )}
-          {job.total > 0 && (
-            <progress aria-label="Weather cell-days written" max={job.total} value={job.written} />
-          )}
+        <section aria-label="Weather transfer" className="downloads transfer">
+          <div className="progress">
+            <strong role="status">Weather download · {job.state}</strong>
+            {job.total > 0 && (
+              <progress aria-label="Weather cell-days written" max={job.total} value={job.written} />
+            )}
+
+            {job.total > 0 && <small aria-live="polite">{format(job.remaining)} cell-days remaining</small>}
+          </div>
           {job.state === 'paused' && (
-            <p>
-              Resume checks published observations first. Only the remaining approved days will be requested.
-            </p>
-          )}
-          {!['queued', 'active'].includes(job.state) && (
-            <button disabled={busy} onClick={() => act('discard')}>
-              {job.state === 'complete' ? 'Dismiss progress' : 'Forget download and keep cached days'}
+            <button disabled={busy} onClick={() => act('resume')}>
+              Resume download
             </button>
           )}
+          <details className="transfer-info" key={job.state} open={job.state !== 'paused'}>
+            <summary>Download details</summary>
+            {job.total > 0 && (
+              <p>
+                {format(job.written)} of {format(job.total)} cell-days written · {format(job.queued)} queued ·{' '}
+                {format(job.active)} in progress · {format(job.failed)} failed
+              </p>
+            )}
+            {job.periods && (
+              <details>
+                <summary>
+                  {job.cells} cells · {job.attempts} attempts including {job.retries} retries
+                </summary>
+                <small>
+                  {job.dataset} · {job.revision}
+                </small>
+                {job.periods.map((p) => (
+                  <small key={p.start}>
+                    {p.start} – {p.end} UTC
+                  </small>
+                ))}
+              </details>
+            )}
+            {job.state === 'paused' && (
+              <p>
+                Resume checks published observations first. Only the remaining approved days will be
+                requested.
+              </p>
+            )}
+            {!['queued', 'active'].includes(job.state) && (
+              <button disabled={busy} onClick={() => act('discard')}>
+                {job.state === 'complete' ? 'Dismiss progress' : 'Forget download and keep cached days'}
+              </button>
+            )}
+          </details>
           {job.message && <p role="alert">{job.message}</p>}
           {['queued', 'active'].includes(job.state) && (
             <button disabled={busy} onClick={() => act('pause')}>
               Pause after this batch
             </button>
           )}
-          {['paused', 'failed'].includes(job.state) && (
+          {job.state === 'failed' && (
             <button disabled={busy} onClick={() => act('resume')}>
-              {job.state === 'paused' ? 'Resume download' : 'Retry weather'}
+              Retry weather
             </button>
           )}
         </section>

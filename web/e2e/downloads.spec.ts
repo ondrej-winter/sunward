@@ -32,7 +32,13 @@ test('weather retry recovers without closing the geographic map', async ({ page 
     failed: state === 'failed' ? 31 : 0,
     message: state === 'failed' ? 'Tuks unreachable' : '',
   })
-  await page.route(path + 'status', (route) => route.fulfill({ json: progress() }))
+  // The start response already has the failure. Don't wait for the next poll to report it.
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => (release = resolve))
+  await page.route(path + 'status', async (route) => {
+    if (state === 'failed') await delayed
+    return route.fulfill({ json: progress() })
+  })
   await page.route(path + 'preview', (route) =>
     route.fulfill({
       json: {
@@ -64,7 +70,11 @@ test('weather retry recovers without closing the geographic map', async ({ page 
   await page.getByRole('button', { name: 'Check search coverage' }).click({ timeout: 50000 })
   await expect(page.getByText(/Estimated transfer unknown/)).toBeVisible()
   await page.getByRole('button', { name: 'Start download' }).click()
-  await expect(page.getByText(/Tuks unreachable/)).toBeVisible()
+  try {
+    await expect(page.getByText(/Tuks unreachable/)).toBeVisible()
+  } finally {
+    release()
+  }
   await expect(page.getByText('Map ready', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Retry weather' }).click()
   await expect(page.getByText('Weather download · complete')).toBeVisible()

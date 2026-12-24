@@ -1,6 +1,6 @@
 import { StatisticEditor, type Statistic } from './Statistics'
 import { useEffect, useRef, useState } from 'react'
-import { Sun } from 'lucide-react'
+import { Sun, CloudSun } from 'lucide-react'
 
 export interface Condition {
   field: string
@@ -93,7 +93,7 @@ export function MeasureFields({
         </select>
       </label>
       {value.conditions.map((c, i) => (
-        <div className="inputs" key={i}>
+        <div className="inputs condition" key={i}>
           <label>
             <select
               aria-label={'Daily field ' + (i + 1)}
@@ -174,40 +174,48 @@ export function MeasureEditor({
   const [options, setOptions] = useState(stat)
   const [draft, setDraft] = useState(current)
   return (
-    <>
-      <details ref={details} className="date-editor">
-        <summary>Weather measure</summary>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            apply(draft, options)
-            if (details.current) details.current.open = false
-          }}
-        >
-          <p>
-            Daily conditions must all hold on the same UTC day. Each stay needs complete inputs for its
-            measure.
-          </p>
-          <MeasureFields registry={registry} value={draft} onChange={setDraft} />
-          <StatisticEditor
-            stat={options}
-            change={setOptions}
-            unit={registry.definitions[draft.key].unit}
-            operators={registry.operators}
-          />
-          <button className="primary" type="submit">
-            Apply measure
-          </button>
-        </form>
-      </details>
-      <div className="definition">
-        <Sun size={21} aria-hidden /> <strong>{registry.definitions[current.key].label}</strong>
-        {current.conditions.map((c, i) => (
-          <span key={i}>
-            {labels[c.field]} {symbol(c.operator)} {c.threshold} {registry.fields[c.field]}
-          </span>
-        ))}
-      </div>
-    </>
+    <details ref={details} className="date-editor">
+      <summary>
+        <CloudSun />
+        <span>
+          <span>Weather measure</span>
+          <small>{registry.definitions[current.key].label}</small>
+        </span>
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          apply(draft, options)
+          if (details.current) details.current.open = false
+        }}
+      >
+        <p>
+          Daily conditions must all hold on the same UTC day. Each stay needs complete inputs for its measure.
+        </p>
+        <MeasureFields registry={registry} value={draft} onChange={setDraft} />
+        <StatisticEditor
+          stat={options}
+          change={setOptions}
+          unit={registry.definitions[draft.key].unit}
+          operators={registry.operators}
+        />
+        <button className="primary" type="submit">
+          Apply measure
+        </button>
+      </form>
+    </details>
+  )
+}
+
+export function MeasureDefinition({ current, registry }: { current: Measure; registry: Registry }) {
+  return (
+    <div className="definition">
+      <Sun size={21} aria-hidden /> <strong>{registry.definitions[current.key].label}</strong>
+      {current.conditions.map((c, i) => (
+        <span key={i}>
+          {labels[c.field]} {symbol(c.operator)} {c.threshold} {registry.fields[c.field]}
+        </span>
+      ))}
+    </div>
   )
 }

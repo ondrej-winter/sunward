@@ -1,3 +1,4 @@
+import { ListChecks } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { MeasureFields, configured, symbol, type Registry, type Measure } from './Measures'
 import { StatisticEditor, standard, statisticLabel, type Statistic } from './Statistics'
@@ -72,7 +73,17 @@ export function RuleEditor({
     ])
   return (
     <details className="date-editor" ref={panel}>
-      <summary>Rules and preferences</summary>
+      <summary>
+        <ListChecks />
+        <span>
+          <span>Rules and preferences</span>
+          <small>
+            {rules.length
+              ? rules.length + (rules.length === 1 ? ' applied rule' : ' applied rules')
+              : 'No rules applied'}
+          </small>
+        </span>
+      </summary>
       <form
         onSubmit={(e) => {
           e.preventDefault()

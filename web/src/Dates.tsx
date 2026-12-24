@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 export interface Dates {
@@ -107,7 +108,16 @@ export function DateEditor({ current, apply }: { current: Dates; apply: (dates: 
   }, [key])
   return (
     <details ref={ref} className="date-editor">
-      <summary>Stay and dates</summary>
+      <summary>
+        <CalendarDays />
+        <span>
+          <span>Stay and dates</span>
+          <small>
+            {title(current)}
+            {current.kind !== 'fixed' && ' · ' + current.first + '–' + current.last}
+          </small>
+        </span>
+      </summary>
       <div className="inputs">
         <label>
           Stay type
@@ -167,7 +177,7 @@ export function DateEditor({ current, apply }: { current: Dates; apply: (dates: 
         )}
       </div>
       {form.kind === 'months' && (
-        <div className="inputs">
+        <div className="inputs months">
           {months.map((m, i) => (
             <button
               key={m}

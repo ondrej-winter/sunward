@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import type { Page, Town } from './Results'
 import type { Measure, Registry } from './Measures'
@@ -24,6 +24,7 @@ export function Detail({
   registry,
   rules,
   refresh,
+  onReady,
 }: {
   page: Page
   id: string
@@ -31,10 +32,10 @@ export function Detail({
   registry: Registry
   rules: Rule[]
   refresh: () => void
+  onReady: (panel: HTMLElement) => void
 }) {
   const [detail, setDetail] = useState<Evidence>()
   const [error, setError] = useState('')
-  const panel = useRef<HTMLElement>(null)
   const series = page.calendar.groups[page.calendar.part]
   useEffect(() => {
     const controller = new AbortController()
@@ -54,9 +55,6 @@ export function Detail({
       })
     return () => controller.abort()
   }, [page.result, id])
-  useEffect(() => {
-    if (detail) panel.current?.focus()
-  }, [detail])
   if (error)
     return (
       <p role="alert">
@@ -71,7 +69,9 @@ export function Detail({
     <section
       className="detail"
       aria-label="Town detail"
-      ref={panel}
+      ref={(panel) => {
+        if (panel) onReady(panel)
+      }}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === 'Escape') select('')

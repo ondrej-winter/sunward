@@ -103,7 +103,10 @@ export function Personal({
   return (
     <>
       <details className="date-editor personal">
-        <summary>Saved searches and favourites</summary>
+        <summary>
+          <Bookmark />
+          <span>Saved searches and favourites</span>
+        </summary>
         <div className="inputs">
           <label>
             <Bookmark size={15} />
