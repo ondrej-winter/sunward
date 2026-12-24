@@ -49,7 +49,7 @@ def test_cell_limit_and_incompatible_source(tmp_path) -> None:
         preview(cache, scope)
 
 
-@pytest.mark.parametrize("bad", ["endpoint", "units", "cell", "point"])
+@pytest.mark.parametrize("bad", ["endpoint", "units", "cell", "point", "nonfinite", "unit_shape"])
 def test_reject_incompatible_rows(tmp_path, bad) -> None:
     cache = ParquetCache(tmp_path, "test")
     scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,))
@@ -61,9 +61,16 @@ def test_reject_incompatible_rows(tmp_path, bad) -> None:
         units: dict[str, object] = dict(UNITS)
         if bad == "units":
             units["precipitation_sum"] = "inches"
+        if bad == "nonfinite":
+            rows[MONTH.start]["precipitation_sum"] = float("nan")
         cache.save(
             p, "invalid" if bad == "endpoint" else ENDPOINT, ArchiveResult(coords, [], units, rows, [], [], MONTH.days)
         )
+        if bad == "unit_shape":
+            path = cache.files()[0]
+            with duckdb.connect() as db:
+                db.execute("CREATE TABLE corrupt AS SELECT * REPLACE('[]' AS units) FROM read_parquet(?)", [path])
+                db.execute("COPY corrupt TO ? (FORMAT PARQUET)", [path])
     with pytest.raises(ValueError, match=r"."):
         preview(cache, scope)
 

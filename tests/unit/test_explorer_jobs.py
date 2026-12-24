@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from threading import Event, Lock
 
@@ -9,6 +10,7 @@ from sunward.features.climate.domain import Period
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.gaps import Batch, Plan, Scope, preview
 from sunward.features.explorer.adapters.jobs import Jobs, contained
+from sunward.features.explorer.adapters.journal import Journal, Progress
 from tests.unit.test_archive_cli import mock_http, synthetic_reply
 
 CELL = IfsCell(656, 57)
@@ -145,7 +147,7 @@ def test_restart_after_file_replacement_before_progress(tmp_path, monkeypatch) -
     jobs.resume()
     jobs.wait()
     assert calls == ["2025-01-01", "2025-02-01"]
-    assert Jobs(cache, Lock()).status()["state"] == "complete"
+    assert Jobs(cache, Lock()).status() == jobs.status()
 
 
 def test_recovery_refuses_new_gaps(tmp_path, monkeypatch) -> None:
@@ -215,6 +217,12 @@ def test_recover_after_bounded_transient_failure(tmp_path, monkeypatch) -> None:
     assert (jobs.status()["state"], jobs.status()["attempts"], jobs.status()["retries"]) == ("failed", 3, 2)
     restored = Jobs(cache, Lock())
     assert (restored.status()["state"], restored.status()["retries"]) == ("paused", 2)
+    status = restored.status()
+    assert (status["queued"], status["failed"], status["remaining"]) == (
+        SECOND.days,
+        FIRST.days,
+        FIRST.days + SECOND.days,
+    )
     restored.resume()
     restored.wait()
     assert (restored.status()["state"], restored.status()["written"], restored.status()["attempts"]) == (
@@ -225,3 +233,42 @@ def test_recover_after_bounded_transient_failure(tmp_path, monkeypatch) -> None:
     assert preview(cache, scope).missing == 0
     restored.discard()
     assert preview(cache, scope).missing == 0
+
+
+@pytest.mark.parametrize(
+    "damage", ["period", "revision", "scope", "count", "attempts", "batches", "cell", "bad_row", "wrong_type"]
+)
+def test_damaged_journal_never_resumes_or_blocks_launch(tmp_path, damage) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST,))
+    plan = preview(cache, scope)
+    journal = Journal(cache.directory)
+    with cache.lock_import():
+        journal.begin(plan, Progress("transfer", "queued", FIRST.days, 0, FIRST.days, queued=FIRST.days))
+    record = json.loads(journal.plan.read_text())
+    match damage:
+        case "period":
+            record["scope"]["periods"] = [[]]
+        case "revision":
+            del record["scope"]["revision"]
+        case "scope":
+            record["scope"] = []
+        case "count":
+            record["cached"] = 1
+        case "attempts":
+            status = json.loads(journal.state.read_text())
+            status["attempts"] = "two"
+            journal.state.write_text(json.dumps(status))
+        case "batches":
+            record["batches"] = []
+        case "cell" | "bad_row" | "wrong_type":
+            key = {"cell": "wrong:656:57", "bad_row": "ecmwf_ifs:o1280:-5:0", "wrong_type": 42}[damage]
+            record["scope"]["cells"] = [key]
+            record["batches"][0][0] = [key]
+    journal.plan.write_text(json.dumps(record))
+    jobs = Jobs(cache, Lock())
+    assert jobs.status()["state"] == "invalid"
+    with pytest.raises(ValueError, match="resumable"):
+        jobs.resume()
+    jobs.discard()
+    assert Jobs(cache, Lock()).status()["state"] == "idle"

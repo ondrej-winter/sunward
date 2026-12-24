@@ -109,9 +109,8 @@ def binding(cache: ParquetCache) -> None:
 
 def point(key: str) -> Location:
     """Resolve a validated native centre for both preview and execution."""
-    row, col = key.split(":")[-2:]
-    cell = IfsCell(int(row), int(col))
-    if cell.cell_id != key or IfsCell.nearest(*cell.centre) != cell:
+    cell = IfsCell.from_id(key)
+    if IfsCell.nearest(*cell.centre) != cell:
         msg = "Invalid IFS cell identity."
         raise ValueError(msg)
     return Location(key, key, *cell.centre)
@@ -126,12 +125,15 @@ def load_checked(
     meta = db.execute("""
         SELECT filename,location_id,dataset,source,model,utc_offset_seconds,returned_latitude,returned_longitude,units,
                count(*),count(DISTINCT date),count(sunshine_duration),count(daylight_duration),
-               count(temperature_2m_mean), count(temperature_2m_min),count(temperature_2m_max),count(precipitation_sum)
+               count(temperature_2m_mean), count(temperature_2m_min),count(temperature_2m_max),count(precipitation_sum),
+               count(*) FILTER (WHERE NOT isfinite(sunshine_duration) OR NOT isfinite(daylight_duration)
+                   OR NOT isfinite(temperature_2m_mean) OR NOT isfinite(temperature_2m_min)
+                   OR NOT isfinite(temperature_2m_max) OR NOT isfinite(precipitation_sum))
         FROM observations GROUP BY ALL
     """).fetchall()
     seen = set()
     files = dict(zip(paths, [p.location_id for p in locations if cache.location_files([p])], strict=True))
-    for filename, key, dataset, source, model, offset, lat, lon, raw, count, distinct, *counts in meta:
+    for filename, key, dataset, source, model, offset, lat, lon, raw, count, distinct, *counts, invalid in meta:
         if (key, dataset, source, model, offset) != (files[filename], cache.dataset, ENDPOINT, IFS_MODEL, 0):
             msg = "Cached source, model, UTC basis, dataset or location conflicts with the selected archive."
             raise ValueError(msg)
@@ -142,8 +144,13 @@ def load_checked(
         ):
             msg = "Cached cell or UTC date identity is inconsistent."
             raise ValueError(msg)
-        units = json.loads(raw)
-        if any(n and units.get(k) != v for (k, v), n in zip(UNITS.items(), counts, strict=True)):
+        if invalid:
+            msg = "Cached weather contains non-finite observations."
+            raise ValueError(msg)
+        units = json.loads(raw) if raw is not None else None
+        if not isinstance(units, dict) or any(
+            n and units.get(k) != v for (k, v), n in zip(UNITS.items(), counts, strict=True)
+        ):
             msg = "Cached weather units are incompatible."
             raise ValueError(msg)
         seen.add(key)

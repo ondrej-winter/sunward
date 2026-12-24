@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import duckdb
 
-from sunward.features.climate.domain import IFS_MODEL, UNITS
+from sunward.features.climate.domain import IFS_MODEL, UNITS, observation
 from sunward.features.climate.grid import IfsCell
 
 if TYPE_CHECKING:
@@ -71,6 +71,11 @@ def checks(cache: ParquetCache, towns: list[Town]) -> dict[str, Check]:
         if not cell.matches_centre(y, x):
             continue
         returned.setdefault(key, set()).add(cell.cell_id)
-        if None not in values and UNITS.items() <= json.loads(units).items():
+        metadata = json.loads(units) if units is not None else None
+        if (
+            isinstance(metadata, dict)
+            and UNITS.items() <= metadata.items()
+            and all(observation(v) is not None for v in values)
+        ):
             dates.setdefault(key, set()).add(day)
     return {key: Check(tuple(sorted(ids)), ranges(dates.get(key, set()))) for key, ids in returned.items()}

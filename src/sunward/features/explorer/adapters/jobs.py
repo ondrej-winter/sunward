@@ -46,21 +46,26 @@ class Jobs:
             if progress.state == "complete":
                 if not self.cache.files():
                     self._progress = Progress()
+                else:
+                    self._approved = approved
                 return
             current = self._checked(approved)
             state = "paused" if current.missing else "complete"
+            failed = min(progress.failed, current.missing)
             self._progress = replace(
                 progress,
                 state=state,
                 active=0,
                 remaining=current.missing,
                 written=approved.missing - current.missing,
-                queued=current.missing,
-                failed=min(progress.failed, current.missing),
+                queued=current.missing - failed,
+                failed=failed,
             )
             self._approved = approved
-        except (ValueError, OSError, KeyError, TypeError, duckdb.Error) as exc:
-            self._progress = Progress(state="invalid", message=f"Recovery unavailable. Check coverage again. {exc}")
+        except (ValueError, OSError, KeyError, TypeError, duckdb.Error):
+            self._progress = Progress(
+                state="invalid", message="Recovery unavailable. Forget the download and check coverage again."
+            )
 
     def discard(self) -> None:
         """Forget a stopped job without deleting any published measurements."""
@@ -76,9 +81,11 @@ class Jobs:
 
     def status(self) -> dict[str, object]:
         """Return a single immutable progress snapshot."""
-        status = asdict(self._progress)
-        if self._approved:
-            scope = self._approved.scope
+        with self._lock:
+            status = asdict(self._progress)
+            approved = self._approved
+        if approved:
+            scope = approved.scope
             status.update(dataset=scope.dataset, cells=len(scope.cells), periods=scope.periods, revision=scope.revision)
         return status
 

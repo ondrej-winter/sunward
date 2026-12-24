@@ -105,6 +105,22 @@ class IfsCell:
     column: int
 
     @classmethod
+    def from_id(cls, key: str) -> "IfsCell":
+        """Decode only canonical O1280 IDs within the native row and column limits."""
+        if not isinstance(key, str):
+            msg = "Expected an IFS cell ID."
+            raise TypeError(msg)
+        row, column = map(int, key.split(":")[-2:])
+        if not 0 <= row < 2 * _IFS_HEMISPHERE_ROWS or not 0 <= column < _ifs_column_spacing(row)[0]:
+            msg = "IFS cell outside the native grid."
+            raise ValueError(msg)
+        cell = cls(row, column)
+        if cell.cell_id != key:
+            msg = "Invalid IFS cell identity."
+            raise ValueError(msg)
+        return cell
+
+    @classmethod
     def nearest(cls, latitude: float, longitude: float) -> "IfsCell":
         """Resolve the nearest of two latitude rows using Open-Meteo's Float arithmetic."""
         lat, lon = map(_float32, _validate_point(latitude, longitude))

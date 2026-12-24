@@ -2,12 +2,13 @@
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from sunward.features.climate.domain import Period
+from sunward.features.climate.domain import IFS_START, Period, parse_date
+from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.gaps import Batch, Plan, Scope
+from sunward.features.explorer.domain.calendar import last_day
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,47 @@ def _write(path: Path, payload: dict[str, object]) -> None:
 
 
 def _period(pair: list[str]) -> Period:
-    return Period(date.fromisoformat(pair[0]), date.fromisoformat(pair[1]))
+    start, end = pair
+    period = Period(parse_date(start), parse_date(end))
+    if period.start < IFS_START or period.end > last_day():
+        msg = "Recovery dates are outside the available IFS window."
+        raise ValueError(msg)
+    return period
+
+
+def _validate(progress: Progress, plan: Plan) -> None:
+    counts = (
+        progress.total,
+        progress.written,
+        progress.remaining,
+        progress.failed,
+        progress.queued,
+        progress.active,
+        progress.attempts,
+        progress.retries,
+        plan.cached,
+        plan.missing,
+    )
+    if any(type(n) is not int or n < 0 for n in counts) or (
+        progress.written + progress.remaining != progress.total
+        or progress.total != plan.missing
+        or progress.retries > progress.attempts
+        or (progress.state == "complete" and progress.remaining)
+    ):
+        msg = "Inconsistent download progress."
+        raise ValueError(msg)
+    cells = set(plan.scope.cells)
+    for key in cells:
+        IfsCell.from_id(key)
+    days = {day for period in plan.scope.periods for day in period.dates()}
+    if (
+        not plan.missing
+        or plan.cached + plan.missing != len(cells) * len(days)
+        or sum(batch.days for batch in plan.batches) != plan.missing
+        or any(not cells.issuperset(batch.cells) or not days.issuperset(batch.period.dates()) for batch in plan.batches)
+    ):
+        msg = "Inconsistent download scope."
+        raise ValueError(msg)
 
 
 class Journal:
@@ -83,12 +124,23 @@ class Journal:
         if progress.state not in {"queued", "active", "paused", "failed", "complete"}:
             msg = "Unrecognized recovery state."
             raise ValueError(msg)
-        if payload["version"] != 1 or payload["id"] != progress.id or payload["missing"] != progress.total:
+        if (
+            payload["version"] != 1
+            or not isinstance(progress.id, str)
+            or not progress.id
+            or payload["id"] != progress.id
+        ):
             msg = "Incompatible or incomplete download journal."
             raise ValueError(msg)
         settings = payload["scope"]
+        identity = ("dataset", "source", "revision", "grid", "model")
+        if not isinstance(settings, dict) or not all(isinstance(settings.get(field), str) for field in identity):
+            msg = "Missing download source identity."
+            raise ValueError(msg)
         settings["cells"] = tuple(settings["cells"])
         settings["periods"] = tuple(_period(pair) for pair in settings["periods"])
         scope = Scope(**settings)
         batches = tuple(Batch(tuple(cells), _period(pair)) for cells, pair in payload["batches"])
-        return progress, Plan(scope, payload["cached"], payload["missing"], batches)
+        plan = Plan(scope, payload["cached"], payload["missing"], batches)
+        _validate(progress, plan)
+        return progress, plan

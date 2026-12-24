@@ -36,8 +36,7 @@ class View(BaseModel, extra="forbid"):
 
 @lru_cache(maxsize=60000)
 def _centre(cell: str) -> tuple[float, float]:
-    row, column = cell.split(":")[-2:]
-    return IfsCell(int(row), int(column)).centre
+    return IfsCell.from_id(cell).centre
 
 
 def _value(q: View, cell: CellResult, expected: int) -> float | None:
