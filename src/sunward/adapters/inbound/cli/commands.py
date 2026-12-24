@@ -42,7 +42,7 @@ _PERIODS = ("winter", *(f"{month:02}" for month in range(1, 13)))
 
 def configure_commands(parser: argparse.ArgumentParser) -> None:
     """Install commands for archive diagnostics and the offline workflow."""
-    commands = parser.add_subparsers()
+    commands = parser.add_subparsers(dest="command")
     explore = commands.add_parser("explore", help="Open the local climate explorer.")
     _explore_arguments(explore)
 

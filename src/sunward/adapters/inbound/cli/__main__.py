@@ -6,6 +6,7 @@ import argparse
 from importlib.metadata import version
 
 from sunward.adapters.inbound.cli.commands import configure_commands
+from sunward.diagnostics import Event, observe
 
 
 def main() -> int:
@@ -21,10 +22,17 @@ def main() -> int:
     args = parser.parse_args()
     if not hasattr(args, "run"):
         return 0
-    try:
-        return args.run(args)
-    except (ValueError, OSError) as exc:
-        parser.error(str(exc))
+    with observe(Event("sunward.command", args.command)) as event:
+        try:
+            code = args.run(args)
+        except (ValueError, OSError) as exc:
+            event.outcome = "rejected" if isinstance(exc, ValueError) else "failed"
+            event.cause = "input" if isinstance(exc, ValueError) else "filesystem"
+            event.exit_code = 2
+            parser.error(str(exc))
+        event.exit_code = code
+        event.outcome = "success" if code == 0 else "incomplete"
+        return code
 
 
 if __name__ == "__main__":

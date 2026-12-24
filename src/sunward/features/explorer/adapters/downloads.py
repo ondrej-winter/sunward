@@ -6,6 +6,7 @@ from threading import Lock
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from sunward.diagnostics import current
 from sunward.features.explorer.adapters.gaps import Plan, preview
 
 if TYPE_CHECKING:
@@ -31,6 +32,9 @@ class Downloads:
         scope = self.study.scope(window.groups, window, town)
         plan = preview(self.study.cache, scope)
         self.searches.snapshot(result)
+        if event := current():
+            event.cached = plan.cached
+            event.missing = plan.missing
         token = uuid4().hex
         with self._lock:
             if len(self._pending) >= MAX_PENDING:

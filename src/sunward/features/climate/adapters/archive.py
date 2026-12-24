@@ -7,11 +7,12 @@ from dataclasses import replace
 from functools import partial
 from math import isfinite
 from os import getenv
-from time import sleep
+from time import perf_counter, sleep
 from typing import TYPE_CHECKING
 
 import httpx
 
+from sunward.diagnostics import current
 from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, MODEL, UNITS, ArchiveResult, coordinate, observation, parse_date
 from sunward.features.climate.grid import grid_cell_type
@@ -109,6 +110,10 @@ def _request(
     weather = {"daily": ",".join(UNITS)}
     if model == IFS_MODEL:
         weather = {"daily": ",".join(field for field in UNITS if field not in _EXTREMA), "hourly": "temperature_2m"}
+    event = current()
+    started = perf_counter()
+    if event:
+        event.attempts += 1
     try:
         response = client.get(
             endpoint,
@@ -122,8 +127,18 @@ def _request(
             },
         )
     except httpx.RequestError as exc:
+        if event:
+            if isinstance(exc, httpx.TimeoutException):
+                event.timeouts += 1
+            else:
+                event.transport_errors += 1
         raise ArchiveError(str(exc), status="unreachable", retryable=True) from exc
+    finally:
+        if event:
+            event.archive_ms += (perf_counter() - started) * 1000
     if not response.is_success:
+        if event:
+            event.http_errors += 1
         msg = f"HTTP {response.status_code}"
         raise ArchiveError(
             msg,
@@ -287,4 +302,6 @@ def _retry_transient[T](fetch: Callable[[], T]) -> T:
             if not exc.retryable:
                 raise
             sleep(delay)
+            if event := current():
+                event.retries += 1
     return fetch()

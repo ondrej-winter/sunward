@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 from itertools import islice
+from time import perf_counter
 from typing import TYPE_CHECKING
 
+from sunward.diagnostics import current, elapsed_ms
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
@@ -198,7 +200,12 @@ class DecemberStudy:
         measures = tuple(dict.fromkeys([criteria.display.measure, *(r.metric.measure for r in criteria.rules)]))
         identity = (self.generation(), area, groups, measures, reference.cell if reference else None)
         if self._observation_key != identity:
-            self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
+            started = perf_counter()
+            try:
+                self._observations = observe(self.cache, locations, [p for g in groups for p in g.periods], measures)
+            finally:
+                if event := current():
+                    event.weather_ms = elapsed_ms(started)
             self._observation_key = identity
         metadata = data.metadata | {
             "dataset": self.cache.dataset,

@@ -11,6 +11,7 @@ from uuid import uuid4
 import duckdb
 import httpx
 
+from sunward import diagnostics
 from sunward.features.climate.adapters.archive import fetch_grid_tile_with_retries
 from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
@@ -20,6 +21,14 @@ from sunward.features.explorer.adapters.journal import Journal, Progress
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
+
+
+def _record(event: diagnostics.Event, progress: Progress) -> None:
+    event.outcome = progress.state
+    if progress.state != "invalid":
+        event.job_id = progress.id
+        event.written = progress.written
+        event.remaining = progress.remaining
 
 
 class Jobs:
@@ -34,7 +43,12 @@ class Jobs:
         self._progress = Progress()
         self._approved: Plan | None = None
         self.journal = Journal(cache.directory)
-        self._restore()
+        with diagnostics.observe(diagnostics.Event("sunward.recovery", "restore")) as event:
+            self._restore()
+            if self._progress.state == "idle":
+                event.outcome = "skip"
+            else:
+                _record(event, self._progress)
 
     def _restore(self) -> None:
         try:
@@ -105,7 +119,7 @@ class Jobs:
                 msg = "Finish the current download or check coverage again."
                 raise ValueError(msg)
             self._approved = plan
-            self._launch(Progress(uuid4().hex, "queued", plan.missing, 0, plan.missing, queued=plan.missing))
+            self._launch("start", Progress(uuid4().hex, "queued", plan.missing, 0, plan.missing, queued=plan.missing))
 
     def resume(self) -> None:
         """Retry only missing cell-days within the previous approval."""
@@ -114,13 +128,18 @@ class Jobs:
                 msg = "No resumable download."
                 raise ValueError(msg)
             self._launch(
-                replace(self._progress, state="queued", failed=0, active=0, queued=self._progress.remaining, message="")
+                "resume",
+                replace(
+                    self._progress, state="queued", failed=0, active=0, queued=self._progress.remaining, message=""
+                ),
             )
 
-    def _launch(self, progress: Progress) -> None:
+    def _launch(self, operation: str, progress: Progress) -> None:
         self._pause.clear()
         self._progress = progress
-        self._thread = Thread(target=self._run, name="sunward-weather")
+        if event := diagnostics.current():
+            event.job_id = progress.id
+        self._thread = Thread(target=self._run, args=(operation,), name="sunward-weather")
         self._thread.start()
 
     def close(self) -> None:
@@ -135,31 +154,44 @@ class Jobs:
             raise ValueError(msg)
         return current
 
-    def _run(self) -> None:
+    def _run(self, operation: str) -> None:
+        if not self._approved:
+            return
+        with diagnostics.observe(diagnostics.Event("sunward.download", operation)) as event:
+            event.job_id = self._progress.id
+            finished = self._execute(self._approved, event)
+            _record(event, finished)
+            self._progress = finished
+
+    def _execute(self, approved: Plan, event: diagnostics.Event) -> Progress:
+        stage = "lock"
         try:
-            if not self._approved:
-                return
             with self.cache.lock_import():
-                current = self._checked(self._approved)
+                stage = "coverage"
+                current = self._checked(approved)
                 self._progress = replace(
                     self._progress,
                     remaining=current.missing,
                     queued=current.missing,
                     written=self._progress.total - current.missing,
                 )
-                self.journal.begin(self._approved, self._progress)
+                stage = "checkpoint"
+                self.journal.begin(approved, self._progress)
                 if current.missing:
+                    stage = "binding"
                     self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+                    stage = "transfer"
                     self._transfer(current)
                 phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
                 finished = replace(self._progress, state=phase, active=0)
+                stage = "checkpoint"
                 self.journal.save(finished)
         except (ValueError, OSError, duckdb.Error) as exc:
-            self._progress = replace(
+            event.cause = stage
+            return replace(
                 self._progress, state="failed", failed=self._progress.remaining, queued=0, active=0, message=str(exc)
             )
-            return
-        self._progress = finished
+        return finished
 
     def _transfer(self, plan: Plan) -> None:
         with httpx.Client(timeout=60, follow_redirects=False) as client:
@@ -189,12 +221,16 @@ class Jobs:
                     client, httpx.URL(ENDPOINT), locations, batch.period, model=IFS_MODEL
                 )
             except ArchiveError as exc:
+                if event := diagnostics.current():
+                    event.cause = "timeout" if isinstance(exc.__cause__, httpx.TimeoutException) else "archive"
                 message = str(exc)
                 break
             finally:
                 retries += max(0, self._progress.attempts - previous.attempts - 1)
             periods.append(batch.period)
             if any(r.status != "complete" for r in received.values()):
+                if event := diagnostics.current():
+                    event.cause = "incomplete_response"
                 message = "Some weather fields are missing."
             for location in locations:
                 result = received[location.latitude, location.longitude]

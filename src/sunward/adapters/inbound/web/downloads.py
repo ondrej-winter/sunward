@@ -44,12 +44,11 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
         jobs.start(downloads.consume(token))
         return jobs.status()
 
-    router.include_router(_controls(jobs))
+    _controls(router, jobs)
     return router
 
 
-def _controls(jobs: Jobs) -> APIRouter:
-    router = APIRouter()
+def _controls(router: APIRouter, jobs: Jobs) -> None:
 
     @router.get("/status")
     def status() -> dict[str, object]:
@@ -69,5 +68,3 @@ def _controls(jobs: Jobs) -> APIRouter:
     def resume() -> dict[str, object]:
         jobs.resume()
         return jobs.status()
-
-    return router

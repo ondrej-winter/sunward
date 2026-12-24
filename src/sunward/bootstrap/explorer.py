@@ -15,6 +15,7 @@ import uvicorn
 from sunward.adapters.inbound.web.app import application
 from sunward.adapters.inbound.web.downloads import downloads_api
 from sunward.adapters.inbound.web.results import results_api
+from sunward.diagnostics import current
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import SANREMO, Location, Period, parse_date
 from sunward.features.climate.grid import IfsCell
@@ -70,6 +71,8 @@ def build_app(settings: Settings) -> FastAPI:
                 cache, Scope(cache.dataset, (location.location_id,), (Period(date(2025, 12, 1), date(2025, 12, 31)),))
             ).missing
         except (ValueError, OSError):
+            if event := current():
+                event.cause = "coverage_check"
             return False
 
     study = DecemberStudy(
