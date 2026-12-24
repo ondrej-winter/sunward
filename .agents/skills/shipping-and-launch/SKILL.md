@@ -2,8 +2,8 @@
 name: shipping-and-launch
 description: Prepare production launches with risk-based readiness checks, staged rollout, monitoring, and an explicit recovery strategy. Use before deploying a feature, migration, or other production change.
 metadata:
-  version: "1.6.9"
-  last-verified: "2026-12-07T20:32:34Z"
+  version: "1.7.0"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Shipping and Launch
@@ -21,9 +21,10 @@ readiness gaps, rollout stages, monitoring thresholds, decision owners, and
 recovery procedures. Label it planning-only and not deployed.
 
 An executed launch requires explicit authorization, production access, deployment,
-and observed post-launch evidence. If requested deployment lacks authorization,
-access, or required monitoring, report it as blocked. Never present a launch plan
-or pre-launch review as a completed deployment.
+and observed post-launch evidence. Confirm who can deploy, recover and send
+notifications, and which actions the request authorizes. If requested deployment
+lacks authorization, access, or required monitoring, report it as blocked.
+Never present a launch plan or pre-launch review as a completed deployment.
 
 ## When to Use
 
@@ -36,8 +37,10 @@ or pre-launch review as a completed deployment.
 Use `add-observability` when launch readiness requires new logs, metrics, traces,
 dashboards, alerts, or troubleshooting notes. Use `performance-optimization` when
 launch readiness depends on diagnosing and fixing a performance bottleneck. Use
-`debugging-and-error-recovery` when a launch, rollout, or rollback exposes an
-active failure that needs root-cause repair.
+`production-incident-response` when available or the service's incident
+procedure for suspected ongoing user impact. Share the release identity,
+exposed cohorts, timeline and observed effects. Coordinate recovery with the
+incident owner. Use `debugging-and-error-recovery` for root-cause repair.
 
 ## Steps
 
@@ -107,9 +110,13 @@ release control off, internal exposure, a small canary, increasing cohorts, and
 full rollout. Advance only when representative evidence satisfies the defined
 thresholds, and retain the ability to stop or reduce exposure at every stage.
 
-Execute recovery as soon as a recovery condition is met, including a severe
-failure or unacceptable data-integrity or security impact regardless of traffic
-volume. With no recovery trigger, advance only when representative observations
+Treat severe failures and unacceptable security or data-integrity impact as
+recovery triggers at any traffic volume. When a recovery condition is met,
+stop advancement and initiate authorized recovery immediately. If execution
+requires another operator, prepare the trigger, observed state and runbook
+for handoff.
+Report recovery as pending until its effects are verified.
+With no recovery trigger, advance only when representative observations
 satisfy every advance condition and no hold condition applies. Otherwise hold
 the current exposure and record the missing evidence and next observation point.
 For a worked rollout sequence and example decision table, see
@@ -141,7 +148,8 @@ During the initial post-launch observation window:
 1. Check the system's health, readiness, smoke, or equivalent operational signal.
 2. Check the error monitoring dashboard for new error types.
 3. Check the latency dashboard for regressions.
-4. Test the critical user flow manually.
+4. Verify the critical user flow with an authorized safe check or observed
+   terminal outcomes. Avoid creating real orders, charges or notifications.
 5. Verify logs are flowing and readable.
 6. Confirm the recovery mechanism works, using a dry run if possible.
 

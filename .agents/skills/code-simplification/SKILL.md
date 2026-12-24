@@ -2,8 +2,8 @@
 name: code-simplification
 description: Simplify working code without changing behavior by reducing unnecessary complexity, improving names and structure, preserving project conventions, and validating each refactoring step.
 metadata:
-  version: "1.1.10"
-  last-verified: "2026-12-07T20:31:59Z"
+  version: "1.1.11"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Code Simplification
@@ -130,27 +130,30 @@ Look for specific signals:
 Avoid vague claims such as “clean this up” without naming what will become easier
 to understand.
 
-### 3. Make one reviewable change at a time
+### 3. Establish a baseline before risky simplification
+
+If behavior is underspecified or poorly covered, add or identify tests before
+refactoring. Characterization tests are useful when the current behavior is
+intentional but undocumented. Run them on the original code so the comparison
+can catch a change in behavior.
+
+Do not modify tests merely to make a simplification pass. Test expectation
+changes usually mean behavior changed.
+
+### 4. Make one reviewable change at a time
 
 For each simplification:
 
 1. Make the smallest behavior-preserving change.
 2. Run the narrowest relevant check.
-3. If validation fails, revert or diagnose before continuing.
+3. If validation fails, compare with the baseline and diagnose before continuing.
+   When undoing a failed step, reverse only your own edits and preserve existing
+   work, including changes in the same file.
 4. Keep unrelated formatting or mechanical churn separate when practical.
 
 When a refactor would touch many files or many similar call sites, consider a
 scripted or tool-assisted transformation and keep behavior changes out of the
 same diff.
-
-### 4. Prefer tests before risky simplification
-
-If behavior is underspecified or poorly covered, add or identify tests before
-refactoring. Characterization tests are useful when the current behavior is
-intentional but not documented.
-
-Do not modify tests merely to make a simplification pass. Test expectation
-changes usually mean behavior changed.
 
 ### 5. Review the result as a whole
 

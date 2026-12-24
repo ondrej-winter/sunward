@@ -2,8 +2,8 @@
 name: interview-me
 description: Reduce uncertainty about a user's underlying intent through an adaptive XY-problem interview that scales from concise clarification to a full evidence-based model. Use when an ask is underspecified, solution-led, has material unresolved trade-offs, or the user explicitly requests an interview before idea refinement, specification, planning, or implementation.
 metadata:
-  version: "2.2.0"
-  last-verified: "2026-12-07T20:17:06Z"
+  version: "2.2.1"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Interview Me

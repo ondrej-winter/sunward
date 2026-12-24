@@ -2,8 +2,8 @@
 name: performance-optimization
 description: Optimizes software performance using measurement-driven diagnosis, targeted fixes, and regression guards. Use when performance requirements exist, users or monitoring report slow behavior, a regression is suspected, or profiling reveals bottlenecks that need fixing.
 metadata:
-  version: "1.6.2"
-  last-verified: "2026-11-14T19:04:36+00:00"
+  version: "1.7.0"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Performance Optimization
@@ -20,6 +20,10 @@ metric that matters. A web page, batch job, API, database query, command-line
 tool, and embedded service can all be "slow" for different reasons.
 
 ## Execution boundary
+
+For an investigation or review, stop at the measured findings, remaining
+uncertainty and recommended next check or change. Apply fixes and add guards
+only within the requested scope.
 
 A completed optimization requires a representative baseline, evidence identifying
 the bottleneck, a targeted change, a comparable after-measurement, and relevant
@@ -49,12 +53,12 @@ Do not use this skill when:
 - the optimization would make correctness, security, or maintainability worse
   without a documented trade-off
 
-Use `add-observability` when the missing piece is logs, metrics, traces, or
-profiling signals rather than a confirmed performance fix. Use
-`debugging-and-error-recovery` first when slow behavior is part of an active
-failure that still needs reproduction and root-cause diagnosis. Use
-`shipping-and-launch` when performance checks are launch readiness, rollout, or
-rollback gates.
+For suspected ongoing production impact, prioritize mitigation through
+`production-incident-response` when available or the service's incident
+procedure. Pass along affected operations, cohorts and timing evidence.
+Use `debugging-and-error-recovery` for failures still needing reproduction,
+`add-observability` for missing signals, and `shipping-and-launch` for release
+decisions when those skills are available.
 
 ## Steps
 

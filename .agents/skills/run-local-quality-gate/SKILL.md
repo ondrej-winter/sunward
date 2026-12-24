@@ -2,8 +2,8 @@
 name: run-local-quality-gate
 description: Discover and run the project's local formatting, linting, static analysis, test, and build checks before handoff.
 metadata:
-  version: "1.5.1"
-  last-verified: "2026-12-07T20:32:33Z"
+  version: "1.5.2"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Run Local Quality Gate
@@ -37,10 +37,10 @@ rather than choosing tooling in this generic workflow. Do not silently replace a
 established project command as part of unrelated work; report the mismatch and
 keep migration explicit.
 
-Do not install dependencies, update lockfiles, or modify the runtime environment
-unless the project documents that step as part of the local gate or the user has
-approved it. If required setup is unavailable or out of scope, report the
-limitation before running dependent checks.
+Check any setup steps against the request before installing dependencies,
+updating lockfiles or modifying the runtime environment. Use documented or
+user-approved setup only within the authorized scope. If required setup is
+unavailable or out of scope, report the limitation before running dependent checks.
 
 Inspect the commands and invoked hooks before execution, especially in an
 untrusted checkout: tests, build backends and dependency lifecycle scripts run
@@ -67,12 +67,12 @@ editors, or prompts unless the user explicitly requests an interactive workflow.
 
 ### 3. Run safe auto-fixes deliberately
 
-Only run auto-fix commands that are established in the project. After auto-fixes,
-inspect the resulting changes and ensure they are related to the task. Do not
-run broad cleanup commands when a narrower project-approved command validates the
-touched area.
+Run established auto-fixes only when edits are in scope. Inspect the working
+tree first and preserve unrelated edits, including those in the same file.
+Use a narrower project-approved command when available. Inspect the resulting
+diff against the starting state.
 
-For a review-only or no-edit request, use the project's check-only forms and
+For a request only to run checks or review work, use check-only forms and
 leave failures unchanged. Inspect aggregate commands for writes or external
 effects before execution; an aggregate name does not override the requested
 scope. If a formatter has only a write mode, run it against a disposable copy

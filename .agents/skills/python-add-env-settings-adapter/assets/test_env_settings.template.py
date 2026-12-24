@@ -52,7 +52,8 @@ def test_missing_required_secret_raises_configuration_error(monkeypatch: pytest.
         EnvSettingsAdapter().load()
 
 
-def test_invalid_dotenv_encoding_raises_configuration_error(tmp_path: Path) -> None:
+def test_invalid_dotenv_encoding_raises_configuration_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv(REQUIRED_SECRET_ALIAS, REQUIRED_SECRET_VALUE)
     (tmp_path / ".env").write_bytes(b"SETTING=\xff\n")
 
     with pytest.raises(ConfigurationError, match="Invalid runtime configuration") as exc_info:
@@ -96,11 +97,11 @@ def test_valid_required_secret_loads_app_settings(monkeypatch: pytest.MonkeyPatc
 
 def test_service_url_override_loads_app_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(REQUIRED_SECRET_ALIAS, REQUIRED_SECRET_VALUE)
-    monkeypatch.setenv(SERVICE_URL_ALIAS, "  https://service.example.test  ")
+    monkeypatch.setenv(SERVICE_URL_ALIAS, "  https://override.example.test  ")
 
     settings = EnvSettingsAdapter().load()
 
-    assert settings.service_url == "https://service.example.test"
+    assert settings.service_url == "https://override.example.test"
 
 
 def test_blank_service_url_raises_configuration_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -196,6 +197,14 @@ def test_optional_settings_resolve_spelling_within_each_source(monkeypatch: pyte
 def test_prefixed_alias_wins_within_process_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("required_secret", "field-value")
     monkeypatch.setenv(REQUIRED_SECRET_ALIAS, REQUIRED_SECRET_VALUE)
+
+    assert EnvSettingsAdapter().load().required_secret == REQUIRED_SECRET_VALUE
+
+
+def test_prefixed_alias_wins_within_dotenv(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text(
+        f"{REQUIRED_SECRET_ALIAS}={REQUIRED_SECRET_VALUE}\nrequired_secret=field-value\n", encoding="utf-8"
+    )
 
     assert EnvSettingsAdapter().load().required_secret == REQUIRED_SECRET_VALUE
 

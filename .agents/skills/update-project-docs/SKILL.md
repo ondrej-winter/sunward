@@ -2,8 +2,8 @@
 name: update-project-docs
 description: Update project-facing documentation after a reader-visible behavior, configuration, operation, or developer workflow change.
 metadata:
-  version: "1.4.0"
-  last-verified: "2026-11-13T18:30:49+00:00"
+  version: "1.4.1"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Update Project Docs
@@ -12,10 +12,11 @@ Use this skill when a change affects reader-visible behavior, configuration,
 operations, or developer workflows and project-facing documentation must stay in
 sync.
 
-Use `documentation-and-adrs` first when it is unclear whether the change needs an
-ADR, project documentation, interface documentation, a runbook, or no durable
-documentation. Use `write-adr` as well when the change records a durable
-architectural, product, data, security, or workflow decision.
+When the right artifact is unclear, use `documentation-and-adrs` if available.
+Keep requirements in the specification and operational steps in the runbook.
+Use `write-adr` when available if the task also calls for a record of an
+architectural choice and its consequences. If a specialist is missing, complete
+the requested project docs and identify any outstanding decision record.
 
 ## When to use this skill
 
@@ -110,9 +111,9 @@ When the change affects operations, document practical details such as:
 
 ### 6. Capture release-facing notes
 
-If the project maintains release notes or a changelog, add or update the relevant
-entry. If no durable release file exists, prepare a concise handoff note that
-covers:
+When the change affects a release, update the project's release notes or
+changelog within the authorized scope. If no release file exists or the
+assignment excludes it, prepare a concise handoff note covering:
 
 - what changed
 - whether it is breaking
@@ -124,7 +125,7 @@ Review the final documentation as a reader would.
 
 - Confirm links, commands, names, and examples match the current code.
 - Confirm the documentation does not overpromise behavior.
-- Confirm architectural rationale is recorded in an ADR when needed.
+- Check any required ADR and flag a missing or inconsistent record.
 - Run any available documentation checks if the project provides them.
 - Report any skipped documentation updates and the reason they were not needed.
 - Include the documentation files changed and validation performed in the

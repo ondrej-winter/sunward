@@ -2,8 +2,8 @@
 name: draft-from-brief
 description: Draft original prose for an intended reader from a brief, notes, or source material. Use when composing a message, memo, explanation, or article and the writer needs to choose the lead, supporting evidence, and structure.
 metadata:
-  version: "1.0.0"
-  last-verified: "2026-12-08T19:59:22Z"
+  version: "1.0.1"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Draft From Brief
@@ -69,12 +69,15 @@ Check the reader-facing text against the brief's required points, supported
 claims, author commitments, and format. Keep confidential background out of
 the draft when it was supplied only to help the writer understand the situation.
 
-Deliver the draft in the requested place and form. Send or publish only
-when the request authorizes that action. If a nonessential detail is unavailable,
-omit it or qualify it. If a missing fact prevents a complete draft, provide
-the usable portion with a clearly marked placeholder or a provisional outline,
-and identify the information needed to finish it. Keep editorial questions
-outside any copy presented as ready for the reader.
+If a nonessential detail is unavailable, omit it or qualify it. If a missing
+fact prevents a complete draft, give the author the usable portion with a
+clearly marked placeholder or a provisional outline. Identify what is needed
+to finish it and hold delivery to the intended audience. For example, an
+invitation promising a meeting link still needs the link before sending.
+
+Deliver the finished draft in the requested place and form. Keep editorial
+questions outside reader-facing copy. Send or publish only when the request
+authorizes that action.
 
 ## Example
 

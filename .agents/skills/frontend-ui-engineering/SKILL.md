@@ -2,8 +2,8 @@
 name: frontend-ui-engineering
 description: Build, review, or refine browser-facing user interfaces so they are accessible, responsive, performant, visually coherent, and aligned with the project design system.
 metadata:
-  version: "1.5.0"
-  last-verified: "2026-12-07T20:34:03Z"
+  version: "1.5.1"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Frontend UI Engineering
@@ -128,7 +128,8 @@ For interactive UI, confirm:
 - accessible names are present for controls without visible text
 - form inputs have labels, descriptions, and errors
 - status changes are perceivable when needed
-- modals, menus, popovers, and overlays manage focus intentionally
+- modals, menus, popovers, and overlays define where focus enters and where
+  it goes on dismissal, including when the trigger disappears
 
 Use the [accessibility checklist](references/accessibility-checklist.md)
 for a focused review of interactive UI changes.

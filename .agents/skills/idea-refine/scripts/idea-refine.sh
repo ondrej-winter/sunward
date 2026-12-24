@@ -2,7 +2,8 @@
 set -eu
 
 # Resolve this helper from the installed skill directory; run in the target workspace.
-exec python3 - "$@" <<'PY'
+# Import only the standard library, even when the workspace contains json.py.
+exec python3 -I -S - "$@" <<'PY'
 import json
 import os
 import sys

@@ -2,8 +2,8 @@
 name: structural-editing
 description: Assess or revise how a whole document is organized for its intended reader. Use for a developmental edit, a revised outline, or an editorial review of missing context, misplaced evidence, repeated sections, or an argument that is hard to follow.
 metadata:
-  version: "1.0.0"
-  last-verified: "2026-12-08T19:59:22Z"
+  version: "1.1.0"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Structural Editing
@@ -54,10 +54,13 @@ with that example.
 - **Revised outline.** Give the proposed sequence, the purpose of each
   section, and where the existing material goes. Mark additions that still
   require source material.
-- **In-place edit.** Apply authorized moves in the named document. Repair
+- **In-place edit.** Check which source controls the order. For a generated
+  guide, this may be a navigation file. Apply authorized moves there and
+  regenerate the view when in scope. Report any pending rebuild. Repair
   transitions, heading levels, numbering and cross-references affected by
-  those moves. Keep quotations, citations, figures, captions and callouts
-  attached to the passages they support.
+  moves. Keep quotations, citations, figures, captions and callouts attached
+  to the passages they support. Follow affected links to their intended
+  passages, especially when reordering headings with identical titles.
 
 Read the proposed sequence from the start, and from common entry points in
 a reference guide. Check that the reader encounters each prerequisite in time

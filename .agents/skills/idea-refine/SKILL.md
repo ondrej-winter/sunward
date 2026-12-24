@@ -2,8 +2,8 @@
 name: idea-refine
 description: Refine raw ideas into actionable concepts through divergent exploration, convergent evaluation, assumption testing, and a final one-page brief. Use when an idea is vague, over-scoped, solution-led, or needs pressure-testing before planning or implementation.
 metadata:
-  version: "2.1.0"
-  last-verified: "2026-12-07T20:34:42Z"
+  version: "2.1.1"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Idea Refine
@@ -51,7 +51,8 @@ Restate the idea as a clear problem opportunity, preferably in this form:
 How might we <create outcome> for <specific user> without <key constraint or trade-off>?
 ```
 
-Then ask three to five sharpening questions. Ask only what is needed to continue.
+Use the brief and available project evidence first. Ask only the sharpening
+questions needed to fill remaining gaps, typically three to five for a raw idea.
 Do not proceed until you understand at least:
 
 - who the idea is for
@@ -170,12 +171,14 @@ the destination is unclear, suggest `docs/ideas/<idea-name>.md`.
 
 ## Optional helper
 
-The optional [idea directory helper](scripts/idea-refine.sh) requires a POSIX shell and Python 3.
+The optional [idea directory helper](scripts/idea-refine.sh) requires a POSIX
+shell and a trusted Python 3.6+ interpreter on `PATH`. It runs Python with
+[`-I -S`](https://docs.python.org/3/using/cmdline.html#cmdoption-I) to keep
+workspace modules, `PYTHONPATH` and site customizations out of its imports.
 Resolve its absolute path from the installed skill directory, then run
 `sh <skill-directory>/scripts/idea-refine.sh [directory]` from the target workspace.
-Use it only when persisting briefs is already authorized. Without Python 3,
-create the authorized directory with available tools; the refinement workflow
-does not depend on this helper.
+Use it only when persisting briefs is already authorized. Without a suitable
+interpreter, create the authorized directory with available tools.
 
 Omitted or empty `directory` means `docs/ideas`; relative paths resolve against
 the working directory. Success exits 0 and writes one JSON object on stdout:
@@ -186,10 +189,8 @@ runs retain existing contents. Extra arguments exit 2; filesystem failures exit
 startup failure. A failed creation may leave parent directories; inspect them
 before cleanup. The helper creates no brief and confirms no product decision.
 
-Compatibility: helper callers now need Python 3 and must pass at most one
-argument. Existing success keys are retained; consumers must parse JSON rather
-than depend on whitespace or literal escaping. Shell-only installations can use
-the manual directory-creation fallback.
+Pass at most one argument. Parse JSON instead of depending on whitespace or
+literal escaping.
 
 ## References
 

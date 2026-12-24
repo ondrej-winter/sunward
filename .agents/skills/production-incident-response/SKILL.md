@@ -2,8 +2,8 @@
 name: production-incident-response
 description: Coordinate the response to an outage or ongoing degradation in a live service. Use when users or their data are affected, an alert needs incident triage, or responders need to mitigate impact and verify restoration.
 metadata:
-  version: "1.0.0"
-  last-verified: "2026-12-08T19:45:52Z"
+  version: "1.1.0"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Production Incident Response
@@ -46,7 +46,10 @@ owner. Keep hypotheses and confirmed causes distinct.
 
 ## 3. Verify restoration from the user's side
 
-Repeat a representative affected operation or inspect its terminal outcomes.
+Inspect terminal outcomes or run a safe, authorized representative operation.
+For effects such as charges or message delivery, check the original work's
+status first. Replaying a real user's request can duplicate an effect even
+when the client saw a timeout. Use a designated test path where available.
 Check the affected cohorts, including those hidden by a fleet-wide average.
 Use an observation window justified by normal traffic, reporting delay and the
 service's recovery objective. Confirm what happened to work accepted during

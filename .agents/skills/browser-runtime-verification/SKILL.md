@@ -2,8 +2,8 @@
 name: browser-runtime-verification
 description: Verify browser-facing changes in a real browser using visual checks, console output, network behavior, accessibility basics, and user-flow smoke tests. Use when building, debugging, or validating UI behavior beyond static code and unit tests.
 metadata:
-  version: "1.2.1"
-  last-verified: "2026-11-14T19:13:33+00:00"
+  version: "1.2.2"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Browser Runtime Verification
@@ -125,7 +125,10 @@ responses: they can verify UI handling but do not prove the live integration.
 For interactive changes, operate the flow with the keyboard. Check reachable
 controls, logical focus order, visible focus, activation, and absence of keyboard
 traps. For dialogs or overlays, check focus entry, containment where appropriate,
-dismissal, and return to the trigger. Inspect accessible names, roles, states,
+and dismissal. After closing a dialog, check that focus returns to its trigger
+or a logical next destination if the trigger disappeared or the task advanced.
+For example, after deleting a row, verify that keyboard users can continue from
+a remaining row or the empty state. Inspect accessible names, roles, states,
 labels, and error associations using available semantic inspection tools.
 
 For visual changes, check contrast, reflow/zoom, and motion preferences when
@@ -193,3 +196,5 @@ for the actual browser tool rather than assuming a particular framework:
   recording timing, request inspection, and throttling.
 - [W3C WAI Easy Checks](https://www.w3.org/WAI/test-evaluate/preliminary/): basic
   accessibility checks and their limits.
+- [W3C WAI modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+  for focus placement on opening and closing.

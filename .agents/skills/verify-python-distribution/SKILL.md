@@ -2,8 +2,8 @@
 name: verify-python-distribution
 description: Verify or repair an existing Python package as installed from its wheel or source distribution. Use when an import, entry point, bundled resource, extra, or type contract works in the checkout but fails for consumers, or when reviewing what a release artifact actually ships.
 metadata:
-  version: "1.0.0"
-  last-verified: "2026-12-08T19:56:11Z"
+  version: "1.1.0"
+  last-verified: "2026-12-24T13:09:54Z"
 ---
 
 # Verify a Python Distribution
@@ -25,6 +25,13 @@ build backend and supported installer.
    the expected behavior to a concrete call, command, or file. If reviewing
    built artifacts, identify the exact filenames and digests before testing.
    [Distribution and import names](https://packaging.python.org/en/latest/discussions/distribution-package-vs-import-package/)
+
+   Establish trust before building, installing or running code. A virtual
+   environment isolates Python packages, but [installation can execute code](https://pip.pypa.io/en/stable/topics/secure-installs/).
+   Inspect unfamiliar archives and their declared dependencies as data first.
+   Run untrusted builds and consumer checks only in a disposable sandbox with
+   no credentials or access to private files and with restricted networking.
+   Without that isolation, report archive findings and leave execution unverified.
 
 2. **Build or inspect the requested distribution.** For a source change, use
    the project's build command and a fresh output directory. Build from a

@@ -2,8 +2,8 @@
 name: copyedit-and-proofread
 description: Copyedit supplied text, proofread a final draft, or check editorial consistency across named documents and records. Use for light corrections to spelling, grammar, usage, terminology, captions, labels, or cross-references while preserving the author's wording and claims.
 metadata:
-  version: "1.0.0"
-  last-verified: "2026-12-08T19:59:22Z"
+  version: "1.0.1"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Copyedit and Proofread
@@ -25,6 +25,9 @@ request calls for located corrections or queries.
    and existing changes. Identify which source owns each repeated value and
    which views are generated or separately maintained. Use surrounding text
    to interpret the target while keeping edits inside the requested boundary.
+   For a typo-only pass, correct typing slips and skip broader style and
+   consistency changes. A different number in a caption needs evidence of
+   the intended value and permission to reconcile it.
 
 2. **Make the lightest supported correction.** Fix spelling, agreement,
    punctuation, duplicated or missing words, and unambiguous usage errors.

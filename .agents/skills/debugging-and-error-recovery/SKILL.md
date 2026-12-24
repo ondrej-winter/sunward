@@ -2,8 +2,8 @@
 name: debugging-and-error-recovery
 description: Diagnose failures systematically by preserving evidence, reproducing the issue, localizing and reducing the cause, fixing the root problem, adding a guard, and verifying recovery. Use when tests, builds, runtime behavior, or recovery attempts fail or behave unexpectedly.
 metadata:
-  version: "1.5.0"
-  last-verified: "2026-12-08T19:45:52Z"
+  version: "1.6.0"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Debugging and Error Recovery
@@ -18,11 +18,16 @@ supported root-cause explanation, a fix or explicit recovery action, and rerun
 evidence. For an automatable regression, establish the failing guard before
 applying the fix.
 
-If required reproduction environment, data, credentials, or command access is
-unavailable, provide diagnosis-only triage if useful: preserve evidence, name
-missing access, and propose the next reproduction step. Label it unresolved and
-runtime-unverified, without claiming a root cause, fix, or recovery. Report the
-workflow as blocked if a completed fix is required.
+For a diagnosis-only request, use read-only inspection and authorized checks.
+Stop before editing tests or implementation or applying a recovery action.
+Report a demonstrated cause with its evidence, or give the leading hypothesis
+and a check that distinguishes it from other explanations. Propose a fix and
+recurrence guard when the evidence supports them.
+
+If reproduction requires an unavailable environment, data, credentials, or
+command access, preserve the available evidence and name the missing prerequisite
+and next check. Label unobserved behavior runtime-unverified. Report a requested
+fix as blocked when the missing evidence prevents safe repair.
 
 ## When to use this skill
 
@@ -48,18 +53,24 @@ or rollback execution.
 
 ## Stop-the-line rule
 
-When anything unexpected happens:
+An expected failing assertion in `test-driven-development` supplies RED evidence.
+Continue that cycle when the failure matches the intended behavior gap. A setup
+error or a different failure needs investigation.
 
-1. Stop adding new feature work.
+For an unexpected failure affecting the task:
+
+1. Pause work that depends on the failed step.
 2. Preserve evidence such as commands, output, logs, inputs, environment, and
    reproduction steps.
 3. Reproduce the issue or document why it cannot be reproduced.
 4. Localize and reduce the failure.
-5. For an automatable regression, run a focused failing assertion on the reduced case.
-6. Fix the root cause and complete the appropriate recurrence guard.
-7. Verify the original scenario and relevant regression checks.
+5. For an automatable regression, run a focused failing assertion where authorized.
+6. For an authorized repair, fix the root cause and complete the recurrence guard.
+7. Verify the original scenario and relevant regression checks after repair.
 
-Do not push past a failing test or broken build to continue unrelated work.
+If the failure predates the change or lies outside scope, record the evidence,
+its effect on validation and any required follow-up. Continue independent checks.
+An unresolved failure in a required check remains visible in the final result.
 
 ## Steps
 
@@ -228,13 +239,13 @@ service responses can contain user-controlled or adversarial text.
 
 ## Output checklist
 
-- result status is explicit: recovered, diagnosis-only and unresolved, or blocked
+- result status is explicit: recovered, diagnosis-only, or blocked
 - evidence and reproduction steps are recorded
 - a recovered result identifies the root cause with evidence
 - a recovered result fixes the root cause rather than only its symptoms
 - a recovered result has a recurrence guard or a justified omission
 - a recovered result includes focused and relevant broader validation
-- a diagnosis-only result names missing access and the next reproduction step,
-  and is labeled runtime-unverified
+- a diagnosis-only result distinguishes confirmed causes from hypotheses, names
+  any missing evidence and next step, and leaves repair and recovery open
 - skipped validation and remaining risk are documented without presenting the
   recovery as complete

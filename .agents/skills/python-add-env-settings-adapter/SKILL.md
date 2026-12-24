@@ -2,8 +2,8 @@
 name: python-add-env-settings-adapter
 description: Add an environment-backed runtime settings adapter to a Python hexagonal vertical-slice app or library, using a configuration slice, application-owned settings DTOs, pydantic-settings adapter validation, and focused tests.
 metadata:
-  version: "1.3.1"
-  last-verified: "2026-12-07T20:33:38Z"
+  version: "1.4.0"
+  last-verified: "2026-12-24T13:09:54Z"
 ---
 
 # Add an Environment Settings Adapter
@@ -219,10 +219,14 @@ Cover at least:
 - unrelated environment variables are ignored,
 - environment precedence over `.env` for like and crossed alias/field spellings
   in both directions, including blank override rejection,
-- secret exclusion from adapter and DTO representations.
+- secret exclusion from adapter and DTO representations,
 - an existing dotenv file that cannot be read or decoded,
 - sanitized configuration error tracebacks, including unrelated secret-bearing
   `.env` values when a required field is missing.
+
+Choose override values that differ from their defaults. For a file read or
+decoding failure, supply valid required values through the environment so
+silently skipping the file would make the test fail.
 
 ### 8. Document every settings option
 

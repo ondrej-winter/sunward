@@ -47,8 +47,8 @@ and blockers. Do not copy their checkboxes or maintain a second status list here
 - **Execution order:** `T1` -> `CP1` -> Final handoff
 - **Parallel groups:** [Task ID groups, or None.]
 
-Update this summary when task order, parallelism, or scope changes. Progress-only
-updates belong in the canonical detailed sections and the status notes below.
+Update this summary when task order, parallelism, or scope changes. Record progress
+and evidence only in the relevant task or checkpoint.
 
 ## Task details
 
@@ -133,7 +133,7 @@ recovery from reverting code. Omit when no additional risks need tracking.]
 
 ## Status and scope changes
 
-[After each task or meaningful change, record affected IDs, evidence or blocker,
-deviation and its basis, any authorized deferral, and the next action. Update
-readiness and the canonical detailed checkboxes when needed; do not renumber
-existing IDs.]
+[For a deviation or authorized deferral, record its basis and refer to the
+affected task or checkpoint IDs here. Keep each item's state, blockers and
+evidence in its detailed section. Update readiness and next action under
+Outcome and basis as needed. Preserve existing IDs.]

@@ -41,8 +41,9 @@ advance, hold, or execute the recovery strategy at each stage:
 | Product or workflow outcome | `<advance_outcome_condition>`  | `<hold_outcome_condition>`  | `<recover_outcome_condition>`   |
 | Data or security signal     | `<advance_safety_condition>`   | `<hold_safety_condition>`   | `<recover_safety_condition>`    |
 
-Execute recovery when any recovery condition is met, even if other signals
-support expansion. A confirmed data-integrity failure triggers recovery at
+Initiate authorized recovery or hand off to the designated operator when
+any recovery condition is met, even if other signals support expansion.
+A confirmed data-integrity failure triggers recovery at
 any traffic volume. Otherwise hold while a hold condition applies or the
 evidence is incomplete, such as a healthy canary with too few observations.
 Advance when all required signals pass on representative data. Record the
@@ -74,9 +75,10 @@ according to the release risk and system capabilities.
 ### Execution Steps
 
 1. Confirm the trigger using <signal_or_dashboard>.
-2. Execute <recovery_command_or_runbook>.
+2. Execute <recovery_command_or_runbook> within the authorized scope or
+   hand off to <authorized_operator>.
 3. Verify <health_and_user_outcome_checks>.
-4. Communicate through <incident_or_release_channel>.
+4. Draft the update for <incident_or_release_channel>. Send only if authorized.
 
 ### Data and State Considerations
 

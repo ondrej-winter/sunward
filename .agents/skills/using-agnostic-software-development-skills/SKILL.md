@@ -2,8 +2,8 @@
 name: using-agnostic-software-development-skills
 description: Discover and invoke technology-agnostic software development skills. Use when starting general engineering work or deciding which reusable workflow skill applies to a task.
 metadata:
-  version: "2.7.0"
-  last-verified: "2026-12-08T19:45:52Z"
+  version: "2.8.0"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Using Agnostic Software Development Skills
@@ -19,7 +19,8 @@ needs language or platform mechanics.
 ## Steps
 
 1. Classify the task by the user's current need.
-2. Select the primary skill that matches the first applicable phase.
+2. Select the primary skill by the requested deliverable. For example, a review
+   of a deployment plan stays a review even when the plan describes a rollout.
 3. Add secondary skills only when their trigger is directly present.
 4. Confirm that each selected skill is available in the current environment. If it
    is unavailable, report that limitation instead of inventing its instructions.
@@ -42,15 +43,15 @@ Task arrives
 - Active production outage or suspected user impact requiring triage or mitigation: production-incident-response
 - User does not know what they want yet: interview-me
 - Have a rough concept and need variants: idea-refine
-- Requirements are incomplete, conflicting, scattered, or need durable agreement: spec-driven-development
+- Creating, reviewing or revising a spec, or resolving incomplete, conflicting or scattered requirements: spec-driven-development
 - Choosing between viable system designs: system-design
 - Designing stored records, relationships, or integrity rules: persistent-data-modeling
 - Deciding which failures a test suite must catch or what its existing assertions miss: risk-based-test-strategy
 - Designing or implementing security controls, or reviewing a trust boundary: security-and-hardening
 - Investigating a reported slowdown or meeting a performance target: performance-optimization
-- Precise fix or small edit with clear acceptance criteria: work directly from the request
-- Have settled requirements and need tasks: planning-and-task-breakdown
-  - Need plan review before coding: review-implementation-plan
+- Reviewing an existing implementation plan: review-implementation-plan
+- Breaking settled requirements into tasks: planning-and-task-breakdown
+- Precise fix or small edit with clear acceptance criteria: skip separate specification and apply the relevant implementation and verification steps below
 - Implementing a multi-file or non-minimal change: incremental-implementation
   - For each behavior change that automated tests can verify, apply test-driven-development inside the slice before implementation
   - Hexagonal architecture or vertical-slice boundary work: hexagonal-vertical-slices
@@ -76,7 +77,7 @@ Task arrives
 - Deprecating or migrating: deprecation-and-migration
 - Writing docs or ADRs: documentation-and-adrs
   - Need a project documentation update: update-project-docs
-  - Need an architecture decision record: write-adr
+  - Creating or superseding an architecture decision record or maintaining its index: write-adr
   - Need shared repository policy or client adapters: author-agents-config
 - Creating, updating, or reviewing skills: author-agent-skill
 - Creating, auditing, or synchronizing repository agent instructions and client adapters: author-agents-config
@@ -131,9 +132,6 @@ Proceed under a working assumption only where its uncertainty does not invalidat
 the work. Resolve material requirement decisions from evidence or existing
 authority; ask when neither settles them. Silence is not acceptance.
 
-Unchecked wrong assumptions are the most common failure mode. Do not silently
-fill ambiguous requirements; surface uncertainty early to avoid costlier rework.
-
 ### 2. Manage Confusion Actively
 
 When you encounter inconsistencies, conflicting requirements, or unclear specifications:
@@ -151,7 +149,8 @@ When you encounter inconsistencies, conflicting requirements, or unclear specifi
 You are not a yes-machine. When an approach has clear problems:
 
 - Point out the issue directly
-- Explain the concrete downside (quantify when possible — "this adds ~200ms latency" not "this might be slower")
+- Explain the concrete downside. Cite measurements or label estimates and
+  their assumptions when giving numbers.
 - Propose an alternative
 - Accept the human's decision if they override with full information
 
@@ -206,7 +205,7 @@ These are the subtle errors that look like productivity but create problems:
 
 3. **Multiple skills can apply.** A feature implementation might use `idea-refine`, then `spec-driven-development` if requirements need durable agreement, then `planning-and-task-breakdown`, and then `incremental-implementation`. Within each behavior slice that automated tests can verify, apply `test-driven-development` before writing the implementation. Follow with only the review, simplification, documentation, version-control, or launch workflows whose triggers are present.
 
-4. **The routed skill's activation rules are authoritative.** Use `spec-driven-development` when requirements are incomplete, conflicting, scattered, or need a durable agreement. For a precise fix or small edit with clear acceptance criteria, work directly from the request. Do not activate a skill merely because it appears in a catalog example.
+4. **The routed skill's activation rules are authoritative.** A clear request can supply the requirements directly. A small regression fix still needs a failing check before the fix when automation is practical. Catalog examples alone do not activate skills.
 
 ## Lifecycle and catalog reference
 

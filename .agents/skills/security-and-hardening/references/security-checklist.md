@@ -18,6 +18,8 @@ Use this checklist when implementing or reviewing security-sensitive changes.
 
 - Authenticate identities before using user-specific data.
 - Authorize every protected operation against the actor, action, resource, and tenant or ownership boundary.
+- Limit writable and returned fields to those authorized for the action.
+  Test a permitted operation that also supplies a protected field.
 - Avoid relying on client-side checks for security decisions.
 - Test denial paths as well as allowed paths.
 

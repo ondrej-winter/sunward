@@ -2,25 +2,24 @@
 name: test-driven-development
 description: Drives development with tests. Use when implementing behavior, fixing bugs, changing existing functionality, or proving that a change works and is guarded against regression.
 metadata:
-  version: "1.4.4"
-  last-verified: "2026-12-07T20:34:04Z"
+  version: "1.5.0"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Test-Driven Development
 
 ## Overview
 
-Write a failing test before writing the code that makes it pass. For bug fixes,
-reproduce the bug with a test before attempting a fix. Tests are durable proof;
-"seems right" is not done.
+Establish a failing test before writing the code that makes it pass. For a bug
+fix, reproduce the reported symptom before changing the implementation.
 
 TDD applies across languages, frameworks, interfaces, scripts, data pipelines,
 and infrastructure code whenever behavior can be verified.
 
 ## Execution boundary
 
-Completing this workflow requires permission to edit the relevant tests and
-implementation and to run the focused tests that demonstrate RED and GREEN. If
+Completing this workflow requires permission to make the necessary changes
+and to run the focused tests that demonstrate RED and GREEN. If
 that execution is unavailable, a test design or reproduction-test proposal may
 still be useful, but label it design-only and runtime-unverified. Do not claim a
 TDD cycle, bug fix, or behavior change is complete without observed failing and
@@ -47,7 +46,7 @@ with the applicable checks in `browser-runtime-verification`.
 ## The TDD cycle
 
 ```text
-RED: Write a test that fails for the missing or broken behavior.
+RED: Observe a test fail for the missing or broken behavior.
 GREEN: Write the smallest implementation that makes the test pass.
 REFACTOR: Improve the implementation while tests remain green.
 Repeat for the next behavior.
@@ -55,10 +54,13 @@ Repeat for the next behavior.
 
 ## Steps
 
-### 1. Red: write a failing test
+### 1. Red: establish a failing test
 
-Write the test first and confirm it fails for the expected reason. A test that
-passes immediately does not prove the new behavior.
+Use an existing regression test if it already captures the required behavior.
+Otherwise write the test first. Run it before implementation and confirm
+the expected failure. A matching failure already observed during diagnosis
+on the same code and inputs supplies RED. A test that passes immediately
+does not prove the new behavior.
 
 Python example:
 
@@ -88,8 +90,10 @@ def create_task(input_data):
     )
 ```
 
-Run the focused test command that proves the behavior. Use the project's actual
-test runner and flags, for example `<test_command> <focused_test_selector>`.
+Rerun the same focused check with the project's runner and flags, for example
+`<test_command> <focused_test_selector>`. Check the result for the intended
+test. An empty selection or a test marked skipped or expected to fail cannot
+establish GREEN, even when the command succeeds.
 
 ### 3. Refactor while green
 
@@ -111,7 +115,7 @@ unchanged test command repeatedly just for reassurance.
 When a bug is reported, do not start by fixing it. First prove it exists.
 
 ```text
-1. Write a focused regression test for the reported symptom.
+1. Select or write a focused regression test for the reported symptom.
 2. Confirm the test fails on the current code.
 3. Implement the fix.
 4. Confirm the regression test passes.
@@ -179,8 +183,11 @@ boundaries, but over-mocking can make tests pass while production behavior break
 Structure tests so the scenario, action, and expected outcome are easy to see.
 
 ```python
+from datetime import date
+
+
 def test_marks_task_overdue_when_deadline_has_passed():
-    task = create_task(deadline=date(2025, 1, 1))
+    task = Task(id=1, title="File report", status="pending", deadline=date(2025, 1, 1))
 
     result = check_overdue(task, today=date(2025, 1, 2))
 

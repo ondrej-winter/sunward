@@ -19,9 +19,10 @@ Clarify only when needed
   unclear intent -> interview-me
   rough or undecided concept -> idea-refine
 
-Define only when requirements need durable agreement
+Define or review the agreement
+  create, review or revise a specification -> spec-driven-development
   incomplete, conflicting, or scattered requirements -> spec-driven-development
-  precise fix or small edit with clear acceptance criteria -> continue from request
+  precise fix or small edit with clear acceptance criteria -> use the request as the requirements
 
 Design when a choice remains open
   open structural choice -> system-design
@@ -29,7 +30,8 @@ Design when a choice remains open
 
 Plan according to the requested deliverable
   prioritize test coverage across critical workflows -> risk-based-test-strategy
-  break settled requirements into tasks -> planning-and-task-breakdown -> optional review-implementation-plan
+  break settled requirements into tasks -> planning-and-task-breakdown
+  check an existing plan before coding -> review-implementation-plan
 
 Prepare according to the task's evidence needs
   missing context -> context-engineering
@@ -79,8 +81,8 @@ localize the failure, then use TDD inside the smallest fix slice before review.
 | Plan   | planning-and-task-breakdown  | Decompose into small, verifiable tasks                                                               |
 | Plan   | review-implementation-plan   | Review a plan for gaps, risks, sequencing, dependencies, and validation readiness                    |
 | Build  | incremental-implementation   | Thin verifiable slices, with TDD inside behavior changes that automated tests can verify                           |
-| Build  | source-driven-development    | Verify against official docs before implementing                                                     |
-| Build  | doubt-driven-development     | Adversarial fresh-context review of every non-trivial decision                                       |
+| Build  | source-driven-development    | Verify source-sensitive choices against authoritative evidence for the target version                |
+| Build  | doubt-driven-development     | Challenge consequential assumptions while a decision can still change                               |
 | Build  | context-engineering          | Right context at the right time                                                                      |
 | Build  | frontend-ui-engineering      | Browser-facing UI with accessibility                                                                 |
 | Build  | api-and-interface-design     | Stable interfaces with clear contracts                                                               |
@@ -90,7 +92,7 @@ localize the failure, then use TDD inside the smallest fix slice before review.
 | Verify | run-local-quality-gate       | Discover and run local formatting, linting, static analysis, test, and build checks                  |
 | Verify | debugging-and-error-recovery | Reproduce and localize, guard automatable regressions before the fix, then verify recovery            |
 | Review | add-observability            | Add useful logs, metrics, traces, profiling, alerts, or dashboards                                   |
-| Review | code-review-and-quality      | Five-axis review with quality gates                                                                  |
+| Review | code-review-and-quality      | Verify findings against the requested scope and give an evidence-based verdict                       |
 | Review | code-simplification          | Preserve behavior while reducing unnecessary complexity                                              |
 | Harden | security-and-hardening       | Design, implement, and review controls at trust boundaries                                           |
 | Tune   | performance-optimization     | Investigate slow behavior and verify improvements against a measured baseline                        |
@@ -100,7 +102,7 @@ localize the failure, then use TDD inside the smallest fix slice before review.
 | Ship   | deprecation-and-migration    | Remove old systems and migrate users safely                                                          |
 | Ship   | documentation-and-adrs       | Document the why, not just the what                                                                  |
 | Ship   | update-project-docs          | Keep project-facing documentation aligned with behavior, configuration, or workflow changes          |
-| Ship   | write-adr                    | Record durable architectural decisions with context and consequences                                 |
+| Ship   | write-adr                    | Record and supersede architectural decisions or reconcile their index                                |
 | Ship   | shipping-and-launch          | Pre-launch readiness, monitoring, and an explicit recovery strategy                                  |
 | Operate | production-incident-response | Coordinate mitigation and verify restoration for the affected users                                 |
 | Skill  | author-agent-skill           | Create, update, or review Agent Skill directories and SKILL.md files                                 |

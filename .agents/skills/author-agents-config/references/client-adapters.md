@@ -1,7 +1,8 @@
 # Client adapters
 
 Sources checked on **2026-10-15**, with the VS Code nested-instruction settings
-rechecked on **2026-12-07**. These are documentation- or source-backed
+rechecked on **2026-12-07** and Claude Code project instructions rechecked on
+**2026-12-24**. These are documentation- or source-backed
 starting points, not observations of the user's installed clients. Recheck every
 affected official source when changing compatibility guidance, introducing a
 client, migrating a layout, or encountering behavior that conflicts with this
@@ -52,19 +53,28 @@ exists in the working directory or above it. Inspect `/config`: the default
 `claude-md-and-agents-md` loads both families. `claude-md` and `managed-only` do
 not load project `AGENTS.md` directly.
 
-Use `/memory` to inspect loaded instruction paths where the installed version
-supports that display. If direct loading is unavailable, or an applicable
-`CLAUDE.md` is retained under `claude-md-or-agents-md` or `claude-md`, use the
-bundled import adapter as a fallback. Resolve the import relative to the file
-containing it. A root `CLAUDE.md` imports `@AGENTS.md`. An existing
-`.claude/CLAUDE.md` imports the same root policy with `@../AGENTS.md`.
-`managed-only` excludes that project adapter too. Neither native root loading nor root import itself loads every
-descendant instruction file. Native nested `AGENTS.md` loads when the Read tool
-opens a file in that subtree; under the default setting, applicable Claude files
-can displace it. Test scoped behavior separately.
+Check the loaded paths in `/memory` where supported. Versions before 2.1.280
+could omit directly loaded `AGENTS.md` from that view. If the project instruction
+setting is missing, check for a disabled built-in plugin or a first session
+after upgrading from 2.1.276 or earlier. Recheck in a fresh session before
+adding an adapter for a temporary gap.
+
+When native loading is active, inspect both `AGENTS.md` and `.claude/AGENTS.md`
+along the startup path. Claude skips `AGENTS.override.md`. Test nested policy
+separately by opening a file in that subtree with the Read tool. Under the
+default setting, applicable Claude files can displace the nested policy.
+
+Use the bundled fallback only when project `CLAUDE.md` loads and direct loading
+is unavailable or displaced. A root `CLAUDE.md` imports `@AGENTS.md`. An existing
+`.claude/CLAUDE.md` imports the same policy with `@../AGENTS.md`. Under
+`managed-only` neither project entry point supplies root policy at launch.
+Report the limitation without installing an ineffective root adapter.
 
 When migrating away from an import, removing only `@AGENTS.md` while retaining
 `CLAUDE.md` still suppresses native loading under `claude-md-or-agents-md`.
+Check any external imports before switching paths. Directly loaded `AGENTS.md`
+needs prior project approval to import files outside the working directory.
+It does not prompt for that approval as an interactive `CLAUDE.md` load can.
 Remove an otherwise unnecessary adapter file only within an authorized migration,
 after accounting for Claude-only content, ancestor files, and sessions needing
 the fallback. Otherwise retain the working import.

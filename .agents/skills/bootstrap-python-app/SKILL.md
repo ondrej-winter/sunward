@@ -2,8 +2,8 @@
 name: bootstrap-python-app
 description: Initialize a new Python project with a hexagonal vertical-slice architecture layout, core tooling, quality checks, and GitHub Actions CI/CD when starting a Python application from scratch.
 metadata:
-  version: "3.0.1"
-  last-verified: "2026-12-07T20:33:16Z"
+  version: "3.1.0"
+  last-verified: "2026-12-24T13:09:54Z"
 ---
 
 # Bootstrap a Python Hexagonal Vertical-Slice Application
@@ -69,8 +69,15 @@ claim initialization, quality checks, or installed-wheel behavior passed.
 
 ### 1. Initialize the project with uv
 
+For a standalone application, check that the destination falls outside any
+parent [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/)
+member patterns. `--no-workspace` prevents `uv init` from adding a member to a
+parent project. An existing glob can still capture the new directory during
+`uv sync` and redirect the lock and environment to the parent. For an intended
+workspace member, follow the workspace's shared lock and CI conventions instead.
+
 ```bash
-uv init <app_name> --python <python_version>
+uv init <app_name> --python <python_version> --no-workspace
 cd <app_name>
 printf '%s\n' '<python_version>' > .python-version
 ```
@@ -257,14 +264,14 @@ to install them together.
 
 ### 5. Set up pre-commit
 
-```bash
-uv run pre-commit install
-```
-
 Create `.pre-commit-config.yaml` from
 [pre-commit-config.yaml.template](assets/pre-commit-config.yaml.template). Replace `<python_version>` with the
 selected Python version, for example `3.13`, so the generated value is
 `python3.13`.
+
+Run `uv run pre-commit install` only when `git rev-parse --show-toplevel`
+resolves to the new project. Otherwise leave any parent repository's hooks
+untouched and report hook installation and execution as pending.
 
 The template uses local hooks so pre-commit runs the same `uv run ...` commands
 as the project quality gate, including import-linter architecture validation.
@@ -302,6 +309,9 @@ Keep exactly one candidate wheel in `dist/`. For a repeat local build, move
 older artifacts to a separate directory before testing. The helper validates
 the wheel's declared runtime requirements and installs it into an empty
 environment using the lock as dependency constraints.
+Clear inherited [Python search path overrides](https://docs.python.org/3.14/using/cmdline.html#envvar-PYTHONPATH)
+as the helper does. A checkout on `PYTHONPATH` can satisfy a missing wheel
+module even when both launchers run from an empty directory.
 
 The workflow mirrors the local quality gate and release behavior:
 
@@ -380,12 +390,13 @@ and repeat both invocations to verify the installed console script and module
 agree without the source checkout.
 
 All commands must exit with code 0. If a check fails, fix the root cause and
-rerun the narrow failing command before repeating the full gate. For a final
-local pre-commit parity check, run:
-
-```bash
-uv run pre-commit run --all-files
-```
+rerun the narrow failing command before repeating the full gate. When the
+project owns its Git root, run a final [pre-commit check](https://pre-commit.com/#pre-commit-run).
+Use `uv run pre-commit run --all-files` when Git tracks the generated files.
+If any are untracked, pass all generated paths explicitly with
+`uv run pre-commit run --files <paths...>`.
+Check which hooks ran. Report skipped checks separately and leave staging
+to the requested Git workflow.
 
 ### 9. Write a minimal README
 

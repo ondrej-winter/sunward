@@ -2,8 +2,8 @@
 name: spec-driven-development
 description: Create, review, or revise a canonical specification with observable requirements, scope boundaries, acceptance checks, and explicit unresolved decisions. Use when requirements are incomplete, conflicting, spread across sources, or need a durable agreement before planning or changing implementation.
 metadata:
-  version: "2.1.2"
-  last-verified: "2026-09-30T20:31:51+02:00"
+  version: "2.2.0"
+  last-verified: "2026-12-24T13:08:59Z"
 ---
 
 # Spec-Driven Development
@@ -18,11 +18,16 @@ requirements, review an existing spec, or revise it when the requested behavior
 changes. For a precise fix or small edit with clear acceptance criteria, work
 directly from the request; a separate specification adds no necessary decision.
 
-The deliverable is a canonical specification with an honest status and a clear
-next step. A request for a spec ends there. When specification is one phase of
-authorized implementation work, continue into that work once the relevant
-requirements are settled; do not introduce an extra approval solely because a
-document was created.
+For a review, return findings against the supplied revision. Locate each gap
+by requirement, acceptance check, or passage and explain what decision or
+evidence would resolve it. Preserve the spec, its status, and downstream plans
+unless revisions are authorized. If the spec is missing, request the artifact
+or its location before assessing it.
+
+For creation or revision, deliver the canonical specification with an honest
+status and a clear next step. A request for a spec ends there. When specification
+is one phase of authorized implementation work, continue once the relevant
+requirements are settled. Creating a document adds no approval step.
 
 ## 1. Establish context and the source of truth
 
@@ -184,7 +189,7 @@ request merely because this phase's artifact is complete.
 
 ## 6. Maintain the agreement through changes
 
-When reviewing or revising a spec, preserve valid requirements, identifiers,
+When revising a spec, preserve valid requirements, identifiers,
 acceptance evidence, and unresolved issues. Correct wording or add supporting
 evidence without reopening settled product decisions.
 
@@ -197,8 +202,9 @@ with an unaccepted proposal or maintain two competing canonical specs.
 If a plan or implementation conflicts with the spec, pause affected work and
 determine whether the implementation is wrong or the requirement has changed.
 Use existing authorization for a directed change; otherwise resolve the material
-decision before adopting it. Update the spec and derived plan together so neither
-silently redefines the agreement.
+decision before adopting it. Reconcile the spec and derived plan where edits
+are authorized. Otherwise identify the affected tasks and pending changes in
+the handoff.
 
 ## Verification
 

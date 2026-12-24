@@ -6,6 +6,8 @@ if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
     exit 2
 fi
 
+# A checkout on the import path could supply modules missing from the wheel.
+unset PYTHONHOME PYTHONPATH
 expected="<app_name> $(uv version --short)"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

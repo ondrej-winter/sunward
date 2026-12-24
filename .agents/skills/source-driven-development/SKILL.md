@@ -2,8 +2,8 @@
 name: source-driven-development
 description: Grounds implementation decisions in authoritative sources. Use when building with external APIs, libraries, frameworks, platforms, standards, or tools where current documented behavior matters.
 metadata:
-  version: "1.3.1"
-  last-verified: "2026-11-14T19:05:33+00:00"
+  version: "1.4.0"
+  last-verified: "2026-12-24T13:08:59Z"
 ---
 
 # Source-Driven Development
@@ -125,11 +125,18 @@ release. Do not silently upgrade the target to make an example applicable. If
 sources or runtime access are unavailable, report the specific missing evidence
 and use available local help, schemas, or source with their limits stated.
 
-### 5. Implement according to the source
+### 5. Apply the evidence within scope
 
-Use the documented signatures, configuration keys, lifecycle rules, schemas, or
-workflow steps. When existing project code uses a different pattern, decide
-explicitly whether to follow current documentation or preserve local consistency.
+For a review or a fact check, report the relevant code or claim, the rule for
+the target version, and any discrepancy or missing evidence. Propose a
+correction where needed and leave the implementation intact. For example, an
+API introduced after the deployment minimum needs a compatibility check even
+when the latest SDK compiles it.
+
+For authorized implementation, use the documented signatures, configuration
+keys, lifecycle rules, schemas, or workflow steps. When existing project code
+uses a different pattern, decide explicitly whether to follow the documentation
+or preserve local consistency.
 
 Example conflict note:
 

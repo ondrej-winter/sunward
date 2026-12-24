@@ -2,8 +2,8 @@
 name: deprecation-and-migration
 description: Plan and execute safe deprecations, migrations, replacements, and removals by measuring usage, supporting consumers, preserving compatibility, and making evidence-based removal decisions.
 metadata:
-  version: "2.0.0"
-  last-verified: "2026-12-07T20:17:18Z"
+  version: "2.1.0"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Deprecation and Migration
@@ -27,9 +27,10 @@ Keep completion states distinct:
 - A removal requires the applicable evidence, approvals, cleanup, and
   post-removal validation.
 
-If requested execution lacks required repository, telemetry, consumer, or approval
-access, report the affected phase as blocked. Never report a plan as a completed
-migration or removal.
+Apply only the phases in scope. For a plan, describe the actions and draft the
+notice. Check authorization separately before sending a notice, migrating a
+consumer, or removing a surface. If execution lacks required access or approval,
+report the affected phase as blocked.
 
 ## When to use this skill
 
@@ -207,7 +208,8 @@ For every classification, verify:
 
 - fallback or rollback expectations are clear
 - replacement behavior is stable under representative usage
-- tests cover the replacement and no longer depend on the old behavior
+- tests cover the replacement independently, with compatibility tests retained
+  for the old path while its support obligations remain in force
 - stakeholders accept the removal timing
 
 Require proven zero usage when consumers are controlled and measurement is
@@ -227,9 +229,20 @@ exception. Removal of an incompletely observable surface also requires:
 - residual risk, including potentially unobserved usage, is documented and
   explicitly accepted by the decision maker
 
-Then remove code, tests, configuration, feature flags, compatibility shims, and
-obsolete references from alerts, dashboards, docs, examples, and generated files.
-Retain any durable migration or historical notice that consumers still need.
+### 8. Remove and verify
+
+After the removal decision, remove obsolete code, configuration, flags and
+shims within scope. Update affected alerts, dashboards, docs and examples.
+Regenerate derived files through the project workflow. Retain any migration or
+historical notice that consumers still need.
+
+Retire only assertions specific to the withdrawn behavior. Preserve coverage
+of shared guarantees and supported historical data. Exercise the replacement
+through an affected consumer with the old path absent. Check the agreed response
+to a legacy request where applicable and look for calls that still depend on
+the removed path. Record the revision, environment and result. If removal
+already happened but a required check failed or could not run, report that
+state and the recovery or verification step still needed.
 
 ## Red flags
 
@@ -247,8 +260,8 @@ Retain any durable migration or historical notice that consumers still need.
 
 ## Output checklist
 
-- result status and completed phase are explicit: planning-only, migration
-  executed and verified, removal executed and verified, or blocked
+- distinguish planned, executed and verified phases, including any failed,
+  blocked or unverified steps
 - deprecation rationale and scope are explicit
 - active usage, ownership, measurement coverage, and blind spots were assessed
 - removal owner and decision maker are known
@@ -262,6 +275,6 @@ Retain any durable migration or historical notice that consumers still need.
   disposition before an approved end of support
 - proven zero usage is required where consumers and measurement are controlled;
   otherwise the support window, notice, approval, and residual-risk gates are met
-- old code, tests, docs, configuration, and notices are cleaned up
+- obsolete code and references are cleaned up and post-removal checks are recorded
 - planning-only results identify required execution and evidence without claiming
   that consumers migrated or the old surface was removed

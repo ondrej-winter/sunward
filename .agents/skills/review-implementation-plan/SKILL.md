@@ -2,8 +2,8 @@
 name: review-implementation-plan
 description: Review and update an existing implementation plan for completeness, ambiguity, sequencing, risks, dependencies, validation, readiness labeling, and handoff before coding.
 metadata:
-  version: "1.4.1"
-  last-verified: "2026-12-07T20:32:33Z"
+  version: "1.5.0"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Review Implementation Plan
@@ -119,6 +119,11 @@ Look for:
 
 ### 4. Check sequencing and reviewability
 
+Trace each task and checkpoint to the artifact or condition it needs to start
+and finish. Flag missing IDs and cycles, including a parallel branch whose
+acceptance needs wiring supplied only by the later integration task. Check
+that concurrent tasks have compatible write boundaries and a combined check.
+
 Ensure the implementation order reduces risk and keeps review manageable.
 
 Prefer sequences that:
@@ -144,6 +149,9 @@ Verify that the plan names the checks that prove the work is complete. Consider:
 - project-defined commands and what to do if an expected check is unavailable
 
 A plan should distinguish focused iteration checks from final handoff checks.
+Trace each requirement to an observable criterion and its check. If a revision
+invalidates earlier evidence, identify the affected IDs and reopen those items
+when editing. Preserve progress on unaffected items.
 
 ### 6. Check risks and fallback options
 

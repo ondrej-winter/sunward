@@ -20,7 +20,8 @@ scales with material uncertainty.
 Request:
 
 ```text
-Add CSV export to the report page.
+Add CSV export to the report page so analysts can load it into our CSV-only
+reporting tool. Keep the existing columns and permissions. The report has filters.
 ```
 
 The outcome and interface are sufficiently clear, but the row boundary is
@@ -30,8 +31,8 @@ material. Keep the picture compact and ask one question:
 ### Current picture
 
 - **Mode / status:** Light · narrowing
-- **Outcome:** Add CSV export to the existing report
-- **Confirmed:** The report already supports filters
+- **Outcome:** Let analysts load report data into their CSV-only tool
+- **Confirmed:** The report has filters. Its columns and permissions must stay the same.
 - **Open:** Whether the export follows the current filters
 
 ### Current question
@@ -51,7 +52,7 @@ confirmation turn rather than switching to bare prose:
 
 - **Mode / status:** Light · ready-for-confirmation
 - **Outcome:** Export the currently filtered report rows to CSV
-- **Confirmed:** Existing report columns, filters, and permissions remain unchanged
+- **Confirmed:** The export uses the current filters, columns and permissions
 - **Open:** None
 - **Changed this turn:** The export boundary is now limited to the current filtered result set
 
@@ -140,7 +141,7 @@ The answer introduces two interacting workflows, so I am switching to the full i
 Request:
 
 ```text
-Interview me about building a dashboard for metrics.
+Interview me about building a dashboard for experiment metrics.
 ```
 
 The explicit interview request requires the full path. The solution is also
@@ -159,11 +160,10 @@ conventional while its user and decision are unknown:
 
 ### Current question
 
-- **Focus:** Identify the primary user and recurring decision
-- **Context:** Neither a shared audience nor a reporting obligation has been established
-- **Why it matters:** The user and decision determine the relevant evidence, success signals, and whether a dashboard is useful
-- **Question:** Who needs to make which recurring decision with this information?
-- **Working guess:** The requester is the primary user because no team or external stakeholder was named; please reject that if this is for someone else
+- **Focus:** Identify the recurring decision
+- **Context:** The request names experiment metrics but leaves their purpose open
+- **Why it matters:** The decision determines which signals matter and whether a dashboard would help
+- **Question:** Which recurring decision should the experiment metrics support?
 ```
 
 Suppose the user confirms that they personally review experiments every morning
@@ -209,7 +209,7 @@ changed. Expand the picture and name that delta:
 - **Hypothesis:** Executives need comparative evidence for funding allocation rather than an operational monitoring view
 - **Confirmed evidence:** Executives are the primary users; their decision is which experiments receive more funding
 - **Open / high-impact unknowns:** Funding criteria; decision cadence; comparison set; whether executives need direct interaction or a prepared report
-- **Changed this turn:** The primary user changed from the requester to executives, and the decision changed from investigation to funding allocation
+- **Changed this turn:** The user identified executives as the audience and funding allocation as the decision, displacing the investigation hypothesis
 
 ### Current question
 

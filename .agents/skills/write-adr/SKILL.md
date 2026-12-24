@@ -1,26 +1,29 @@
 ---
 name: write-adr
-description: Create an Architecture Decision Record with the next sequential number, a clear title, and documented consequences when asked to record an architectural decision.
+description: Create or supersede an Architecture Decision Record (ADR), or reconcile an ADR index with existing records. Use the project's numbering, status, and link conventions.
 metadata:
-  version: "1.3.1"
-  last-verified: "2026-12-07T20:34:04Z"
+  version: "1.4.0"
+  last-verified: "2026-12-24T13:11:02Z"
 ---
 
 # Write an Architecture Decision Record (ADR)
 
-Use this skill when the user asks to document an architectural decision, record
-a design choice, or create an ADR. ADRs are for durable decisions, not routine
-implementation notes.
+Use this skill to document an architectural decision, record a design choice,
+or maintain the index of existing decisions.
 
-Use `documentation-and-adrs` first when it is unclear whether the change needs an
-ADR, project documentation, interface documentation, a runbook, or no durable
-documentation. Use `update-project-docs` as well when the decision changes
-reader-facing behavior, configuration, operations, or workflows.
+When available, use `documentation-and-adrs` to resolve an unclear documentation
+need and `update-project-docs` for requested reader-facing updates. Flag any
+affected documentation outside the assignment in the handoff.
 
 ## Goal
 
-Create a new ADR in the ADR directory with the next sequential number, a clear
+For a new decision, create an ADR with the next sequential number, a clear
 title, and a concise record of the decision and its consequences.
+
+For an index-only request, locate the records in step 1 and go to steps 6–7.
+Preserve their numbers, dates and statuses. Report duplicate numbers or
+conflicting records for resolution. For a review, return findings without
+writing files.
 
 ## Steps
 
@@ -29,20 +32,21 @@ title, and a concise record of the decision and its consequences.
 Use the repository's existing ADR directory when one is present. Common names
 include `adr/` and `docs/adr/`.
 
-If no ADR directory exists, ask for the preferred location when that choice is
-unclear. Create a new ADR directory only when the user provides a location or the
-repository has an existing documentation convention that makes the location
-obvious.
+For an index or review, report missing records and request their location if
+needed. For a new decision, create an ADR directory only when the user provides
+a location or the repository has a clear convention. Ask if the choice remains
+unclear.
+
+If other writers can update the records or index, coordinate writes across
+worktrees and branches through the project's shared lock, integration queue
+or one designated writer. Reread the records and index inside that boundary
+and retain it through the last update, including for index-only repairs.
+Without coordination, prepare the text or proposed corrections and defer
+numbering and index changes.
 
 ### 2. Determine the next ADR number
 
-If other writers can add ADRs, serialize number allocation, creation and index
-updates using the project's shared lock, integration queue or one designated
-writer. Coordinate across worktrees and branches that share the numbering
-sequence. Allocate the number against the latest ADR set inside that boundary.
 A lock on one slugged filename cannot reserve the shared numeric prefix.
-Until coordination is available, prepare the decision text and defer numbering
-and index changes.
 
 Inspect Markdown files in the ADR directory, identify the existing numeric prefix
 width and file-name separator, find the highest prefix, then increment it by one
@@ -139,6 +143,11 @@ Locate the canonical index, including any index maintained outside the ADR
 directory. Update a hand-authored index in place. For a generated index, use
 its documented inputs and generator within the task's authorization.
 
+Match entries to records by number and destination before adding a row. For
+an index repair, compare the requested set with the records, add missing
+entries and correct stale metadata or links. Flag orphaned entries whose
+history is unclear.
+
 Resolve every link from the index's directory. For example, an index at
 `docs/README.md` links to `decisions/0004-example.md` for a decision stored
 under `docs/decisions/`. The table examples below assume a colocated index.
@@ -169,15 +178,15 @@ under `docs/decisions/`. The table examples below assume a colocated index.
 
 Before finishing, review the ADR and any index update for:
 
-- a unique sequential number across all slugs, with one matching index entry
+- a unique number across all slugs, with one matching index entry
 - a clear decision statement
 - consequences that describe meaningful trade-offs
 - valid relative links to related ADRs, issues, or supporting documents
 - agreement between both records and index entries for a replacement
 - consistency with the repository's existing ADR style
 
-In the handoff, report the ADR path, status, and any documentation updates made
-alongside it.
+Report the affected records or index, their status, any documentation updates
+and unresolved discrepancies.
 
 ## Good ADR practices
 

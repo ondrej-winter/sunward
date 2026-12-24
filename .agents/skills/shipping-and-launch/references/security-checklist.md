@@ -9,7 +9,8 @@ Use this checklist before shipping changes that affect users, data, infrastructu
 - Confirm user input handling covers malformed, oversized, repeated, and hostile inputs.
 - Confirm error responses do not expose sensitive internals.
 - Confirm dependencies, containers, and runtime images are acceptable for release.
-- Confirm rollback does not weaken security or expose stale sensitive data.
+- Verify that the chosen recovery or containment path preserves access controls
+  and protects sensitive data, including any restored records.
 
 ## Release evidence
 

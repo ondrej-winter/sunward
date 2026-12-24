@@ -2,8 +2,8 @@
 name: git-workflow-and-versioning
 description: Use version control intentionally with small changes, clear branches, atomic commits, safe history operations, useful summaries, and validation before merge or handoff.
 metadata:
-  version: "1.3.5"
-  last-verified: "2026-12-07T20:32:14Z"
+  version: "1.4.0"
+  last-verified: "2026-12-24T13:08:42Z"
 ---
 
 # Git Workflow and Versioning
@@ -29,7 +29,7 @@ Use this skill when:
 ## Principles
 
 - Keep changes small and logical.
-- Separate behavior changes from mechanical formatting or generated output.
+- Separate unrelated formatting or regeneration from behavior changes.
 - Commit only after relevant validation passes.
 - Treat commit messages as durable documentation.
 - Avoid destructive history operations unless explicitly requested and scoped.
@@ -65,9 +65,13 @@ Each change should do one logical thing. Split work when it combines:
 
 - feature behavior and refactoring
 - formatting and behavior
-- generated output and hand-written changes
+- unrelated generated output and hand-written changes
 - unrelated modules or domains
 - dependency updates and product behavior
+
+Keep required generated files with the source change when splitting them would
+break a build, lock check, or parity check. Use the project's generator and
+review the generated diff separately within that same logical change.
 
 Small incidental cleanups can be acceptable when they are local, obvious, and do
 not obscure the requested change.
@@ -102,10 +106,17 @@ git --no-pager diff --staged
 <relevant_validation_command>
 ```
 
-If a file is partially staged, tests in the working tree may exercise lines the
-commit will omit. Inspect both diffs. When those lines affect the result, run
-the check against a disposable copy of the staged snapshot or report which
-snapshot you tested. Preserve the user's staging while doing so.
+Compare the proposed snapshot with the authorized scope. A plain
+[`git commit`](https://git-scm.com/docs/git-commit) includes all staged changes.
+Passing paths can instead include unstaged edits in those files. If unrelated
+changes are staged, use a workflow that preserves them and verify exactly what
+will be recorded. Leave the commit pending if you cannot isolate it safely.
+
+Inspect both diffs for partially staged files. Check for dependencies on
+unstaged edits and untracked files too. A staged import can pass locally because
+an untracked module exists. When those differences affect validation, test a
+disposable copy of the proposed snapshot. If that is unavailable, name the
+snapshot you tested and report any required checks that remain unverified.
 
 Do not commit secrets, local environment files, build artifacts, or unrelated
 temporary files.
@@ -199,8 +210,9 @@ Example shape:
 git worktree add <worktree_path> <branch_name>
 ```
 
-Clean up worktrees after merge or abandonment using the project’s normal Git
-workflow.
+Before authorized cleanup, verify the worktree's path and ownership, whether
+anyone still uses it, and whether it holds uncommitted work, ignored files
+worth preserving, or unmerged history. Leave it in place if in doubt.
 
 ## Red flags
 

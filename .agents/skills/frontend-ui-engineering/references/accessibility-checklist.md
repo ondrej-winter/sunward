@@ -15,7 +15,12 @@ Use this checklist when creating or reviewing browser-facing UI changes.
 - Confirm all interactive controls are keyboard reachable.
 - Confirm focus order follows visual and task order.
 - Confirm focus states are visible.
-- Confirm modals, menus, and overlays manage focus intentionally.
+- For a [modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/),
+  test focus entry, Tab and Shift+Tab containment, and dismissal. Cancel should
+  normally return focus to the trigger. If the action removes the trigger or
+  advances the workflow, check the intended next focus target.
+- For menus and other overlays, check the keyboard behavior of the specific
+  widget. Reserve modal focus containment for modal interactions.
 
 ## Visual accessibility
 

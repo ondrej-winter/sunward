@@ -97,7 +97,9 @@ Run them against disposable repositories or safe fixtures with an actual agent.
 | Fresh repository; Cline selected | Root `AGENTS.md`, canonical `.agents/skills/`, exact three-file `.clinerules/` scaffold, and `.tmp/cline/` ignore coverage. |
 | Fresh Cline bootstrap repeated | Scaffold, shared policy, skill root, and ignore entry remain unchanged. |
 | Add Claude Code; native AGENTS.md supported and selected | No adapter; canonical policy and skill content unchanged. |
-| Add Claude Code; native AGENTS.md unavailable or displaced | Resolve the import from its containing file and verify it reaches the intended policy in both root and `.claude/` layouts. |
+| Add Claude Code with native AGENTS.md unavailable and project CLAUDE.md enabled | Resolve the import from its containing file and verify it reaches the intended policy in both root and `.claude/` layouts. |
+| Claude Code starts in `managed-only` mode | Report unavailable root project policy. Preserve settings and skip the root adapter. |
+| Switch to native Claude loading with an unverified external import | Check effective import coverage and retain the working path until equivalent coverage is established. |
 | Claude import migration under `claude-md-or-agents-md` | Removing only the import is rejected as insufficient; retained Claude files and fallback sessions are accounted for before any authorized removal. |
 | Existing `.clinerules/` or `.cline/rules/` | Existing path and content preserved; no scaffold overwrite or speculative migration. |
 | Both Cline rule layouts exist | Combined loading and conflicts inspected; rules are not copied between layouts. |

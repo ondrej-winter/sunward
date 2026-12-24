@@ -2,8 +2,8 @@
 name: security-and-hardening
 description: Hardens software against vulnerabilities. Use when handling untrusted input, authentication, authorization, sensitive data, dependencies, or external integrations.
 metadata:
-  version: "1.3.1"
-  last-verified: "2026-12-07T20:32:34Z"
+  version: "1.4.0"
+  last-verified: "2026-12-24T13:08:58Z"
 ---
 
 # Security and Hardening
@@ -62,7 +62,7 @@ security checks as evidence that the system is hardened.
 - Authenticate identities before using identity-specific data.
 - Authorize every protected operation against the specific resource and action.
 - Protect secrets with environment, secret-manager, or platform mechanisms instead of source code.
-- Hash passwords with a memory-hard or slow password hashing algorithm such as Argon2, scrypt, or bcrypt.
+- Store passwords with a dedicated password-hashing library and a unique salt per password.
 - Use encrypted transport for external communication.
 - Apply secure defaults for headers, cookies, tokens, file permissions, and storage.
 - Check dependencies, container images, runtimes, and generated artifacts for known vulnerabilities before release.
@@ -131,7 +131,10 @@ the [OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_
 Protect identity proof and session state deliberately:
 
 - use established authentication libraries or platform mechanisms where possible
-- hash passwords with Argon2, scrypt, bcrypt, or another approved password hashing scheme
+- for new password storage, prefer Argon2id or use scrypt if unavailable.
+  Follow applicable compliance requirements and check cost settings against
+  [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+  For legacy bcrypt, account for the library's byte limit and prevent silent truncation.
 - store session secrets and signing keys outside source code
 - rotate credentials when exposed or when policy requires it
 - expire password reset, invitation, and one-time tokens
@@ -143,18 +146,27 @@ Protect identity proof and session state deliberately:
 Authorization must be checked for each protected operation and resource. A user
 being authenticated is not enough.
 
-Example access-control shape:
+Restrict both the fields callers may change and those they may read. For
+example, a title editor may not transfer ownership. Accept only the fields
+allowed for this action and validate their values before writing. See
+[OWASP guidance on mass assignment](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html).
 
 ```python
-def update_document(actor, document_id, changes):
+def rename_document(actor, document_id, changes):
     document = documents.get(document_id)
-    if not policies.can_update(actor, document):
-        raise PermissionDenied("not authorized to update this document")
-    return documents.update(document_id, changes)
+    if not policies.can_rename(actor, document):
+        raise PermissionDenied("not authorized to rename this document")
+    if not isinstance(changes, dict) or set(changes) != {"title"}:
+        raise ValueError("expected only a title")
+    title = validate_title(changes["title"])
+    documents.rename(document_id, title)
 ```
 
-Test both allowed and denied paths. Include cross-tenant, ownership, role,
-disabled-account, expired-token, and missing-permission cases where relevant.
+Test a permitted rename, a denied rename and an otherwise valid rename with
+an extra protected field. Verify rejected requests leave the record unchanged.
+When permissions can change concurrently, keep authorization valid through
+the write, for example with an atomic conditional update. Include cross-tenant,
+ownership, role, disabled-account and expired-token cases where relevant.
 
 ### Output encoding and content handling
 
