@@ -53,3 +53,15 @@ def test_cli_interrupt_after_start(monkeypatch, tmp_path) -> None:
     for flags in [(), ("--no-browser",)]:
         assert run_cli(monkeypatch, "explore", "--assets", str(tmp_path), *flags) == 0
     assert opened == [ORIGIN]
+
+
+@pytest.mark.parametrize(("flag", "value"), [("--port", "0"), ("--port", "65536"), ("--catalogue-date", "2025-02-29")])
+def test_bad_launch_settings_fail_before_setup(monkeypatch, tmp_path, capsys, flag, value) -> None:
+    with pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "explore", "--assets", str(tmp_path), flag, value)
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert "npm run build" not in capsys.readouterr().err
+
+
+def test_default_http_port_uses_browser_origin() -> None:
+    assert Settings(port=80).origin == "http://127.0.0.1"

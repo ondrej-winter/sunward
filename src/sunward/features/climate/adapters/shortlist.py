@@ -52,3 +52,16 @@ def _parse_row(record: dict[str, str], line: int) -> Location:
     except ValueError as exc:
         msg = f"CSV line {line}: {exc}"
         raise ValueError(msg) from exc
+
+
+def check_exports(inputs: tuple[Path | None, ...], *outputs: Path) -> None:
+    """Reject collisions, including links, before opening any output for writing."""
+    previous = [path for path in inputs if path is not None]
+    for output in outputs:
+        if any(
+            output.resolve() == path.resolve() or (output.exists() and path.exists() and output.samefile(path))
+            for path in previous
+        ):
+            msg = "Use distinct output files that do not overwrite the inputs."
+            raise ValueError(msg)
+        previous.append(output)

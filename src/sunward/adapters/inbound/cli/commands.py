@@ -24,7 +24,7 @@ from sunward.features.climate.adapters.archive import (
 )
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.history import calendar_windows, compare_history
-from sunward.features.climate.adapters.shortlist import read_shortlist
+from sunward.features.climate.adapters.shortlist import check_exports, read_shortlist
 from sunward.features.climate.adapters.towns import TownSelection, export_town_shortlist
 from sunward.features.climate.application import ArchiveError, archive_summary, import_archives, import_grid
 from sunward.features.climate.domain import IFS_MODEL, IFS_START, MODEL, SANREMO, Period, Thresholds, parse_date
@@ -255,6 +255,8 @@ def _comparison_period(args: argparse.Namespace) -> Period:
 
 
 def _compare(args: argparse.Namespace) -> int:
+    if args.csv is not None:
+        check_exports((args.shortlist,), args.csv)
     period = _comparison_period(args)
     locations = read_shortlist(args.shortlist)
     cache = ParquetCache(args.cache_dir, args.dataset)
@@ -268,6 +270,8 @@ def _compare(args: argparse.Namespace) -> int:
 
 
 def _compare_history(args: argparse.Namespace) -> int:
+    if args.csv is not None:
+        check_exports((args.shortlist,), args.csv)
     windows = calendar_windows(args.end_year, args.window_years)
     locations = read_shortlist(args.shortlist)
     cache = ParquetCache(args.cache_dir, args.dataset)

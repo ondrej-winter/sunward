@@ -23,7 +23,7 @@ def main() -> int:
         return 0
     try:
         return args.run(args)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
 
 

@@ -43,7 +43,7 @@ uv run sunward explore
 The Python process opens the default browser at `http://127.0.0.1:8765`.
 Open the printed URL yourself if needed. No separate Node or database
 process is required. Stop with Control-C. Use `--no-browser` for manual
-opening, `--port` for a different port or `--assets` for a different
+opening, `--port` for a fixed port from 1 through 65535 or `--assets` for a different
 build directory. See `uv run sunward explore --help`.
 
 ### Choose a catalogue
@@ -272,6 +272,12 @@ uv run python scripts/probe_geonames_cells.py \
   --cells-csv .tmp/ifs-candidate-cells.csv --towns-csv .tmp/ifs-candidate-towns.csv
 ```
 
+For `compare`, `compare-history` and `shortlist-towns`, use separate files
+for inputs and each CSV output. Input and output aliases, invalid settings
+and file access errors produce a diagnostic on stderr and exit code 2.
+An export can fail after console output or an earlier file was written.
+Check the exit code before using the results and rerun after fixing the path.
+
 ## Export towns from ranked cells
 
 Select a historical window, period and rank limit for the cached grid
@@ -287,7 +293,9 @@ uv run sunward shortlist-towns .tmp/pilot-ifs-towns.csv .tmp/pilot-ifs-ranks.csv
 
 If you have a town comparison from the same endpoint and archive revision,
 you can supply it with `--verify-with` to match returned cells and coverage.
-The evidence CSV records the result for each candidate.
+The evidence CSV records the result for each candidate. The verification
+dates and coverage counts must agree. For IFS, verification requires one
+matching source and a matching nonempty archive revision.
 
 ## Run the 2025 pilot
 

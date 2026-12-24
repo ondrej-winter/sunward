@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from tests.unit.test_archive_cli import mock_http, synthetic_reply
-from tests.unit.test_pilot_failures import run_cli
+from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli
 
 CELL = "copernicus_era5:535:751"
 ADJACENT = "copernicus_era5:535:752"
@@ -197,3 +197,28 @@ def test_verification_requires_observations_and_complete_coverage(monkeypatch, t
     assert outcomes["sanremo"] == "incomplete_coverage"
     assert outcomes["ospedaletti"] == "missing_observations"
     assert outcomes["tie"] == "requested_coordinates_mismatch"
+
+
+def test_verification_rejects_contradictory_coverage_before_export(monkeypatch, tmp_path, ranked_fixture) -> None:
+    observed = tmp_path / "observed.csv"
+    shortlist, evidence = tmp_path / "verified.csv", tmp_path / "matches.csv"
+    for counts in ("0,0,0", "1,0,0", "2,-1,0", "2,1,2"):
+        observed.write_text(
+            "location_id,dataset,start_date,end_date,returned_grid_cells,requested_latitude,requested_longitude,"
+            "expected_days,missing_days,missing_input_days\n"
+            f'sanremo,trial,2025-12-30,2025-12-31,"[[43.75,7.75]]",43.81725,7.7772,{counts}\n'
+        )
+        with pytest.raises(SystemExit) as exc:
+            run_cli(
+                monkeypatch,
+                *ranked_fixture,
+                "--verify-with",
+                str(observed),
+                "--csv",
+                str(shortlist),
+                "--evidence",
+                str(evidence),
+            )
+        assert exc.value.code == USAGE_ERROR_EXIT_CODE
+        assert not shortlist.exists()
+        assert not evidence.exists()

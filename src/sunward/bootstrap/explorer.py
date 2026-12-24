@@ -16,7 +16,7 @@ from sunward.adapters.inbound.web.app import application
 from sunward.adapters.inbound.web.downloads import downloads_api
 from sunward.adapters.inbound.web.results import results_api
 from sunward.features.climate.adapters.cache import ParquetCache
-from sunward.features.climate.domain import SANREMO, Location, Period
+from sunward.features.climate.domain import SANREMO, Location, Period, parse_date
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.downloads import Downloads
 from sunward.features.explorer.adapters.gaps import Scope, preview
@@ -45,10 +45,17 @@ class Settings:
     workspace: Path = Path.home() / "Library/Application Support/Sunward"
     vintage: str = "unspecified"
 
+    def __post_init__(self) -> None:
+        if not 1 <= self.port <= 65535:  # noqa: PLR2004 - a fixed TCP port is required for origin checks
+            msg = "Choose a --port from 1 through 65535."
+            raise ValueError(msg)
+        if self.vintage != "unspecified":
+            parse_date(self.vintage)
+
     @property
     def origin(self) -> str:
         """Return the sole accepted browser origin."""
-        return f"http://{HOST}:{self.port}"
+        return f"http://{HOST}" if self.port == 80 else f"http://{HOST}:{self.port}"  # noqa: PLR2004
 
 
 def build_app(settings: Settings) -> FastAPI:

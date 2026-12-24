@@ -11,8 +11,8 @@ from datetime import date
 from math import isfinite
 from typing import TYPE_CHECKING
 
-from sunward.features.climate.adapters.shortlist import COLUMNS, read_shortlist
-from sunward.features.climate.domain import IFS_MODEL, MODEL
+from sunward.features.climate.adapters.shortlist import COLUMNS, check_exports, read_shortlist
+from sunward.features.climate.domain import IFS_MODEL, MODEL, Period, parse_date
 from sunward.features.climate.grid import grid_cell_type
 
 if TYPE_CHECKING:
@@ -49,8 +49,9 @@ def _read_csv(path: Path, columns: tuple[str, ...]) -> Generator[csv.DictReader]
     try:
         with path.open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream, strict=True)
-            if not set(columns) <= set(reader.fieldnames or ()):
-                msg = f"{path}: missing required CSV columns."
+            names = reader.fieldnames or []
+            if len(names) != len(set(names)) or not set(columns) <= set(names):
+                msg = f"{path}: duplicate or missing required CSV columns."
                 raise ValueError(msg)
             yield reader
     except (OSError, csv.Error) as exc:
@@ -136,6 +137,16 @@ def _observed_towns(path: Path | None) -> dict[str, dict[str, str]] | None:
         rows = list(records)
     for row in rows:
         _check_row(path, row, columns)
+        period = Period(parse_date(row["start_date"]), parse_date(row["end_date"]))
+        missing = int(row["missing_days"])
+        incomplete = int(row["missing_input_days"])
+        if (
+            int(row["expected_days"]) != period.days
+            or not 0 <= missing <= period.days
+            or not 0 <= incomplete <= period.days - missing
+        ):
+            msg = f"{path}: inconsistent verification coverage for {row['location_id']}."
+            raise ValueError(msg)
     observed = {row["location_id"]: row for row in rows}
     if len(observed) != len(rows) or len({(row["dataset"], row["start_date"], row["end_date"]) for row in rows}) > 1:
         msg = f"{path}: expected one comparison period and one row per town."
@@ -160,7 +171,14 @@ def _archive_mismatch(rank: dict[str, str], observation: dict[str, str]) -> str 
         return "verification_model_mismatch"
     if rank["model"] != IFS_MODEL:
         return None
-    if json.loads(observation.get("archive_sources") or "[]") != json.loads(rank["archive_sources"]):
+    sources = json.loads(rank["archive_sources"])
+    if (
+        not isinstance(sources, list)
+        or len(sources) != 1
+        or not isinstance(sources[0], str)
+        or not sources[0].strip()
+        or json.loads(observation.get("archive_sources") or "[]") != sources
+    ):
         return "verification_source_mismatch"
     if not rank["archive_revision"] or observation.get("archive_revision") != rank["archive_revision"]:
         return "verification_revision_mismatch"
@@ -193,11 +211,7 @@ def export_town_shortlist(
     evidence: Path,
 ) -> dict[str, int]:
     """Export a ranked shortlist and matching evidence for every candidate town."""
-    outputs = (shortlist.resolve(), evidence.resolve())
-    inputs = (towns_path, rankings_path, selection.verify_with)
-    if outputs[0] == outputs[1] or any(path is not None and path.resolve() in outputs for path in inputs):
-        msg = "Use distinct output files that do not overwrite the inputs."
-        raise ValueError(msg)
+    check_exports((towns_path, rankings_path, selection.verify_with), shortlist, evidence)
     towns = read_shortlist(towns_path)
     ranked = _ranked_cells(rankings_path, selection)
     observed = _observed_towns(selection.verify_with)

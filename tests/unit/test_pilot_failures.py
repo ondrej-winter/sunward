@@ -625,3 +625,24 @@ def test_empty_cache_preserves_shortlist_and_ignores_network_configuration(monke
 
 def test_oversized_numeric_value_is_unavailable() -> None:
     assert observation(10**400) is None
+
+
+@pytest.mark.parametrize(
+    ("command", "options"),
+    [
+        ("compare", ["--year", "2025"]),
+        ("compare-history", ["--end-year", "2025", "--window-years", "1"]),
+    ],
+)
+def test_comparison_cannot_replace_input(monkeypatch, tmp_path, capsys, command, options) -> None:
+    shortlist = tmp_path / "input.csv"
+    contents = "location_id,name,latitude,longitude\na,Alpha,45,9\n"
+    shortlist.write_text(contents)
+    alias = tmp_path / "alias.csv"
+    alias.hardlink_to(shortlist)
+    for output in (alias, shortlist):
+        with pytest.raises(SystemExit) as exc:
+            run_cli(monkeypatch, command, str(shortlist), *options, "--cache-dir", str(tmp_path), "--csv", str(output))
+        assert exc.value.code == USAGE_ERROR_EXIT_CODE
+        assert "distinct" in capsys.readouterr().err
+        assert shortlist.read_text() == contents
