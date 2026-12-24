@@ -1,4 +1,5 @@
 import asyncio
+from http import HTTPStatus
 from zipfile import ZipFile
 
 import httpx
@@ -102,3 +103,31 @@ def test_cutoff_and_centre_bounds(local) -> None:
     with ZipFile(archive, "w") as data:
         data.writestr("cities500.txt", "7\tLimit\t\t\t81.99999\t59.99999\tP\tPPL\tRU\n")
     assert next(matches(archive, {"RU"}, 25, IFS_MODEL)).status == "cell_outside_archive"
+
+
+@pytest.mark.parametrize("bad", ["zip", "countries", "missing", "town", "duplicate", "coordinate"])
+def test_unusable_catalogue_is_a_recoverable_conflict(local, bad) -> None:
+    assert local.geonames
+    archive = local.geonames / "cities500.zip"
+    if bad == "zip":
+        archive.write_bytes(b"truncated")
+    elif bad == "countries":
+        (local.geonames / "countryInfo.txt").write_text("IT\n")
+    else:
+        row = "1\tTown\t\t\t42\t9\tP\tPPL\tIT\n"
+        with ZipFile(archive, "w") as data:
+            if bad != "missing":
+                data.writestr(
+                    "cities500.txt",
+                    {"town": "1\tTown", "duplicate": row * 2, "coordinate": row.replace("42", "nan")}[bad],
+                )
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin
+        ) as client:
+            response = await client.get("/api/results")
+            assert response.status_code == HTTPStatus.CONFLICT
+            assert response.json()["detail"]
+
+    asyncio.run(verify())

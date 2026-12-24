@@ -44,6 +44,8 @@ class DecemberStudy:
         self.verification = ParquetCache(cache.directory.parent, cache.dataset + "-town-verification")
         self.checks: dict[str, Check] = {}
         self.evidence_files = (self.verification.directory, self.verification.directory / "town-archive.json")
+        if not geonames:
+            self.evidence_files += (root / "scope.json",)
         self.marker = cache.directory / "grid-archive.json"
         self._catalogue: Catalogue | None = None
         self._stamp: tuple[int, ...] = ()

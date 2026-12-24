@@ -721,3 +721,23 @@ def test_workspace_read_failures_are_safe_conflicts(study) -> None:
                 assert str(db.file) not in response.text
 
     asyncio.run(verify())
+
+
+def test_catalogue_provenance_changes_expire_results(study) -> None:
+    root = study.cache / "discovery-europe-no-fr-es-december"
+    scope = root / "scope.json"
+
+    async def verify() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+        ) as client:
+            original = (await client.get("/api/results")).json()
+            scope.write_text(json.dumps({"cities_sha256": "new"}))
+            assert (await client.get(f"/api/details/{original['result']}/3167777")).status_code == HTTPStatus.CONFLICT
+            updated = (await client.get("/api/results")).json()
+            assert updated["catalogue"]["cities"] == "new"
+            assert updated["catalogue"]["date"] == "unspecified"
+            scope.write_text(json.dumps({"model": "era5"}))
+            assert (await client.get("/api/results")).status_code == HTTPStatus.CONFLICT
+
+    asyncio.run(verify())

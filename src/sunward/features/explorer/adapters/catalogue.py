@@ -6,11 +6,12 @@ import csv
 import json
 from dataclasses import dataclass
 from functools import cached_property
+from math import isfinite
 from typing import TYPE_CHECKING
 
-from sunward.features.climate.adapters.geonames import ARCHIVE_BOUNDS, digest, european_codes, matches
-from sunward.features.climate.domain import IFS_MODEL
-from sunward.features.climate.grid import IFS_GRID
+from sunward.features.climate.adapters.geonames import ARCHIVE_BOUNDS, EVIDENCE_COLUMNS, digest, european_codes, matches
+from sunward.features.climate.domain import IFS_MODEL, Location
+from sunward.features.climate.grid import IFS_GRID, IfsCell
 from sunward.features.explorer.domain import Town
 
 if TYPE_CHECKING:
@@ -27,6 +28,18 @@ class Catalogue:
 
     towns: list[Town]
     metadata: dict[str, object]
+
+    def __post_init__(self) -> None:
+        ids = set()
+        for town in self.towns:
+            Location(town.id, town.name, town.latitude, town.longitude)
+            if town.id in ids:
+                msg = f"Duplicate town ID {town.id!r} in the catalogue."
+                raise ValueError(msg)
+            ids.add(town.id)
+            if town.distance is not None and (not isfinite(town.distance) or town.distance < 0):
+                msg = "Invalid catalogue distance."
+                raise ValueError(msg)
 
     @cached_property
     def countries(self) -> list[str]:
@@ -68,32 +81,58 @@ def full(directory: Path, vintage: str) -> Catalogue:
 
 def evidence(root: Path) -> Catalogue:
     """Use the December export when raw inputs are unavailable."""
-    with (root / "evidence.csv").open(encoding="utf-8", newline="") as stream:
-        towns = [
-            Town(
-                r["location_id"],
-                r["name"],
-                r["country_code"],
-                r["cell_id"],
-                float(r["latitude"]),
-                float(r["longitude"]),
-                r["feature_code"],
-                float(r["distance_km"]) if r["distance_km"] else None,
-                r["status"],
-            )
-            for r in csv.DictReader(stream)
-        ]
+    try:
+        with (root / "evidence.csv").open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            names = reader.fieldnames or []
+            if not set(EVIDENCE_COLUMNS) <= set(names) or len(names) != len(set(names)):
+                msg = "Missing or duplicate town evidence columns."
+                raise ValueError(msg)
+            towns = [_town(row) for row in reader]
+    except csv.Error as exc:
+        msg = "Invalid town evidence CSV."
+        raise ValueError(msg) from exc
     scope = root / "scope.json"
     hashes = json.loads(scope.read_text()) if scope.exists() else {}
+    expected = {"model": IFS_MODEL, "archive_bounds": list(ARCHIVE_BOUNDS), "max_distance_km": CUTOFF}
+    if not isinstance(hashes, dict) or any(hashes.get(k, v) != v for k, v in expected.items()):
+        msg = "The catalogue scope is incompatible with the December study."
+        raise ValueError(msg)
+    pinned = hashes.get("cities_sha256") == STUDY_HASH and hashes.get("country_info_sha256") == COUNTRY_HASH
     return Catalogue(
         towns,
         {
             "cities": hashes.get("cities_sha256"),
             "countries": hashes.get("country_info_sha256"),
-            "date": "2026-12-16",
+            "date": "2026-12-16" if pinned else "unspecified",
             "bounds": ARCHIVE_BOUNDS,
             "cutoff": CUTOFF,
             "grid": IFS_GRID,
             "restricted": True,
         },
     )
+
+
+def _town(row: dict[str, str]) -> Town:
+    if None in row or any(row[key] is None for key in EVIDENCE_COLUMNS):
+        msg = "Incomplete town evidence row."
+        raise ValueError(msg)
+    town = Town(
+        row["location_id"],
+        row["name"],
+        row["country_code"],
+        row["cell_id"],
+        float(row["latitude"]),
+        float(row["longitude"]),
+        row["feature_code"],
+        float(row["distance_km"]) if row["distance_km"] else None,
+        row["status"],
+    )
+    if town.status == "matched" and (
+        town.cell != IfsCell.nearest(town.latitude, town.longitude).cell_id
+        or town.distance is None
+        or town.distance > CUTOFF
+    ):
+        msg = f"Inconsistent cell assignment for town {town.id!r}."
+        raise ValueError(msg)
+    return town

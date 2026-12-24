@@ -1,12 +1,11 @@
 """Map a dated GeoNames catalogue to native climate grid centres."""
 
-import csv
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from hashlib import file_digest
 from io import TextIOWrapper
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
@@ -15,11 +14,24 @@ ARCHIVE_BOUNDS = (27, -32, 82, 60)
 EVIDENCE_COLUMNS = (*COLUMNS, "country_code", "feature_code", "cell_id", "distance_km", "status")
 
 
+def _records(lines: Iterable[str]) -> Iterator[list[str]]:
+    # Both GeoNames files use unquoted tabs. Country is field nine in the
+    # cities file and continent is field nine in the country file.
+    minimum = 9
+    for number, line in enumerate(lines, start=1):
+        if line.startswith("#") or not line.strip():
+            continue
+        row = line.rstrip("\r\n").split("\t")
+        if len(row) < minimum:
+            msg = f"Incomplete GeoNames record on line {number}."
+            raise ValueError(msg)
+        yield row
+
+
 def european_codes(path: Path) -> set[str]:
     """Read GeoNames country codes classified as European."""
     with path.open(encoding="utf-8") as handle:
-        rows = csv.reader((line for line in handle if not line.startswith("#")), delimiter="\t")
-        return {row[0] for row in rows if row and row[8] == "EU"}
+        return {row[0] for row in _records(handle) if row[8] == "EU"}
 
 
 def digest(path: Path) -> str:
@@ -54,19 +66,29 @@ class Match:
 def matches(path: Path, countries: set[str], cutoff: float, model: str) -> Iterator[Match]:
     """Yield the full matching evidence, including out-of-bounds places."""
     cell_type = grid_cell_type(model)
-    with (
-        ZipFile(path) as archive,
-        archive.open("cities500.txt") as stream,
-        TextIOWrapper(stream, encoding="utf-8") as handle,
-    ):
-        for town in csv.reader(handle, delimiter="\t"):
-            if town[6] != "P" or town[8] not in countries:
-                continue
-            latitude, longitude = float(town[4]), float(town[5])
-            location = (town[0], town[1], latitude, longitude)
-            if not _in_archive(latitude, longitude):
-                yield Match(location, town[8], town[7], None, None, "outside_archive")
-                continue
-            cell = cell_type.nearest(latitude, longitude)
-            distance = cell.distance_km(latitude, longitude)
-            yield Match(location, town[8], town[7], cell, distance, _match_status(cell, distance, cutoff))
+    try:
+        with (
+            ZipFile(path) as archive,
+            archive.open("cities500.txt") as stream,
+            TextIOWrapper(stream, encoding="utf-8") as handle,
+        ):
+            yield from _match_places(_records(handle), countries, cutoff, cell_type)
+    except (BadZipFile, KeyError) as exc:
+        msg = "Expected a GeoNames cities500.zip containing cities500.txt."
+        raise ValueError(msg) from exc
+
+
+def _match_places(
+    rows: Iterable[list[str]], countries: set[str], cutoff: float, cell_type: type[Era5Cell] | type[IfsCell]
+) -> Iterator[Match]:
+    for town in rows:
+        if town[6] != "P" or town[8] not in countries:
+            continue
+        latitude, longitude = float(town[4]), float(town[5])
+        location = (town[0], town[1], latitude, longitude)
+        if not _in_archive(latitude, longitude):
+            yield Match(location, town[8], town[7], None, None, "outside_archive")
+            continue
+        cell = cell_type.nearest(latitude, longitude)
+        distance = cell.distance_km(latitude, longitude)
+        yield Match(location, town[8], town[7], cell, distance, _match_status(cell, distance, cutoff))
