@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from sunward.adapters.inbound.cli.__main__ import main
+from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import observation
 from tests.unit.test_archive_cli import mock_http, synthetic_reply
 
@@ -104,7 +105,17 @@ def test_diagnostic_counts_only_values_with_valid_dates_and_units(monkeypatch, c
     assert result["missing_dates"] == missing_dates
 
 
-@pytest.mark.parametrize("endpoint", ["", "ftp://example.com", "https://archive.example/v1/archive", "http://host:bad"])
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "",
+        "ftp://example.com",
+        "https://archive.example/v1/archive",
+        "http://host:bad",
+        "https://host:65536",
+        "http://host:0",
+    ],
+)
 def test_endpoint_is_required_and_only_accepts_a_base_url(monkeypatch, capsys, endpoint) -> None:
     monkeypatch.setenv("OPEN_METEO_BASE_URL", endpoint)
     with pytest.raises(SystemExit) as exc_info:
@@ -646,3 +657,34 @@ def test_comparison_cannot_replace_input(monkeypatch, tmp_path, capsys, command,
         assert exc.value.code == USAGE_ERROR_EXIT_CODE
         assert "distinct" in capsys.readouterr().err
         assert shortlist.read_text() == contents
+
+
+@pytest.mark.parametrize("token", ["NaN", "1e9999"])
+def test_invalid_unit_metadata_keeps_diagnostic_json_parseable(monkeypatch, capsys, token) -> None:
+    raw = json.dumps(synthetic_reply(DECEMBER_DATES)).replace('"mm"', token)
+    mock_http(monkeypatch, httpx.MockTransport(lambda _: httpx.Response(200, content=raw)))
+    assert run_cli(monkeypatch, "diagnose") == 1
+    result = json.loads(capsys.readouterr().out, parse_constant=pytest.fail)
+    assert result["status"] == "invalid_response"
+    assert result["coverage"]["precipitation_sum"]["valid"] == 0
+    assert result["coverage"]["sunshine_duration"]["valid"] == len(DECEMBER_DATES)
+
+
+@pytest.mark.parametrize(
+    ("marker", "content"),
+    [
+        ("grid-archive.json", '{"grid":"future","archive_revision":"1","source":"local"}'),
+        ("town-archive.json", "[]"),
+        ("model.txt", "unknown"),
+    ],
+)
+def test_bad_cache_identity_is_not_an_era5_report(monkeypatch, tmp_path, capsys, marker, content) -> None:
+    cache = ParquetCache(tmp_path, "pilot")
+    cache.directory.mkdir()
+    (cache.directory / marker).write_text(content)
+    with pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "compare", "examples/pilot.csv", "--year", "2025", "--cache-dir", str(tmp_path))
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    output = capsys.readouterr()
+    assert not output.out
+    assert "dataset" in output.err

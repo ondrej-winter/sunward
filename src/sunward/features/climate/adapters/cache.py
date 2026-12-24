@@ -89,24 +89,44 @@ class ParquetCache:
                 raise ValueError(msg) from exc
             yield
 
+    def _identity(self) -> tuple[str, str]:
+        """Resolve model and revision together. Only unmarked data defaults to ERA5."""
+        grid, town = self._grid_marker.exists(), self._town_marker.exists()
+        legacy = self._model_marker.read_text().strip() if self._model_marker.exists() else None
+        msg = "Invalid dataset binding. Restore the original archive metadata or select a new --dataset."
+        if not grid and not town:
+            if legacy is not None and legacy not in (MODEL, IFS_MODEL):
+                raise ValueError(msg)
+            return legacy or MODEL, ""
+
+        marker = self._grid_marker if grid else self._town_marker
+        data = json.loads(marker.read_text())
+        if (grid and town) or not isinstance(data, dict):
+            raise ValueError(msg)
+        revision, source = data.get("archive_revision"), data.get("source")
+        if not isinstance(revision, str) or not isinstance(source, str) or not source.strip():
+            raise ValueError(msg)
+        if grid:
+            if not revision.strip() or data.get("grid") not in (ERA5_GRID, IFS_GRID):
+                raise ValueError(msg)
+            model = IFS_MODEL if data["grid"] == IFS_GRID else MODEL
+        else:
+            if data.get("model") != IFS_MODEL:
+                raise ValueError(msg)
+            model = IFS_MODEL
+        if legacy is not None and legacy != model:
+            raise ValueError(msg)
+        return model, revision
+
     @property
     def archive_revision(self) -> str:
         """Return the recorded revision for this archive dataset."""
-        for marker in (self._grid_marker, self._town_marker):
-            if marker.exists():
-                return str(json.loads(marker.read_text())["archive_revision"])
-        return ""
+        return self._identity()[1]
 
     @property
     def model(self) -> str:
         """Read the model bound to this dataset, including legacy ERA5 caches."""
-        if self._town_marker.exists():
-            return str(json.loads(self._town_marker.read_text())["model"])
-        if self._model_marker.exists():
-            return self._model_marker.read_text().strip()
-        if self._grid_marker.exists() and json.loads(self._grid_marker.read_text())["grid"] == IFS_GRID:
-            return IFS_MODEL
-        return MODEL
+        return self._identity()[0]
 
     def bind_towns(self, source: str, *, model: str, archive_revision: str) -> None:
         """Keep IFS town imports on the same endpoint and archive revision."""

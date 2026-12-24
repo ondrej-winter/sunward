@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 from functools import partial
+from math import isfinite
 from os import getenv
 from time import sleep
 from typing import TYPE_CHECKING
@@ -37,6 +38,9 @@ def endpoint_url() -> httpx.URL:
     except httpx.InvalidURL as exc:
         msg = "OPEN_METEO_BASE_URL is not a valid URL."
         raise ValueError(msg) from exc
+    if url.port is not None and not 1 <= url.port <= 65535:  # noqa: PLR2004 - TCP port range
+        msg = "OPEN_METEO_BASE_URL must use a port from 1 through 65535."
+        raise ValueError(msg)
     if url.scheme not in {"http", "https"} or not url.host or url.userinfo or url.raw_path != b"/" or url.fragment:
         msg = "OPEN_METEO_BASE_URL must contain an HTTP(S) scheme, host and optional port."
         raise ValueError(msg)
@@ -92,6 +96,13 @@ def fetch_grid_tile(
     return {coordinates: by_id[cell_id] for cell_id, coordinates in expected.items()}
 
 
+def _json_float(token: str) -> float | str:
+    # Preserve invalid tokens as evidence without emitting non-JSON numbers
+    # in diagnostic output or stored units. Observation parsing rejects strings.
+    value = float(token)
+    return value if isfinite(value) else token
+
+
 def _request(
     client: httpx.Client, endpoint: httpx.URL, period: Period, selection: dict[str, str], *, model: str = MODEL
 ) -> tuple[object, int]:
@@ -121,7 +132,7 @@ def _request(
             retryable=response.status_code == 429 or response.status_code >= 500,  # noqa: PLR2004
         )
     try:
-        return response.json(), response.status_code
+        return response.json(parse_constant=str, parse_float=_json_float), response.status_code
     except ValueError as exc:
         msg = "The archive response is not valid JSON."
         raise ArchiveError(msg, status="invalid_response", http_status=response.status_code) from exc
