@@ -52,3 +52,6 @@ deps-audit:
 	mkdir -p .tmp
 	uv export --frozen --no-hashes --format requirements.txt -o .tmp/requirements-audit.txt
 	uvx --from pip-audit pip-audit -r .tmp/requirements-audit.txt
+
+apm-update:
+	uvx --from apm-cli apm update --target agent-skills

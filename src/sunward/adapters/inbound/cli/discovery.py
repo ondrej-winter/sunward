@@ -1,0 +1,129 @@
+"""Build the European catalogue and preview or run weather downloads."""
+
+from __future__ import annotations
+
+import json
+import sys
+from os import getenv
+from pathlib import Path
+from threading import Lock
+from typing import TYPE_CHECKING
+
+import duckdb
+
+from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.domain import IFS_START, parse_date
+from sunward.features.explorer.adapters.catalogue import EUROPE, evidence, manifest
+from sunward.features.explorer.adapters.europe import DATASET, build
+from sunward.features.explorer.adapters.gaps import preview
+from sunward.features.explorer.adapters.jobs import Jobs
+from sunward.features.explorer.domain.calendar import last_day
+from sunward.features.explorer.domain.downloads import Scope
+
+if TYPE_CHECKING:
+    import argparse
+    from collections.abc import Callable
+
+    from sunward.features.climate.domain import Period
+    from sunward.features.explorer.domain.downloads import Plan
+
+
+def _cache(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"), help="Catalogue and weather root.")
+
+
+def catalogue_arguments(parser: argparse.ArgumentParser) -> None:
+    """Register the weather-independent catalogue operations."""
+    sub = parser.add_subparsers(dest="action", required=True)
+    create = sub.add_parser("build", help="Build once from GeoNames, including France and Spain. No weather requests.")
+    _cache(create)
+    create.add_argument(
+        "--geonames",
+        type=Path,
+        default=getenv("SUNWARD_GEONAMES"),
+        help="Use local cities500.zip and countryInfo.txt instead of downloading GeoNames.",
+    )
+    create.add_argument("--catalogue-date", type=parse_date, help="Local snapshot date (YYYY-MM-DD).")
+    stats = sub.add_parser("stats", help="Inspect the saved snapshot and matched towns by country offline.")
+    _cache(stats)
+    parser.set_defaults(run=_catalogue)
+
+
+def _catalogue(args: argparse.Namespace) -> int:
+    root = args.cache_dir / EUROPE
+    if args.action == "build":
+        if args.catalogue_date and not args.geonames:
+            msg = "Supply --geonames with --catalogue-date for local inputs."
+            raise ValueError(msg)
+        data = build(args.cache_dir, args.geonames, str(args.catalogue_date) if args.catalogue_date else None)
+    else:
+        data = manifest(root)
+    sys.stdout.write(json.dumps({"directory": str(root), **data}, indent=2) + "\n")
+    return 0
+
+
+def prefetch_arguments(parser: argparse.ArgumentParser, period: Callable[[argparse.Namespace], Period]) -> None:
+    """Use the same inclusive UTC range selection as compare."""
+    _cache(parser)
+    parser.add_argument("--dataset", default=DATASET, help="Weather dataset (default ifs-europe).")
+    parser.add_argument(
+        "--country", action="append", default=[], type=str.upper, help="Repeat a country code to narrow Europe."
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Check coverage offline (default).")
+    mode.add_argument(
+        "--start-download", action="store_true", help="Fetch missing days from Tuks or resume this selection."
+    )
+    parser.set_defaults(run=lambda args: _prefetch(args, period(args)))
+
+
+def _prefetch(args: argparse.Namespace, period: Period) -> int:
+    latest = last_day()
+    if period.start < IFS_START or period.end > latest:
+        msg = f"Choose UTC dates from {IFS_START} through {latest}."
+        raise ValueError(msg)
+    catalogue = evidence(args.cache_dir / EUROPE)
+    countries = set(args.country)
+    if unknown := countries.difference(catalogue.countries):
+        msg = f"Unknown country codes: {', '.join(sorted(unknown))}."
+        raise ValueError(msg)
+    towns = [t for t in catalogue.towns if t.status == "matched" and (not countries or t.country in countries)]
+    if not towns:
+        msg = "No matching towns with usable IFS cells."
+        raise ValueError(msg)
+    cache = ParquetCache(args.cache_dir, args.dataset)
+    scope = Scope(cache.dataset, tuple(sorted({t.cell for t in towns})), (period,))
+    try:
+        plan = preview(cache, scope)
+    except duckdb.Error as exc:
+        msg = "Cannot read cached weather. Check the dataset and its Parquet files."
+        raise ValueError(msg) from exc
+    summary = {k: v for k, v in plan.summary().items() if k not in {"periods", "town", "reference"}}
+    summary.update(
+        start=str(period.start),
+        end=str(period.end),
+        countries=sorted(countries or {t.country for t in towns}),
+        catalogue_date=catalogue.metadata["date"],
+        towns=len(towns),
+        state="preview" if plan.missing else "complete",
+    )
+    if args.start_download and plan.missing:
+        summary.update(_download(cache, plan))
+    sys.stdout.write(json.dumps(summary, indent=2) + "\n")
+    return int(summary["state"] not in {"preview", "complete"})
+
+
+def _download(cache: ParquetCache, plan: Plan) -> dict[str, object]:
+    jobs = Jobs(cache, Lock())
+    sys.stderr.write(f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests.\n")
+    jobs.start_or_resume(plan)
+    try:
+        while not jobs.wait(5):
+            status = jobs.status()
+            sys.stderr.write(f"{status['remaining']} cell-days remaining, {status['attempts']} attempts.\n")
+    except KeyboardInterrupt:
+        jobs.close()
+    result = jobs.status()
+    if result["state"] in {"active", "queued"}:
+        result.update(state="failed", message="Weather worker exited unexpectedly. Check coverage and retry.")
+    return {key: result[key] for key in ("state", "written", "remaining", "attempts", "retries", "message")}

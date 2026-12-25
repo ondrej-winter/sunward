@@ -16,7 +16,8 @@ VERSION = 1
 class Workspace:
     """Open short-lived connections so browser requests can run on separate threads."""
 
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, defaults: tuple[str, ...] = DEFAULT_EXCLUSIONS) -> None:
+        self.defaults = defaults
         self.file = directory / "workspace.sqlite3"
         self.backup = directory / "workspace.before-v1.sqlite3"
         self._lock = RLock()
@@ -49,11 +50,11 @@ class Workspace:
     def exclusions(self) -> tuple[str, ...]:
         """Resolve fresh defaults without creating a database on first read."""
         if not self.file.exists():
-            return DEFAULT_EXCLUSIONS
+            return self.defaults
         with self._open() as db:
             row = db.execute("SELECT value FROM preferences WHERE key='excluded'").fetchone()
         if row is None:
-            return DEFAULT_EXCLUSIONS
+            return self.defaults
         codes = json.loads(row[0])
         if not isinstance(codes, list) or not all(
             isinstance(code, str) and re.fullmatch("[A-Z]{2}", code) for code in codes

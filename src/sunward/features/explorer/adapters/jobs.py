@@ -130,10 +130,24 @@ class Jobs:
             status.update(dataset=scope.dataset, cells=len(scope.cells), periods=scope.periods, revision=scope.revision)
         return status
 
-    def wait(self) -> None:
-        """Wait for the current worker to stop without requesting a pause."""
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait for the worker and return whether it stopped before the timeout."""
         if self._thread:
-            self._thread.join()
+            self._thread.join(timeout)
+            return not self._thread.is_alive()
+        return True
+
+    def start_or_resume(self, plan: Plan) -> None:
+        """Resume the same CLI selection without displacing another paused download."""
+        if self._progress.state == "invalid":
+            raise ValueError(self._progress.message)
+        if self._progress.state == "paused":
+            if self._approved is None or self._approved.scope != plan.scope:
+                msg = "Another download is paused. Resume its original selection or forget it in the explorer."
+                raise ValueError(msg)
+            self.resume()
+        else:
+            self.start(plan)
 
     def pause(self) -> None:
         """Request a pause after the current request and any pending publication."""

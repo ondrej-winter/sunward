@@ -1,5 +1,5 @@
-name: my-project
-version: 1.0.0
+name: sunward
+version: 1.0.1
 
 targets:
   - agent-skills

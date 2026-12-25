@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 1.0.1
+apm_version: 1.0.0
 manifest_targets:
 - agent-skills
 dependencies:

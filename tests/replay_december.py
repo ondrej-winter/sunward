@@ -127,7 +127,7 @@ def test_real_status(offline) -> None:
 
 def test_web_replay(offline, tmp_path) -> None:
     raw = getenv("SUNWARD_GEONAMES")
-    app = build_app(Settings(geonames=Path(raw) if raw else None, workspace=tmp_path))
+    app = build_app(Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path))
 
     async def verify() -> None:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
@@ -178,7 +178,7 @@ def test_web_replay(offline, tmp_path) -> None:
 
 def test_mandatory_december_rule(offline, tmp_path) -> None:
     raw = getenv("SUNWARD_GEONAMES")
-    app = build_app(Settings(geonames=Path(raw) if raw else None, workspace=tmp_path))
+    app = build_app(Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path))
     rule = {
         "metric": {"measure": {"key": "pleasant_winter_days"}, "statistic": {"method": "frequency", "target": 2}},
         "operator": ">=",
@@ -207,7 +207,7 @@ def test_mandatory_december_rule(offline, tmp_path) -> None:
 
 def test_relative_december_preferences(offline, tmp_path) -> None:
     raw = getenv("SUNWARD_GEONAMES")
-    settings = Settings(geonames=Path(raw) if raw else None, workspace=tmp_path)
+    settings = Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path)
     marker = ParquetCache(settings.cache, settings.dataset).directory
     stamp = marker.stat().st_mtime_ns
 

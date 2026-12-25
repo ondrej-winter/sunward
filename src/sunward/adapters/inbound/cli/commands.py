@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import httpx
 
+from sunward.adapters.inbound.cli.discovery import catalogue_arguments, prefetch_arguments
 from sunward.adapters.inbound.cli.report import ComparisonReport, HistoryReport, render_history_report, render_report
 from sunward.diagnostics import current, failure_stage
 from sunward.features.climate.adapters.analysis import RANKINGS, compare
@@ -30,6 +31,8 @@ from sunward.features.climate.adapters.towns import TownSelection, export_town_s
 from sunward.features.climate.application import ArchiveError, archive_summary, import_archives, import_grid
 from sunward.features.climate.domain import IFS_MODEL, IFS_START, MODEL, SANREMO, Period, Thresholds, parse_date
 from sunward.features.climate.grid import grid_cell_type
+from sunward.features.explorer.adapters.catalogue import EUROPE
+from sunward.features.explorer.adapters.europe import DATASET
 
 if TYPE_CHECKING:
     import argparse
@@ -46,6 +49,12 @@ def configure_commands(parser: argparse.ArgumentParser) -> None:
     commands = parser.add_subparsers(dest="command")
     explore = commands.add_parser("explore", help="Open the local climate explorer.")
     _explore_arguments(explore)
+    catalogue_arguments(commands.add_parser("catalogue", help="Build or inspect the European town catalogue."))
+    prefetch = commands.add_parser(
+        "prefetch", allow_abbrev=False, help="Preview missing IFS weather or explicitly start downloading."
+    )
+    _period_arguments(prefetch)
+    prefetch_arguments(prefetch, _comparison_period)
 
     diagnostic = commands.add_parser("diagnose", help="Check the Sanremo daily archive response.")
     diagnostic.add_argument("--model", choices=(MODEL, IFS_MODEL), default=MODEL)
@@ -72,11 +81,7 @@ def configure_commands(parser: argparse.ArgumentParser) -> None:
 
     comparison = commands.add_parser("compare", help="Compare and optionally export cached daily metrics.")
     _shortlist_arguments(comparison)
-    period = comparison.add_mutually_exclusive_group(required=True)
-    period.add_argument("--year", type=int)
-    period.add_argument("--month", metavar="YYYY-MM")
-    period.add_argument("--start", type=parse_date)
-    comparison.add_argument("--end", type=parse_date)
+    _period_arguments(comparison)
     _ranking_arguments(comparison)
     comparison.set_defaults(run=_compare)
 
@@ -249,6 +254,14 @@ def _grid_progress(period: Period, progress: GridImportProgress, *, show: bool) 
         )
 
 
+def _period_arguments(comparison: argparse.ArgumentParser) -> None:
+    period = comparison.add_mutually_exclusive_group(required=True)
+    period.add_argument("--year", type=int)
+    period.add_argument("--month", metavar="YYYY-MM")
+    period.add_argument("--start", type=parse_date)
+    comparison.add_argument("--end", type=parse_date)
+
+
 def _comparison_period(args: argparse.Namespace) -> Period:
     if args.start is not None and args.end is not None:
         return Period(args.start, args.end)
@@ -315,18 +328,32 @@ def _write_json(report: object) -> None:
 def _explore(args: argparse.Namespace) -> int:
     from sunward.bootstrap.explorer import Settings, launch  # noqa: PLC0415 - keep browser imports off CLI paths
 
+    built = not args.december_study and (args.cache_dir / EUROPE).exists()
+    dataset = args.dataset if args.dataset is not None else DATASET if built else "ifs-europe-no-fr-es-december"
     return launch(
         Settings(
-            args.assets, args.cache_dir, args.dataset, args.port, args.geonames, args.workspace, args.catalogue_date
+            assets=args.assets,
+            cache=args.cache_dir,
+            dataset=dataset,
+            port=args.port,
+            geonames=args.geonames,
+            workspace=args.workspace,
+            vintage=args.catalogue_date,
+            december_study=args.december_study,
         ),
         browser=not args.no_browser,
     )
 
 
 def _explore_arguments(explore: argparse.ArgumentParser) -> None:
+    explore.add_argument(
+        "--december-study", action="store_true", help="Replay the original December catalogue and country defaults."
+    )
     explore.add_argument("--assets", type=Path, default=Path("web/dist"))
     explore.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"))
-    explore.add_argument("--dataset", default="ifs-europe-no-fr-es-december")
+    explore.add_argument(
+        "--dataset", help="Defaults to ifs-europe with a built catalogue, otherwise the December study."
+    )
     explore.add_argument("--port", type=int, default=8765)
     explore.add_argument("--no-browser", action="store_true")
     explore.add_argument(

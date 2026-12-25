@@ -10,6 +10,8 @@ from zipfile import BadZipFile, ZipFile
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
 
+_ADMIN1 = 10
+_POPULATION = 14
 ARCHIVE_BOUNDS = (27, -32, 82, 60)
 EVIDENCE_COLUMNS = (*COLUMNS, "country_code", "feature_code", "cell_id", "distance_km", "status")
 
@@ -61,6 +63,8 @@ class Match:
     cell: Era5Cell | IfsCell | None
     distance: float | None
     status: str
+    admin1: str = ""
+    population: str = ""
 
 
 def matches(path: Path, countries: set[str], cutoff: float, model: str) -> Iterator[Match]:
@@ -86,9 +90,13 @@ def _match_places(
             continue
         latitude, longitude = float(town[4]), float(town[5])
         location = (town[0], town[1], latitude, longitude)
+        admin1 = town[_ADMIN1] if len(town) > _ADMIN1 else ""
+        population = town[_POPULATION] if len(town) > _POPULATION else ""
         if not _in_archive(latitude, longitude):
-            yield Match(location, town[8], town[7], None, None, "outside_archive")
+            yield Match(location, town[8], town[7], None, None, "outside_archive", admin1, population)
             continue
         cell = cell_type.nearest(latitude, longitude)
         distance = cell.distance_km(latitude, longitude)
-        yield Match(location, town[8], town[7], cell, distance, _match_status(cell, distance, cutoff))
+        yield Match(
+            location, town[8], town[7], cell, distance, _match_status(cell, distance, cutoff), admin1, population
+        )

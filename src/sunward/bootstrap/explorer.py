@@ -19,12 +19,14 @@ from sunward.diagnostics import current
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import SANREMO, Location, Period, parse_date
 from sunward.features.climate.grid import IfsCell
+from sunward.features.explorer.adapters.catalogue import EUROPE
 from sunward.features.explorer.adapters.downloads import Downloads
 from sunward.features.explorer.adapters.gaps import Scope, preview
 from sunward.features.explorer.adapters.jobs import Jobs
 from sunward.features.explorer.adapters.study import DecemberStudy
 from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Searches
+from sunward.features.explorer.domain import DEFAULT_EXCLUSIONS
 
 if TYPE_CHECKING:
     from socket import socket
@@ -45,6 +47,7 @@ class Settings:
     geonames: Path | None = None
     workspace: Path = Path.home() / "Library/Application Support/Sunward"
     vintage: str = "unspecified"
+    december_study: bool = False
 
     def __post_init__(self) -> None:
         if not 1 <= self.port <= 65535:  # noqa: PLR2004 - a fixed TCP port is required for origin checks
@@ -75,11 +78,14 @@ def build_app(settings: Settings) -> FastAPI:
                 event.cause = "coverage_check"
             return False
 
-    study = DecemberStudy(
-        cache, settings.cache / "discovery-europe-no-fr-es-december", settings.geonames, settings.vintage
-    )
+    root = settings.cache / EUROPE
+    if settings.december_study or not root.exists():
+        root = settings.cache / "discovery-europe-no-fr-es-december"
+    study = DecemberStudy(cache, root, settings.geonames, settings.vintage)
+    full = settings.geonames is not None or root.name == EUROPE
+    exclusions = () if full and not settings.december_study else DEFAULT_EXCLUSIONS
     searches = Searches(study)
-    api = results_api(searches, Workspace(settings.workspace))
+    api = results_api(searches, Workspace(settings.workspace, exclusions))
     jobs = Jobs(cache, searches.publication)
     api.include_router(downloads_api(Downloads(study, searches), jobs))
     return application(settings.assets, settings.origin, coverage, api, jobs.close)

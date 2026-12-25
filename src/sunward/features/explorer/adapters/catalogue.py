@@ -17,6 +17,7 @@ from sunward.features.explorer.domain import Town
 if TYPE_CHECKING:
     from pathlib import Path
 
+EUROPE = "catalogue-europe"
 CUTOFF = 25.0
 COUNTRY_HASH = "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
 STUDY_HASH = "6083a3621e21cfbfaddcae58afdbca580d363a2e87aee452c83438c815a988aa"
@@ -79,8 +80,35 @@ def full(directory: Path, vintage: str) -> Catalogue:
     return Catalogue(towns, metadata)
 
 
+def manifest(root: Path) -> dict[str, object]:
+    """Check the compiled catalogue before using it for offline work or downloads."""
+    if not (root / "scope.json").is_file():
+        msg = "Missing European catalogue. Run sunward catalogue build with the same --cache-dir."
+        raise ValueError(msg)
+    data = json.loads((root / "scope.json").read_text(encoding="utf-8"))
+    expected = {
+        "version": 1,
+        "grid": IFS_GRID,
+        "model": IFS_MODEL,
+        "archive_bounds": list(ARCHIVE_BOUNDS),
+        "max_distance_km": CUTOFF,
+    }
+    if (
+        not isinstance(data, dict)
+        or any(data.get(k) != v for k, v in expected.items())
+        or not all(isinstance(data.get(k), str) for k in ("date", "cities_sha256", "country_info_sha256"))
+        or data.get("exports") != {name: digest(root / name) for name in ("evidence.csv", "towns.csv", "cells.csv")}
+    ):
+        msg = "Invalid European catalogue or modified exports. Restore it or build in a new --cache-dir."
+        raise ValueError(msg)
+    return data
+
+
 def evidence(root: Path) -> Catalogue:
-    """Use the December export when raw inputs are unavailable."""
+    """Load a compiled European catalogue or the original restricted December export."""
+    europe = root.name == EUROPE
+    scope = root / "scope.json"
+    hashes = manifest(root) if europe else json.loads(scope.read_text()) if scope.exists() else {}
     try:
         with (root / "evidence.csv").open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream, strict=True)
@@ -92,8 +120,6 @@ def evidence(root: Path) -> Catalogue:
     except csv.Error as exc:
         msg = "Invalid town evidence CSV."
         raise ValueError(msg) from exc
-    scope = root / "scope.json"
-    hashes = json.loads(scope.read_text()) if scope.exists() else {}
     expected = {"model": IFS_MODEL, "archive_bounds": list(ARCHIVE_BOUNDS), "max_distance_km": CUTOFF}
     if not isinstance(hashes, dict) or any(hashes.get(k, v) != v for k, v in expected.items()):
         msg = "The catalogue scope is incompatible with the December study."
@@ -104,11 +130,11 @@ def evidence(root: Path) -> Catalogue:
         {
             "cities": hashes.get("cities_sha256"),
             "countries": hashes.get("country_info_sha256"),
-            "date": "2026-12-16" if pinned else "unspecified",
+            "date": "2026-12-16" if pinned else hashes.get("date", "unspecified"),
             "bounds": ARCHIVE_BOUNDS,
             "cutoff": CUTOFF,
             "grid": IFS_GRID,
-            "restricted": True,
+            "restricted": not europe,
         },
     )
 

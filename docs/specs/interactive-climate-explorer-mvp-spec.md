@@ -60,9 +60,12 @@ the map still works, the gap is labelled and retry works after reconnection.
 **R3 — Towns and area.** Search by name, disambiguate by country and
 location, and retain stable GeoNames IDs. Search the supported European
 area, selected countries or the visible area explicitly applied as a filter.
-Start with France and Spain excluded, including islands. Allow persistent
-changes and per-search overrides. Apply exclusions to towns before deriving
-the distinct native IFS cells. Retain a cross-border cell for any remaining
+Following the 2026-12-25 scope update, start with all supported European
+countries, including France and Spain. Preserve saved exclusions and
+per-search overrides. Keep the original country exclusions for the
+December study replay. The [CLI catalogue](../../README.md#build-the-european-catalogue)
+is independent of weather downloads and saved search preferences.
+Apply exclusions to towns before deriving the distinct native IFS cells. Retain a cross-border cell for any remaining
 town. Show when a town lies outside available catalogue or archive coverage.
 Use the [dated GeoNames catalogue and matching rules](european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist).
 Record the catalogue version, attribution, archive bounds and distance

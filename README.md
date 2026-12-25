@@ -29,10 +29,85 @@ uv run sunward --help
 uv run sunward --version
 ```
 
+## Build the European catalogue
+
+From the repository root, build the town list once. No weather is requested.
+
+```sh
+uv run sunward catalogue build
+uv run sunward catalogue stats
+```
+
+The first build downloads [GeoNames](https://download.geonames.org/export/dump/)
+`cities500.zip` and `countryInfo.txt` (CC BY 4.0). For an offline build,
+supply their directory with `--geonames DIR` or `SUNWARD_GEONAMES`. The
+flag takes priority. Add `--catalogue-date YYYY-MM-DD` if you know the
+local snapshot date. Online builds record the UTC retrieval date.
+
+Sunward includes populated places in countries classified by GeoNames
+as European, including France and Spain. Several settlements may share
+an administrative municipality. Weather coverage uses native
+ECMWF IFS centres within 25 km and inside the regional archive bounds.
+Several towns can share a cell. The catalogue keeps unsupported places
+with their reasons so you can inspect the gaps.
+
+The build saves the inputs and four files under
+`.sunward-cache/catalogue-europe/` and publishes them together.
+
+| File | Contents |
+| --- | --- |
+| `evidence.csv` | All selected places, GeoNames IDs, country, admin1 code, population, coordinates, cell matches, distances and status |
+| `towns.csv` | Matched town shortlist |
+| `cells.csv` | One row per matched grid cell, ready for `compare`, `compare-history` or `import-grid` |
+| `scope.json` | Snapshot date, source hashes, matching rules, export checksums and counts |
+
+Repeated builds reuse the checked snapshot. To use different inputs,
+build in a new `--cache-dir` and use the same directory for stats,
+prefetch and explore. Keep the exports intact when making a shortlist.
+
+## Fetch weather later
+
+`prefetch` checks the local cache offline by default. Start with one month
+or preview the entire historical range. The default area covers the full
+catalogue independently of saved explorer preferences. Repeat `--country`
+to select a group of countries.
+
+```sh
+uv run sunward prefetch --month 2025-12 --country IT
+uv run sunward prefetch --start 2017-01-01 --end 2025-12-31 --dry-run
+```
+
+Choose `--month YYYY-MM`, `--year YYYY` or an inclusive UTC date range.
+The earliest date is 2017-01-01. The latest is yesterday UTC and archive
+availability may lag. JSON reports cached and missing cell-days and the
+request count before retries. Estimated bytes and seconds are ranges, or
+`null` if any batch exceeds 31 days.
+
+Only `--start-download` requests weather. For example, after checking the
+first preview, download that Italian month with
+
+```sh
+uv run sunward prefetch --month 2025-12 --country IT --start-download
+```
+
+This uses the [explorer's Tuks endpoint and revision](#map-and-weather-access)
+and defaults to dataset `ifs-europe`. Each request covers up to 20 cells and
+366 days. Progress goes to stderr. The final JSON adds the download state
+and remaining cell-days to the original estimate. Exit code 0 means a
+successful preview or complete coverage, 1 means an incomplete transfer,
+and 2 indicates a command or input error.
+
+Use Control-C to request a pause. Repeat the same command to resume.
+The CLI and explorer share a download checkpoint and writer lock per
+dataset. Finish a paused selection or forget it in the explorer before
+starting a different one. Published observations survive interruptions.
+Rechecking coverage skips complete cell-days, including shared cells.
+
 ## Run the local explorer
 
-Complete [local setup](#local-setup) and install Node and npm (tested with
-Node 26 and npm 11). From the repository root, run
+Complete [local setup](#local-setup), [build the catalogue](#build-the-european-catalogue)
+and install Node and npm (tested with Node 26 and npm 11). From the
+repository root, run
 
 ```sh
 make web
@@ -51,24 +126,19 @@ build directory. See `uv run sunward explore --help`.
 
 ### Choose a catalogue
 
-With the original December study, the default command reads
-`evidence.csv` and `cells.csv` in
-`.sunward-cache/discovery-europe-no-fr-es-december/`. That export excludes
-France and Spain, including islands.
+Run [catalogue build](#build-the-european-catalogue) first. The explorer
+automatically opens the built catalogue and `ifs-europe` dataset. A fresh
+workspace includes all supported countries. Existing saved exclusions
+remain in effect. Use the same `--dataset` as prefetch if you chose a custom
+name. To read raw GeoNames inputs directly, use `--geonames DIR` or
+`SUNWARD_GEONAMES`. These override the built catalogue.
 
-For a new installation or to include either country, place the dated
-[GeoNames inputs](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
-`cities500.zip` and `countryInfo.txt` together in a directory. For example,
-with the December 16 snapshot in `.tmp/geonames/`, run
-
-```sh
-uv run sunward explore --geonames .tmp/geonames --catalogue-date 2026-12-16
-```
-
-`--geonames` overrides `SUNWARD_GEONAMES`. The app recognises the December
-16, 2026 files by hash. For other files supply their actual snapshot date
-as `YYYY-MM-DD` or the date is shown as unspecified. The app matches
-GeoNames populated places to native IFS centres within 25 km.
+Without a built catalogue, the explorer defaults to the original
+`ifs-europe-no-fr-es-december` dataset. Use `explore --december-study` to
+select that historical setup explicitly. Its original files under
+`.sunward-cache/discovery-europe-no-fr-es-december/` exclude France and
+Spain, including islands. The December replay with raw inputs also starts
+with those country exclusions in a fresh workspace.
 [Matching rules and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
 
 Start with **Find a town** and inspect Sanremo. **Stay and dates** previews
@@ -131,14 +201,14 @@ time or what happened after a download started.
   when available. To roll back, preserve the current file separately and
   copy the matching backup back as `workspace.sqlite3`.
 - Weather lives under `--cache-dir` (default `.sunward-cache/`). The default
-  dataset is `ifs-europe-no-fr-es-december`. To clear only its weather,
+  dataset with a built catalogue is `ifs-europe`. To clear only its weather,
   stop all writers and move its dataset directory, including
   `.explorer-job/`, to a backup location. Leave the discovery catalogue,
   independent checks and personal workspace in place. To locate that
   directory for any dataset, substitute its name below.
 
 ```sh
-dataset=ifs-europe-no-fr-es-december
+dataset=ifs-europe
 printf '%s' "$dataset" | shasum -a 256
 ```
 
@@ -268,10 +338,10 @@ uv run sunward compare-history .tmp/pilot-ifs-cells.csv --dataset ifs-grid-pilot
   --csv .tmp/pilot-ifs-ranks.csv
 ```
 
-To build an IFS cell list from towns, place the
+To reproduce the earlier filtered study with the standalone probe, place the
 [GeoNames inputs](docs/specs/european-climate-explorer-follow-on.md#candidate-town-coverage)
-in `.tmp/geonames/` and export the candidate lists. The current discovery
-scope excludes France and Spain, including their islands. Select the cells
+in `.tmp/geonames/` and export the candidate lists. That historical
+scope excluded France and Spain, including their islands. Select the cells
 for your area from `.tmp/ifs-candidate-cells.csv` before importing and use
 the corresponding towns CSV for the shortlist.
 

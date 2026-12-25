@@ -41,8 +41,8 @@ def test_geography_filters_before_cells(local) -> None:
             transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin
         ) as client:
             default = (await client.get("/api/results")).json()
-            assert (default["total"], default["cells"]) == (2, 2)
-            assert default["excluded"] == ["ES", "FR"]
+            assert (default["total"], default["cells"]) == (5, 4)
+            assert default["excluded"] == []
             assert default["unmatched"] == {"outside_archive": 1}
             cutoff = 25
             assert default["catalogue"]["cutoff"] == cutoff
@@ -53,11 +53,11 @@ def test_geography_filters_before_cells(local) -> None:
             assert both["cells"] == all_cells
             region = (await client.get("/api/results?exclude=&country=ES&country=IT")).json()
             assert {t["id"] for t in region["rows"]} == {"1", "4", "6"}
-            bounds = (await client.get("/api/results?bounds=43&bounds=7&bounds=44&bounds=8")).json()
+            bounds = (await client.get("/api/results?exclude=FR&bounds=43&bounds=7&bounds=44&bounds=8")).json()
             assert [r["id"] for r in bounds["rows"]] == ["1"]
             assert (await client.get("/api/results?bounds=43")).is_error
             assert (await client.get("/api/results?country=ZZ")).is_error
-            assert (await client.get("/api/results")).json()["excluded"] == ["ES", "FR"]
+            assert (await client.get("/api/results")).json()["excluded"] == []
 
     asyncio.run(verify())
 
@@ -88,7 +88,7 @@ def test_unmatched_and_invalid_defaults(local) -> None:
             assert response.is_success
             assert response.json()[0]["status"] == "outside_archive"
             assert (await client.put("/api/defaults", json={"excluded": ["ZZ"]})).is_error
-            assert (await client.get("/api/defaults")).json()["excluded"] == ["ES", "FR"]
+            assert (await client.get("/api/defaults")).json()["excluded"] == []
 
     asyncio.run(verify())
 

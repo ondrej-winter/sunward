@@ -22,7 +22,7 @@ def main() -> int:
         study = getenv("SUNWARD_STUDY") == "1"
         geonames = getenv("SUNWARD_GEONAMES")
         settings = (
-            Settings(workspace=path, geonames=Path(geonames) if geonames else None)
+            Settings(december_study=True, workspace=path, geonames=Path(geonames) if geonames else None)
             if study
             else replace(two_towns(path), assets=Path("web/dist"))
         )
