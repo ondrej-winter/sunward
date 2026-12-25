@@ -61,10 +61,15 @@ the map still works, the gap is labelled and retry works after reconnection.
 location, and retain stable GeoNames IDs. Search the supported European
 area, selected countries or the visible area explicitly applied as a filter.
 Following the 2026-12-25 scope update, start with all supported European
-countries, including France and Spain. Preserve saved exclusions and
-per-search overrides. Match towns to native IFS centres at most 9 km
-away. Preserve the original country exclusions and 25 km cutoff for
-the December study replay. The [CLI catalogue](../../README.md#build-the-european-catalogue)
+countries, including France and Spain. Build new catalogues from GeoNames
+`allCountries.zip` and `countryInfo.txt`. Retain all European class `P`
+records regardless of population, including neighbourhoods and historical
+places. Keep class `A` administrative features separately for lookup.
+Preserve feature codes and administrative codes 1–4 on both sets.
+Preserve saved exclusions and per-search overrides. Match towns to native
+IFS centres at most 9 km away. Preserve the original `cities500.zip` source,
+country exclusions and 25 km cutoff for the December study replay.
+The [CLI catalogue](../../README.md#build-the-european-catalogue)
 is independent of weather downloads and saved search preferences.
 Apply exclusions to towns before deriving the distinct native IFS cells. Retain a cross-border cell for any remaining
 town. Show when a town lies outside available catalogue or archive coverage.

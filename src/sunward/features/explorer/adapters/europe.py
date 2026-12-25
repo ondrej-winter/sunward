@@ -5,39 +5,49 @@ from __future__ import annotations
 import csv
 import json
 from collections import Counter
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
 import httpx
 
 from sunward.features.climate.adapters.geonames import (
+    ALL_COUNTRIES,
     ARCHIVE_BOUNDS,
+    CITIES500,
+    DETAIL_COLUMNS,
     EVIDENCE_COLUMNS,
     IFS_CUTOFF_KM,
     digest,
     european_codes,
-    matches,
+    features,
+    source_archive,
 )
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.domain import IFS_MODEL, Location
-from sunward.features.climate.grid import IFS_GRID
-from sunward.features.explorer.adapters.catalogue import EUROPE, manifest
+from sunward.features.climate.grid import IFS_GRID, IfsCell
+from sunward.features.explorer.adapters.catalogue import EUROPE, FULL_VERSION, manifest
+
+if TYPE_CHECKING:
+    from io import TextIOWrapper
 
 DATASET = "ifs-europe"
 _SOURCE = "https://download.geonames.org/export/dump/"
-_INPUTS = ("cities500.zip", "countryInfo.txt")
+_BACKUP = "catalogue-europe-cities500"
 
 
-def _inputs(directory: Path, local: Path | None) -> None:
+def _inputs(directory: Path, local: Path | None, archive: str) -> None:
+    inputs = (archive, "countryInfo.txt")
     if local is not None:
-        for name in _INPUTS:
+        for name in inputs:
             copyfile(local / name, directory / name)
         return
     try:
         with httpx.Client(timeout=90, follow_redirects=False) as client:
-            for name in _INPUTS:
+            for name in inputs:
                 with client.stream("GET", _SOURCE + name) as response:
                     response.raise_for_status()
                     with (directory / name).open("wb") as output:
@@ -48,39 +58,47 @@ def _inputs(directory: Path, local: Path | None) -> None:
         raise ValueError(msg) from exc
 
 
-def _export(directory: Path) -> dict[str, object]:
-    cities, info = (directory / name for name in _INPUTS)
+def _check_identity(location: Location, seen: set[str]) -> None:
+    if location.location_id in seen:
+        msg = f"Duplicate GeoNames ID {location.location_id!r}."
+        raise ValueError(msg)
+    seen.add(location.location_id)
+
+
+def _export(directory: Path, archive: str) -> dict[str, object]:
+    cities, info = directory / archive, directory / "countryInfo.txt"
+    complete = archive == ALL_COUNTRIES
     countries = european_codes(info)
     seen: set[str] = set()
     centres: dict[str, tuple[float, float]] = {}
     counts: Counter[str] = Counter()
     unmatched: Counter[str] = Counter()
-    with (
-        (directory / "evidence.csv").open("w", newline="", encoding="utf-8") as evidence,
-        (directory / "towns.csv").open("w", newline="", encoding="utf-8") as towns,
-    ):
-        records, shortlist = csv.writer(evidence), csv.writer(towns)
-        records.writerow((*EVIDENCE_COLUMNS, "admin1_code", "population"))
+    divisions: Counter[str] = Counter()
+    exports = ["evidence.csv", "towns.csv", "cells.csv"]
+    with ExitStack() as stack:
+
+        def output(name: str) -> TextIOWrapper:
+            return stack.enter_context((directory / name).open("w", newline="", encoding="utf-8"))
+
+        records, shortlist = csv.writer(output("evidence.csv")), csv.writer(output("towns.csv"))
+        records.writerow((*EVIDENCE_COLUMNS, *(DETAIL_COLUMNS if complete else ("admin1_code", "population"))))
         shortlist.writerow(COLUMNS)
-        for match in matches(cities, countries, IFS_CUTOFF_KM, IFS_MODEL):
-            location = Location(*match.point)
-            if location.location_id in seen:
-                msg = f"Duplicate GeoNames ID {location.location_id!r}."
-                raise ValueError(msg)
-            seen.add(location.location_id)
+        administrative = None
+        if complete:
+            exports.append("administrative.csv")
+            administrative = csv.writer(output("administrative.csv"))
+            administrative.writerow((*COLUMNS, "country_code", "feature_code", *DETAIL_COLUMNS))
+        for feature in features(cities, countries):
+            _check_identity(Location(*feature.point), seen)
+            if feature.category == "A":
+                if administrative:
+                    administrative.writerow((*feature.point, feature.country, feature.code, *feature.details))
+                    divisions[feature.code] += 1
+                continue
+            match = feature.match(IfsCell, IFS_CUTOFF_KM)
             key = match.cell.cell_id if match.cell else ""
-            records.writerow(
-                (
-                    *match.point,
-                    match.country,
-                    match.feature,
-                    key,
-                    match.distance,
-                    match.status,
-                    match.admin1,
-                    match.population,
-                )
-            )
+            fields = feature.details if complete else (match.admin1, match.population)
+            records.writerow((*match.point, match.country, match.feature, key, match.distance, match.status, *fields))
             if match.cell and match.status == "matched":
                 shortlist.writerow(match.point)
                 centres[key] = match.cell.centre
@@ -95,8 +113,8 @@ def _export(directory: Path) -> dict[str, object]:
         writer.writerow(COLUMNS)
         for key, point in sorted(centres.items()):
             writer.writerow((key, key, *point))
-    return {
-        "version": 1,
+    report: dict[str, object] = {
+        "version": FULL_VERSION if complete else 1,
         "source": _SOURCE,
         "attribution": "GeoNames (CC BY 4.0)",
         "cities_sha256": digest(cities),
@@ -109,42 +127,71 @@ def _export(directory: Path) -> dict[str, object]:
         "candidate_cells": len(centres),
         "towns_by_country": dict(sorted(counts.items())),
         "unmatched_towns": unmatched,
-        "exports": {name: digest(directory / name) for name in ("evidence.csv", "towns.csv", "cells.csv")},
+        "exports": {name: digest(directory / name) for name in exports},
     }
-
-
-def build(cache: Path, local: Path | None, vintage: str | None) -> dict[str, object]:
-    """Publish a complete snapshot once. Repeating a build never refreshes it silently."""
-    root = cache / EUROPE
-    if root.exists():
-        saved = manifest(root, for_build=True)
-        if (
-            local is not None
-            and (saved["cities_sha256"], saved["country_info_sha256"])
-            != tuple(digest(local / name) for name in _INPUTS)
-        ) or (vintage and vintage != saved["date"]):
-            msg = "A different catalogue already exists. Choose a separate --cache-dir."
-            raise ValueError(msg)
-        if saved["max_distance_km"] == IFS_CUTOFF_KM:
-            return saved
-        return _upgrade(root, saved)
-    cache.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=cache) as stage:
-        directory = Path(stage)
-        _inputs(directory, local)
-        report = _export(directory)
-        report["date"] = (vintage or "unspecified") if local else datetime.now(UTC).date().isoformat()
-        (directory / "scope.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        directory.rename(root)
+    if complete:
+        report.update(
+            archive=archive,
+            administrative_features=divisions.total(),
+            administrative_by_code=dict(sorted(divisions.items())),
+        )
     return report
 
 
-def _upgrade(root: Path, saved: dict[str, object]) -> dict[str, object]:
+def _reuse(root: Path, saved: dict[str, object], local: Path | None, vintage: str | None) -> dict[str, object]:
+    if local is not None:
+        archive = source_archive(local)
+        if archive.name != saved.get("archive", CITIES500) or (
+            saved["cities_sha256"],
+            saved["country_info_sha256"],
+        ) != (digest(archive), digest(local / "countryInfo.txt")):
+            msg = "A different catalogue already exists. Use --upgrade for cities500 or choose another --cache-dir."
+            raise ValueError(msg)
+    if vintage and vintage != saved["date"]:
+        msg = "A different catalogue date already exists. Choose a separate --cache-dir."
+        raise ValueError(msg)
+    if saved["max_distance_km"] == IFS_CUTOFF_KM:
+        return saved
+    return _upgrade_cutoff(root, saved)
+
+
+def build(cache: Path, local: Path | None, vintage: str | None, *, upgrade: bool = False) -> dict[str, object]:
+    """Build from allCountries, preserving the previous snapshot on explicit migration."""
+    root = cache / EUROPE
+    archive = source_archive(local).name if local else ALL_COUNTRIES
+    if upgrade and archive != ALL_COUNTRIES:
+        msg = "Upgrading requires allCountries.zip and countryInfo.txt."
+        raise ValueError(msg)
+    saved = manifest(root, for_build=True) if root.exists() else None
+    if saved and (not upgrade or saved["version"] != 1):
+        return _reuse(root, saved, local, vintage)
+    backup = cache / _BACKUP
+    if saved and backup.exists():
+        msg = f"Backup already exists at {backup}. Move it before upgrading."
+        raise ValueError(msg)
+    cache.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=cache) as stage:
+        directory = Path(stage)
+        _inputs(directory, local, archive)
+        report = _export(directory, archive)
+        report["date"] = (vintage or "unspecified") if local else datetime.now(UTC).date().isoformat()
+        (directory / "scope.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if saved:
+            root.rename(backup)
+        try:
+            directory.rename(root)
+        finally:
+            if saved and not root.exists():
+                backup.rename(root)
+    return report
+
+
+def _upgrade_cutoff(root: Path, saved: dict[str, object]) -> dict[str, object]:
     """Rebuild offline and replace only the manifest when all exports are identical."""
     with TemporaryDirectory(dir=root.parent) as stage:
         directory = Path(stage)
-        _inputs(directory, root)
-        rebuilt = _export(directory)
+        _inputs(directory, root, CITIES500)
+        rebuilt = _export(directory, CITIES500)
         if any(rebuilt[key] != saved[key] for key in ("cities_sha256", "country_info_sha256", "exports")):
             msg = "The 9 km rebuild differs from the saved snapshot. Build in a new --cache-dir."
             raise ValueError(msg)

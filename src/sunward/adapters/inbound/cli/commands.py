@@ -360,7 +360,7 @@ def _explore_arguments(explore: argparse.ArgumentParser) -> None:
         "--geonames",
         type=Path,
         default=getenv("SUNWARD_GEONAMES"),
-        help="Directory with cities500.zip and countryInfo.txt.",
+        help="Directory with allCountries.zip (or legacy cities500.zip) and countryInfo.txt.",
     )
     explore.add_argument("--catalogue-date", default="unspecified", help="GeoNames snapshot date (YYYY-MM-DD).")
     explore.add_argument("--workspace", type=Path, default=Path.home() / "Library/Application Support/Sunward")

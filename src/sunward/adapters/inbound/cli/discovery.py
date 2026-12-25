@@ -13,7 +13,7 @@ import duckdb
 
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_START, parse_date
-from sunward.features.explorer.adapters.catalogue import EUROPE, evidence, manifest
+from sunward.features.explorer.adapters.catalogue import EUROPE, evidence_rows, manifest
 from sunward.features.explorer.adapters.europe import DATASET, build
 from sunward.features.explorer.adapters.gaps import preview
 from sunward.features.explorer.adapters.jobs import Jobs
@@ -41,7 +41,10 @@ def catalogue_arguments(parser: argparse.ArgumentParser) -> None:
         "--geonames",
         type=Path,
         default=getenv("SUNWARD_GEONAMES"),
-        help="Use local cities500.zip and countryInfo.txt instead of downloading GeoNames.",
+        help="Use local allCountries.zip and countryInfo.txt (legacy cities500.zip also supported).",
+    )
+    create.add_argument(
+        "--upgrade", action="store_true", help="Replace a cities500 snapshot with allCountries and keep a local backup."
     )
     create.add_argument("--catalogue-date", type=parse_date, help="Local snapshot date (YYYY-MM-DD).")
     stats = sub.add_parser("stats", help="Inspect the saved snapshot and matched towns by country offline.")
@@ -55,7 +58,12 @@ def _catalogue(args: argparse.Namespace) -> int:
         if args.catalogue_date and not args.geonames:
             msg = "Supply --geonames with --catalogue-date for local inputs."
             raise ValueError(msg)
-        data = build(args.cache_dir, args.geonames, str(args.catalogue_date) if args.catalogue_date else None)
+        data = build(
+            args.cache_dir,
+            args.geonames,
+            str(args.catalogue_date) if args.catalogue_date else None,
+            upgrade=args.upgrade,
+        )
     else:
         data = manifest(root)
     sys.stdout.write(json.dumps({"directory": str(root), **data}, indent=2) + "\n")
@@ -82,17 +90,26 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
     if period.start < IFS_START or period.end > latest:
         msg = f"Choose UTC dates from {IFS_START} through {latest}."
         raise ValueError(msg)
-    catalogue = evidence(args.cache_dir / EUROPE)
+    rows, metadata = evidence_rows(args.cache_dir / EUROPE)
     countries = set(args.country)
-    if unknown := countries.difference(catalogue.countries):
+    available: set[str] = set()
+    selected: set[str] = set()
+    cells: set[str] = set()
+    towns = 0
+    for town in rows:
+        available.add(town.country)
+        if town.status == "matched" and (not countries or town.country in countries):
+            towns += 1
+            selected.add(town.country)
+            cells.add(town.cell)
+    if unknown := countries.difference(available):
         msg = f"Unknown country codes: {', '.join(sorted(unknown))}."
         raise ValueError(msg)
-    towns = [t for t in catalogue.towns if t.status == "matched" and (not countries or t.country in countries)]
     if not towns:
         msg = "No matching towns with usable IFS cells."
         raise ValueError(msg)
     cache = ParquetCache(args.cache_dir, args.dataset)
-    scope = Scope(cache.dataset, tuple(sorted({t.cell for t in towns})), (period,))
+    scope = Scope(cache.dataset, tuple(sorted(cells)), (period,))
     try:
         plan = preview(cache, scope)
     except duckdb.Error as exc:
@@ -102,9 +119,9 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
     summary.update(
         start=str(period.start),
         end=str(period.end),
-        countries=sorted(countries or {t.country for t in towns}),
-        catalogue_date=catalogue.metadata["date"],
-        towns=len(towns),
+        countries=sorted(countries or selected),
+        catalogue_date=metadata["date"],
+        towns=towns,
         state="preview" if plan.missing else "complete",
     )
     if args.start_download and plan.missing:

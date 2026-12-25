@@ -69,7 +69,7 @@ def _write_cells(destination: Path, cells: Counter[Era5Cell | IfsCell], model: s
 def main() -> None:
     """Report tentative town counts, distances and shared-cell counts."""
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("cities", type=Path, help="Local GeoNames cities500.zip.")
+    parser.add_argument("cities", type=Path, help="Local GeoNames allCountries.zip or cities500.zip.")
     parser.add_argument("country_info", type=Path, help="Local GeoNames countryInfo.txt.")
     parser.add_argument("--model", choices=(MODEL, IFS_MODEL), default=MODEL)
     parser.add_argument(

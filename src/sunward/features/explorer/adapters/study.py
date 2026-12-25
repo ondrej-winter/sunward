@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING
 
 from sunward.diagnostics import current, elapsed_ms, failure_stage
 from sunward.features.climate.adapters.cache import ParquetCache
-from sunward.features.climate.adapters.geonames import IFS_CUTOFF_KM
+from sunward.features.climate.adapters.geonames import IFS_CUTOFF_KM, source_archive
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
 from sunward.features.climate.grid import IfsCell
-from sunward.features.explorer.adapters.catalogue import Catalogue, evidence, full
+from sunward.features.explorer.adapters.catalogue import DECEMBER_CUTOFF_KM, Catalogue, evidence, full
 from sunward.features.explorer.adapters.checks import Check, checks
 from sunward.features.explorer.adapters.gaps import binding
 from sunward.features.explorer.adapters.weather import Observations, observe
@@ -45,7 +45,7 @@ class DecemberStudy:
         self.vintage = vintage
         self.cutoff = cutoff
         self.files = (
-            (geonames / "cities500.zip", geonames / "countryInfo.txt")
+            (source_archive(geonames, december=cutoff == DECEMBER_CUTOFF_KM), geonames / "countryInfo.txt")
             if geonames
             else (root / "evidence.csv", root / "cells.csv")
         )

@@ -10,8 +10,21 @@ from zipfile import BadZipFile, ZipFile
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
 
-_ADMIN1 = 10
-_POPULATION = 14
+ALL_COUNTRIES = "allCountries.zip"
+CITIES500 = "cities500.zip"
+DETAIL_COLUMNS = (
+    "admin1_code",
+    "admin2_code",
+    "admin3_code",
+    "admin4_code",
+    "population",
+    "elevation_m",
+    "dem_m",
+    "timezone",
+    "modification_date",
+)
+_DETAIL_START = 10
+_FIELD_COUNT = _DETAIL_START + len(DETAIL_COLUMNS)
 IFS_CUTOFF_KM = 9.0
 ARCHIVE_BOUNDS = (27, -32, 82, 60)
 EVIDENCE_COLUMNS = (*COLUMNS, "country_code", "feature_code", "cell_id", "distance_km", "status")
@@ -68,36 +81,63 @@ class Match:
     population: str = ""
 
 
-def matches(path: Path, countries: set[str], cutoff: float, model: str) -> Iterator[Match]:
-    """Yield the full matching evidence, including out-of-bounds places."""
-    cell_type = grid_cell_type(model)
+def source_archive(directory: Path, *, december: bool = False) -> Path:
+    """Prefer the complete archive, retaining cities500 for old snapshots and replay."""
+    legacy = directory / CITIES500
+    complete = directory / ALL_COUNTRIES
+    return legacy if december or (legacy.exists() and not complete.exists()) else complete
+
+
+@dataclass(frozen=True, slots=True)
+class Feature:
+    """One GeoNames administrative or populated feature with its original detail fields."""
+
+    point: tuple[str, str, float, float]
+    country: str
+    category: str
+    code: str
+    details: tuple[str, ...]
+
+    def match(self, cell_type: type[Era5Cell] | type[IfsCell], cutoff: float) -> Match:
+        """Assign a populated place to a single native centre, regardless of population."""
+        _, _, latitude, longitude = self.point
+        admin1, population = self.details[0], self.details[4]
+        if not _in_archive(latitude, longitude):
+            return Match(self.point, self.country, self.code, None, None, "outside_archive", admin1, population)
+        cell = cell_type.nearest(latitude, longitude)
+        distance = cell.distance_km(latitude, longitude)
+        status = _match_status(cell, distance, cutoff)
+        return Match(self.point, self.country, self.code, cell, distance, status, admin1, population)
+
+
+def features(path: Path, countries: set[str]) -> Iterator[Feature]:
+    """Stream European A and P rows once without extracting the worldwide archive."""
+    member = "allCountries.txt" if path.name == ALL_COUNTRIES else "cities500.txt"
     try:
         with (
             ZipFile(path) as archive,
-            archive.open("cities500.txt") as stream,
+            archive.open(member) as stream,
             TextIOWrapper(stream, encoding="utf-8") as handle,
         ):
-            yield from _match_places(_records(handle), countries, cutoff, cell_type)
+            for row in _records(handle):
+                if row[6] not in {"A", "P"} or row[8] not in countries:
+                    continue
+                if len(row) < _FIELD_COUNT:
+                    if path.name == ALL_COUNTRIES:
+                        msg = f"Incomplete allCountries record for GeoNames ID {row[0]!r}."
+                        raise ValueError(msg)
+                    # Preserve the shorter cities500 fixture format accepted by v1.
+                    row.extend([""] * (_FIELD_COUNT - len(row)))
+                point = (row[0], row[1], float(row[4]), float(row[5]))
+                yield Feature(point, row[8], row[6], row[7], tuple(row[_DETAIL_START:_FIELD_COUNT]))
     except (BadZipFile, KeyError) as exc:
-        msg = "Expected a GeoNames cities500.zip containing cities500.txt."
+        msg = f"Expected a GeoNames {path.name} containing {member}."
         raise ValueError(msg) from exc
 
 
-def _match_places(
-    rows: Iterable[list[str]], countries: set[str], cutoff: float, cell_type: type[Era5Cell] | type[IfsCell]
-) -> Iterator[Match]:
-    for town in rows:
-        if town[6] != "P" or town[8] not in countries:
-            continue
-        latitude, longitude = float(town[4]), float(town[5])
-        location = (town[0], town[1], latitude, longitude)
-        admin1 = town[_ADMIN1] if len(town) > _ADMIN1 else ""
-        population = town[_POPULATION] if len(town) > _POPULATION else ""
-        if not _in_archive(latitude, longitude):
-            yield Match(location, town[8], town[7], None, None, "outside_archive", admin1, population)
-            continue
-        cell = cell_type.nearest(latitude, longitude)
-        distance = cell.distance_km(latitude, longitude)
-        yield Match(
-            location, town[8], town[7], cell, distance, _match_status(cell, distance, cutoff), admin1, population
-        )
+def matches(path: Path, countries: set[str], cutoff: float, model: str) -> Iterator[Match]:
+    """Yield the full matching evidence, including out-of-bounds places."""
+    cell_type = grid_cell_type(model)
+    for feature in features(path, countries):
+        if feature.category == "P":
+            yield feature.match(cell_type, cutoff)

@@ -39,34 +39,59 @@ uv run sunward catalogue stats
 ```
 
 The first build downloads [GeoNames](https://download.geonames.org/export/dump/)
-`cities500.zip` and `countryInfo.txt` (CC BY 4.0). For an offline build,
-supply their directory with `--geonames DIR` or `SUNWARD_GEONAMES`. The
-flag takes priority. Add `--catalogue-date YYYY-MM-DD` if you know the
-local snapshot date. Online builds record the UTC retrieval date.
+`allCountries.zip` (about 423 MB on 2026-12-25) and `countryInfo.txt` (CC BY 4.0).
+It streams the ZIP and records the UTC retrieval date. For an offline build,
+supply their directory with `--geonames DIR` or `SUNWARD_GEONAMES`. The flag
+takes priority. Add `--catalogue-date YYYY-MM-DD` for a dated local snapshot.
 
-Sunward includes populated places in countries classified by GeoNames
-as European, including France and Spain. Several settlements may share
-an administrative municipality. Weather coverage uses native
-ECMWF IFS centres within 9 km and inside the regional archive bounds.
-Several towns can share a cell. The catalogue keeps unsupported places
-with their reasons so you can inspect the gaps.
+Sunward selects every populated-place record (class `P`) in countries
+GeoNames classifies as European, including France and Spain. There is no
+population threshold. The list includes hamlets, neighbourhoods and historical
+places, so the town count can exceed the number of municipalities.
+Administrative features (class `A`) are kept separately for looking up
+regions and municipalities. They never add weather requests.
 
-The build saves the inputs and four files under
+Each place keeps its GeoNames ID. Sunward assigns its nearest native ECMWF
+IFS centre if both are inside the archive and at most 9 km apart. After
+country selection, prefetch groups places by **cell ID**, even across borders,
+and requests only missing days for each cell. On 2026-12-25, 922,824 of
+959,228 European places matched 93,620 distinct cells.
+
+The build saves the inputs and five files under
 `.sunward-cache/catalogue-europe/` and publishes them together.
 
 | File | Contents |
 | --- | --- |
-| `evidence.csv` | All selected places, GeoNames IDs, country, admin1 code, population, coordinates, cell matches, distances and status |
+| `evidence.csv` | All selected places with coordinates, source details, cell IDs, distances and match or exclusion reasons |
+| `administrative.csv` | Administrative features with GeoNames IDs, names, coordinates and source details |
 | `towns.csv` | Matched town shortlist |
 | `cells.csv` | One row per matched grid cell, ready for `compare`, `compare-history` or `import-grid` |
 | `scope.json` | Snapshot date, source hashes, matching rules, export checksums and counts |
 
-Repeated builds reuse the checked snapshot. For a European catalogue
-built with the former 25 km cutoff, rerun `uv run sunward catalogue build`.
-Sunward rebuilds from the saved inputs offline and updates the cutoff
-only if all three CSV exports remain identical. To use different inputs,
-build in a new `--cache-dir` and use the same directory for stats,
-prefetch and explore. Keep the exports intact when making a shortlist.
+Both detail files preserve [GeoNames fields](https://download.geonames.org/export/dump/readme.txt)
+for country, feature code, admin codes 1–4, population, elevation, terrain
+model height, timezone and modification date. Keep the codes as text to
+preserve leading zeros. For example, look up an `ADM2` record by country,
+admin1 and admin2 together.
+
+### Upgrade an existing catalogue
+
+Repeated builds reuse the checked snapshot. To replace a `cities500.zip`
+catalogue and keep the existing weather cache, run
+
+```sh
+uv run sunward catalogue build --upgrade
+```
+
+The upgrade builds the new files first and saves the previous catalogue in
+`.sunward-cache/catalogue-europe-cities500/`. To roll back, stop Sunward,
+move `catalogue-europe/` aside and rename the backup to `catalogue-europe/`.
+For a separate snapshot, use a new `--cache-dir` for build, stats, prefetch
+and explore. Keep the exports intact when making a shortlist.
+
+Offline builds still accept `cities500.zip` when `allCountries.zip` is absent.
+For a legacy snapshot with the former 25 km cutoff, a plain `catalogue build`
+updates the cutoff offline only if all three legacy CSVs remain identical.
 
 ## Fetch weather later
 
@@ -140,8 +165,8 @@ Without a built catalogue, the explorer defaults to the original
 `ifs-europe-no-fr-es-december` dataset. Use `explore --december-study` to
 select that historical setup explicitly. Its original files under
 `.sunward-cache/discovery-europe-no-fr-es-december/` exclude France and
-Spain, including islands. The December replay with raw inputs also starts
-with those country exclusions in a fresh workspace.
+Spain, including islands. The December replay with raw inputs uses
+`cities500.zip` and starts with those country exclusions in a fresh workspace.
 [Matching rules and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
 
 Start with **Find a town** and inspect Sanremo. **Stay and dates** previews

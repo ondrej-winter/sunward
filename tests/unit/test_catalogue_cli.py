@@ -65,7 +65,30 @@ def test_reusable_all_europe_snapshot(local, monkeypatch, capsys) -> None:
     assert (data["towns"], data["cells"], data["missing"], data["requests"]) == (2, 1, 31, 1)
 
 
+def _all_countries(directory: Path) -> None:
+    records = [
+        ("1", "Sanremo", "43.81725", "7.7772", "P", "PPLA3", "IT", "47043"),
+        ("2", "Hamlet", "43.81725", "7.7772", "P", "PPL", "FR", "17"),
+        ("3", "Neighbourhood", "43.81725", "7.7772", "P", "PPLX", "IT", "0"),
+        ("4", "Remote", "70", "80", "P", "PPL", "RU", "0"),
+        ("5", "Other country", "40", "-1", "P", "PPL", "US", "2000"),
+        ("6", "Island", "28", "-16", "P", "PPL", "ES", "0"),
+        ("7", "Region", "44.4", "8.9", "A", "ADM1", "IT", "1000"),
+        ("8", "Hill", "44", "9", "T", "HLL", "IT", "0"),
+    ]
+    with ZipFile(directory / "allCountries.zip", "w") as archive:
+        archive.writestr(
+            "allCountries.txt",
+            "".join(
+                f"{key}\t{name}\t\t\t{lat}\t{lon}\t{kind}\t{code}\t{country}\t\t08\tIM\t008055\t04\t"
+                f"{population}\t15\t22\tEurope/Rome\t2025-01-01\n"
+                for key, name, lat, lon, kind, code, country, population in records
+            ),
+        )
+
+
 def test_build_from_geonames_once(local, monkeypatch, capsys) -> None:
+    _all_countries(local.parent)
     requests = []
 
     def serve(request):
@@ -78,7 +101,7 @@ def test_build_from_geonames_once(local, monkeypatch, capsys) -> None:
     for _ in range(2):
         assert run_cli(monkeypatch, "catalogue", "build", "--cache-dir", "custom") == 0
         assert json.loads(capsys.readouterr().out)["directory"] == f"custom/{EUROPE}"
-    assert requests == ["cities500.zip", "countryInfo.txt"]
+    assert requests == ["allCountries.zip", "countryInfo.txt"]
     assert not local.exists()
 
 
@@ -157,7 +180,10 @@ def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) 
     assert ParquetCache(local, DATASET).files()
 
 
-def test_explorer_opens_built_catalogue(local, monkeypatch) -> None:
+@pytest.mark.parametrize("source", ["legacy", "raw", "built"])
+def test_explorer_opens_catalogue(local, monkeypatch, source) -> None:
+    if source != "legacy":
+        _all_countries(local.parent)
     assert run_cli(monkeypatch, *LOCAL) == 0
     (local / "index.html").write_text("Sunward")
 
@@ -171,7 +197,8 @@ def test_explorer_opens_built_catalogue(local, monkeypatch) -> None:
             ) as client:
                 data = (await client.get("/api/results?reference=")).json()
                 assert data["excluded"] == []
-                assert (data["total"], data["cells"]) == (3, 2)
+                assert (data["total"], data["cells"]) == (3 if source == "legacy" else 4, 2)
+                assert data["catalogue"]["archive"] == ("cities500.zip" if source == "legacy" else "allCountries.zip")
                 assert data["catalogue"]["restricted"] is False
                 assert data["catalogue"]["cutoff"] == pytest.approx(9.0)
                 assert data["catalogue"]["date"] == "2025-01-01"
@@ -180,11 +207,15 @@ def test_explorer_opens_built_catalogue(local, monkeypatch) -> None:
         return 0
 
     monkeypatch.setattr("sunward.bootstrap.explorer.launch", launch)
-    assert run_cli(monkeypatch, "explore", "--assets", str(local), "--workspace", "personal", "--no-browser") == 0
+    inputs = ("--geonames", ".", "--catalogue-date", "2025-01-01") if source == "raw" else ()
+    assert (
+        run_cli(monkeypatch, "explore", "--assets", str(local), "--workspace", "personal", "--no-browser", *inputs) == 0
+    )
 
 
 def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None:
     assert run_cli(monkeypatch, *LOCAL) == 0
+    _all_countries(local.parent)
     (local / "index.html").write_text("Sunward")
 
     def launch(settings: Settings, *, browser: bool) -> int:
@@ -197,6 +228,7 @@ def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None
             ) as client:
                 data = (await client.get("/api/results?reference=")).json()
                 assert data["excluded"] == ["ES", "FR"]
+                assert data["catalogue"]["archive"] == "cities500.zip"
                 assert data["catalogue"]["cutoff"] == pytest.approx(25.0)
                 assert [row["country"] for row in data["rows"]] == ["IT"]
 
@@ -266,3 +298,97 @@ def test_existing_catalogue_upgrade_is_offline_and_checks_exports(local, monkeyp
         assert run_cli(monkeypatch, "catalogue", "build") == 0
         assert json.loads(path.read_text()) == old | {"max_distance_km": 9.0}
         assert run_cli(monkeypatch, "prefetch", *MONTH) == 0
+
+
+def test_full_catalogue_keeps_places_and_admins_separate(local, monkeypatch, capsys) -> None:
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    _all_countries(local.parent)
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert (data["version"], data["archive"]) == (2, "allCountries.zip")
+    assert data["administrative_by_code"] == {"ADM1": 1}
+    assert (data["matched_towns"], data["candidate_cells"]) == (4, 2)
+    assert data["unmatched_towns"] == {"outside_archive": 1}
+    root = local / EUROPE
+    with (root / "administrative.csv").open() as stream:
+        (division,) = csv.DictReader(stream)
+    assert (division["location_id"], division["feature_code"], division["admin1_code"]) == ("7", "ADM1", "08")
+    with (root / "evidence.csv").open() as stream:
+        places = {row["location_id"]: row for row in csv.DictReader(stream)}
+    assert set(places) == {"1", "2", "3", "4", "6"}
+    assert [places["1"][f"admin{level}_code"] for level in range(1, 5)] == ["08", "IM", "008055", "04"]
+    assert [places["1"][k] for k in ("elevation_m", "dem_m", "timezone", "modification_date")] == [
+        "15",
+        "22",
+        "Europe/Rome",
+        "2025-01-01",
+    ]
+    assert places["1"]["cell_id"] == places["2"]["cell_id"] == places["3"]["cell_id"]
+    assert (places["2"]["population"], places["3"]["feature_code"]) == ("17", "PPLX")
+    assert [t.name for t in read_shortlist(root / "towns.csv")] == ["Sanremo", "Hamlet", "Neighbourhood", "Island"]
+    assert {c.location_id for c in read_shortlist(root / "cells.csv")} == {
+        places["1"]["cell_id"],
+        places["6"]["cell_id"],
+    }
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--country", "IT", "--country", "FR") == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert (plan["towns"], plan["cells"], plan["missing"], plan["requests"]) == (3, 1, 31, 1)
+    (root / "administrative.csv").write_text("truncated")
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, "catalogue", "stats")
+    assert "modified exports" in capsys.readouterr().err
+
+
+def test_cities500_upgrade_preserves_backup_and_existing_cell_weather(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    previous = json.loads(capsys.readouterr().out)
+    requests = []
+
+    def serve(request):
+        requests.append(request)
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--country", "IT", "--start-download") == 0
+    capsys.readouterr()
+    _all_countries(local.parent)
+    assert run_cli(monkeypatch, "catalogue", "build") == 0
+    assert json.loads(capsys.readouterr().out) == previous
+    for _ in range(2):
+        assert run_cli(monkeypatch, *LOCAL, "--upgrade") == 0
+        assert json.loads(capsys.readouterr().out)["archive"] == "allCountries.zip"
+    backup = local / "catalogue-europe-cities500"
+    assert (backup / "cities500.zip").read_bytes() == (local.parent / "cities500.zip").read_bytes()
+    assert json.loads((backup / "scope.json").read_text())["exports"] == previous["exports"]
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--country", "IT", "--country", "FR", "--start-download") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert (result["towns"], result["cached"], result["requests"]) == (3, 31, 0)
+    assert len(requests) == 1
+
+
+def test_failed_upgrade_leaves_original_intact(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    original = json.loads(capsys.readouterr().out)
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, *LOCAL, "--upgrade")
+    with ZipFile(local.parent / "allCountries.zip", "w") as archive:
+        archive.writestr("allCountries.txt", "1\tBroken\t\t\t42\t9\tP\tPPL\tIT\n")
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, *LOCAL, "--upgrade")
+    assert "Incomplete allCountries" in capsys.readouterr().err
+    _all_countries(local.parent)
+    rename = Path.rename
+
+    def fail_publish(path, target):
+        if target.name == EUROPE and path.name.startswith("tmp"):
+            msg = "Failed to publish"
+            raise OSError(msg)
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", fail_publish)
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, *LOCAL, "--upgrade")
+    assert "Failed to publish" in capsys.readouterr().err
+    assert run_cli(monkeypatch, "catalogue", "stats") == 0
+    assert json.loads(capsys.readouterr().out) == original
+    assert list(local.iterdir()) == [local / EUROPE]
