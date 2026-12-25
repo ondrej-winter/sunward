@@ -12,6 +12,7 @@ from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
 
 _ADMIN1 = 10
 _POPULATION = 14
+IFS_CUTOFF_KM = 9.0
 ARCHIVE_BOUNDS = (27, -32, 82, 60)
 EVIDENCE_COLUMNS = (*COLUMNS, "country_code", "feature_code", "cell_id", "distance_km", "status")
 

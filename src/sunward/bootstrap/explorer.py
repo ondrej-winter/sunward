@@ -17,9 +17,10 @@ from sunward.adapters.inbound.web.downloads import downloads_api
 from sunward.adapters.inbound.web.results import results_api
 from sunward.diagnostics import current
 from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.adapters.geonames import IFS_CUTOFF_KM
 from sunward.features.climate.domain import SANREMO, Location, Period, parse_date
 from sunward.features.climate.grid import IfsCell
-from sunward.features.explorer.adapters.catalogue import EUROPE
+from sunward.features.explorer.adapters.catalogue import DECEMBER_CUTOFF_KM, EUROPE
 from sunward.features.explorer.adapters.downloads import Downloads
 from sunward.features.explorer.adapters.gaps import Scope, preview
 from sunward.features.explorer.adapters.jobs import Jobs
@@ -81,7 +82,8 @@ def build_app(settings: Settings) -> FastAPI:
     root = settings.cache / EUROPE
     if settings.december_study or not root.exists():
         root = settings.cache / "discovery-europe-no-fr-es-december"
-    study = DecemberStudy(cache, root, settings.geonames, settings.vintage)
+    cutoff = DECEMBER_CUTOFF_KM if settings.december_study else IFS_CUTOFF_KM
+    study = DecemberStudy(cache, root, settings.geonames, settings.vintage, cutoff=cutoff)
     full = settings.geonames is not None or root.name == EUROPE
     exclusions = () if full and not settings.december_study else DEFAULT_EXCLUSIONS
     searches = Searches(study)

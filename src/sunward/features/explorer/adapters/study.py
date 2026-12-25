@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from sunward.diagnostics import current, elapsed_ms, failure_stage
 from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.climate.adapters.geonames import IFS_CUTOFF_KM
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import Location
 from sunward.features.climate.grid import IfsCell
@@ -35,11 +36,14 @@ if TYPE_CHECKING:
 class DecemberStudy:
     """Resolve the December catalogue and validated grid binding."""
 
-    def __init__(self, cache: ParquetCache, root: Path, geonames: Path | None, vintage: str) -> None:
+    def __init__(
+        self, cache: ParquetCache, root: Path, geonames: Path | None, vintage: str, *, cutoff: float = IFS_CUTOFF_KM
+    ) -> None:
         self.cache = cache
         self.root = root
         self.geonames = geonames
         self.vintage = vintage
+        self.cutoff = cutoff
         self.files = (
             (geonames / "cities500.zip", geonames / "countryInfo.txt")
             if geonames
@@ -74,7 +78,7 @@ class DecemberStudy:
         stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in (*self.files, *self.evidence_files))
         if self._catalogue is None or stamp != self._stamp:
             with failure_stage("catalogue"):
-                data = full(self.geonames, self.vintage) if self.geonames else evidence(self.root)
+                data = full(self.geonames, self.vintage, cutoff=self.cutoff) if self.geonames else evidence(self.root)
                 self.checks = checks(self.verification, data.towns)
             for i, town in enumerate(data.towns):
                 check = self.checks.get(town.id)

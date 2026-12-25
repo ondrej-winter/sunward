@@ -11,6 +11,7 @@ from sunward.bootstrap.explorer import Settings, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import IFS_MODEL
+from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.catalogue import EUROPE
 from sunward.features.explorer.adapters.europe import DATASET
 from sunward.features.explorer.domain.downloads import ENDPOINT
@@ -172,6 +173,7 @@ def test_explorer_opens_built_catalogue(local, monkeypatch) -> None:
                 assert data["excluded"] == []
                 assert (data["total"], data["cells"]) == (3, 2)
                 assert data["catalogue"]["restricted"] is False
+                assert data["catalogue"]["cutoff"] == pytest.approx(9.0)
                 assert data["catalogue"]["date"] == "2025-01-01"
 
         asyncio.run(verify())
@@ -195,6 +197,7 @@ def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None
             ) as client:
                 data = (await client.get("/api/results?reference=")).json()
                 assert data["excluded"] == ["ES", "FR"]
+                assert data["catalogue"]["cutoff"] == pytest.approx(25.0)
                 assert [row["country"] for row in data["rows"]] == ["IT"]
 
         asyncio.run(verify())
@@ -226,3 +229,40 @@ def test_download_requires_explicit_flag(local, monkeypatch, capsys) -> None:
     assert exc.value.code == USAGE_ERROR_EXIT_CODE
     assert "unrecognized arguments" in capsys.readouterr().err
     assert not ParquetCache(local, DATASET).directory.exists()
+
+
+def test_ifs_cutoff_includes_boundary_and_rejects_longer_matches(local, monkeypatch, capsys) -> None:
+    island_latitude = 28
+    monkeypatch.setattr(IfsCell, "distance_km", lambda _cell, lat, _lon: 9.001 if lat == island_latitude else 9.0)
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["max_distance_km"] == pytest.approx(9.0)
+    assert data["towns_by_country"] == {"FR": 1, "IT": 1}
+    assert data["unmatched_towns"]["over_distance_cutoff"] == 1
+    assert run_cli(monkeypatch, "prefetch", *MONTH) == 0
+    assert json.loads(capsys.readouterr().out)["cells"] == 1
+    assert not ParquetCache(local, DATASET).directory.exists()
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_existing_catalogue_upgrade_is_offline_and_checks_exports(local, monkeypatch, capsys, changed) -> None:
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    capsys.readouterr()
+    path = local / EUROPE / "scope.json"
+    old = json.loads(path.read_text())
+    old["max_distance_km"] = 25.0
+    path.write_text(json.dumps(old))
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, "prefetch", *MONTH)
+    assert "catalogue build" in capsys.readouterr().err
+    if changed:
+        monkeypatch.setattr(IfsCell, "distance_km", lambda _cell, _lat, _lon: 1.0)
+        with pytest.raises(SystemExit):
+            run_cli(monkeypatch, "catalogue", "build")
+        assert "differs from the saved snapshot" in capsys.readouterr().err
+        assert json.loads(path.read_text()) == old
+    else:
+        assert run_cli(monkeypatch, "catalogue", "build") == 0
+        assert json.loads(path.read_text()) == old | {"max_distance_km": 9.0}
+        assert run_cli(monkeypatch, "prefetch", *MONTH) == 0

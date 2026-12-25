@@ -11,7 +11,14 @@ from math import isfinite
 from pathlib import Path
 from statistics import median, quantiles
 
-from sunward.features.climate.adapters.geonames import ARCHIVE_BOUNDS, EVIDENCE_COLUMNS, digest, european_codes, matches
+from sunward.features.climate.adapters.geonames import (
+    ARCHIVE_BOUNDS,
+    EVIDENCE_COLUMNS,
+    IFS_CUTOFF_KM,
+    digest,
+    european_codes,
+    matches,
+)
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.domain import IFS_MODEL, MODEL
 from sunward.features.climate.grid import Era5Cell, IfsCell
@@ -71,13 +78,15 @@ def main() -> None:
     parser.add_argument(
         "--exclude-country", default=[], action="append", help="Country code to omit. Repeat as needed."
     )
-    parser.add_argument("--max-distance-km", type=float, default=25.0)
+    parser.add_argument("--max-distance-km", type=float, help="Defaults to 9 km for IFS and 25 km for ERA5.")
     parser.add_argument("--cells-csv", type=Path, help="Write candidate native centres to a new shortlist CSV.")
     parser.add_argument("--towns-csv", type=Path, help="Write in-bounds candidate towns with their GeoNames IDs.")
     parser.add_argument(
         "--evidence-csv", type=Path, help="Write matching evidence for every town in the selected countries."
     )
     args = parser.parse_args()
+    if args.max_distance_km is None:
+        args.max_distance_km = IFS_CUTOFF_KM if args.model == IFS_MODEL else 25.0
     if not isfinite(args.max_distance_km) or args.max_distance_km <= 0:
         parser.error("--max-distance-km must be finite and positive.")
     outputs = [path.resolve() for path in (args.cells_csv, args.towns_csv, args.evidence_csv) if path is not None]

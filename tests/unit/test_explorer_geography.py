@@ -44,7 +44,7 @@ def test_geography_filters_before_cells(local) -> None:
             assert (default["total"], default["cells"]) == (5, 4)
             assert default["excluded"] == []
             assert default["unmatched"] == {"outside_archive": 1}
-            cutoff = 25
+            cutoff = 9
             assert default["catalogue"]["cutoff"] == cutoff
             assert default["catalogue"]["grid"] == "ecmwf_ifs:o1280"
             both = (await client.get("/api/results?exclude=&name=shared")).json()
@@ -96,13 +96,13 @@ def test_unmatched_and_invalid_defaults(local) -> None:
 def test_cutoff_and_centre_bounds(local) -> None:
     assert local.geonames
     archive = local.geonames / "cities500.zip"
-    first = next(matches(archive, {"IT"}, 25, IFS_MODEL))
+    first = next(matches(archive, {"IT"}, 9, IFS_MODEL))
     assert first.distance is not None
     assert next(matches(archive, {"IT"}, first.distance, IFS_MODEL)).status == "matched"
     assert next(matches(archive, {"IT"}, first.distance / 2, IFS_MODEL)).status == "over_distance_cutoff"
     with ZipFile(archive, "w") as data:
         data.writestr("cities500.txt", "7\tLimit\t\t\t81.99999\t59.99999\tP\tPPL\tRU\n")
-    assert next(matches(archive, {"RU"}, 25, IFS_MODEL)).status == "cell_outside_archive"
+    assert next(matches(archive, {"RU"}, 9, IFS_MODEL)).status == "cell_outside_archive"
 
 
 @pytest.mark.parametrize("bad", ["zip", "countries", "missing", "town", "duplicate", "coordinate"])

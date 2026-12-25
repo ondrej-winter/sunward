@@ -9,7 +9,14 @@ from functools import cached_property
 from math import isfinite
 from typing import TYPE_CHECKING
 
-from sunward.features.climate.adapters.geonames import ARCHIVE_BOUNDS, EVIDENCE_COLUMNS, digest, european_codes, matches
+from sunward.features.climate.adapters.geonames import (
+    ARCHIVE_BOUNDS,
+    EVIDENCE_COLUMNS,
+    IFS_CUTOFF_KM,
+    digest,
+    european_codes,
+    matches,
+)
 from sunward.features.climate.domain import IFS_MODEL, Location
 from sunward.features.climate.grid import IFS_GRID, IfsCell
 from sunward.features.explorer.domain import Town
@@ -18,7 +25,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 EUROPE = "catalogue-europe"
-CUTOFF = 25.0
+DECEMBER_CUTOFF_KM = 25.0
 COUNTRY_HASH = "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
 STUDY_HASH = "6083a3621e21cfbfaddcae58afdbca580d363a2e87aee452c83438c815a988aa"
 
@@ -48,7 +55,7 @@ class Catalogue:
         return sorted({town.country for town in self.towns})
 
 
-def full(directory: Path, vintage: str) -> Catalogue:
+def full(directory: Path, vintage: str, *, cutoff: float = IFS_CUTOFF_KM) -> Catalogue:
     """Match populated places including temporarily excluded countries."""
     cities = directory / "cities500.zip"
     info = directory / "countryInfo.txt"
@@ -66,21 +73,21 @@ def full(directory: Path, vintage: str) -> Catalogue:
             m.distance,
             m.status,
         )
-        for m in matches(cities, european_codes(info), CUTOFF, IFS_MODEL)
+        for m in matches(cities, european_codes(info), cutoff, IFS_MODEL)
     ]
     metadata = {
         "cities": fingerprint,
         "countries": country_hash,
         "date": "2026-12-16" if fingerprint == STUDY_HASH and country_hash == COUNTRY_HASH else vintage,
         "bounds": ARCHIVE_BOUNDS,
-        "cutoff": CUTOFF,
+        "cutoff": cutoff,
         "grid": IFS_GRID,
         "restricted": False,
     }
     return Catalogue(towns, metadata)
 
 
-def manifest(root: Path) -> dict[str, object]:
+def manifest(root: Path, *, for_build: bool = False) -> dict[str, object]:
     """Check the compiled catalogue before using it for offline work or downloads."""
     if not (root / "scope.json").is_file():
         msg = "Missing European catalogue. Run sunward catalogue build with the same --cache-dir."
@@ -91,7 +98,6 @@ def manifest(root: Path) -> dict[str, object]:
         "grid": IFS_GRID,
         "model": IFS_MODEL,
         "archive_bounds": list(ARCHIVE_BOUNDS),
-        "max_distance_km": CUTOFF,
     }
     if (
         not isinstance(data, dict)
@@ -101,12 +107,20 @@ def manifest(root: Path) -> dict[str, object]:
     ):
         msg = "Invalid European catalogue or modified exports. Restore it or build in a new --cache-dir."
         raise ValueError(msg)
+    if data.get("max_distance_km") == DECEMBER_CUTOFF_KM:
+        if not for_build:
+            msg = "Run sunward catalogue build to update this European catalogue to the 9 km IFS cutoff."
+            raise ValueError(msg)
+    elif data.get("max_distance_km") != IFS_CUTOFF_KM:
+        msg = "Unsupported European catalogue distance cutoff."
+        raise ValueError(msg)
     return data
 
 
 def evidence(root: Path) -> Catalogue:
     """Load a compiled European catalogue or the original restricted December export."""
     europe = root.name == EUROPE
+    cutoff = IFS_CUTOFF_KM if europe else DECEMBER_CUTOFF_KM
     scope = root / "scope.json"
     hashes = manifest(root) if europe else json.loads(scope.read_text()) if scope.exists() else {}
     try:
@@ -116,11 +130,11 @@ def evidence(root: Path) -> Catalogue:
             if not set(EVIDENCE_COLUMNS) <= set(names) or len(names) != len(set(names)):
                 msg = "Missing or duplicate town evidence columns."
                 raise ValueError(msg)
-            towns = [_town(row) for row in reader]
+            towns = [_town(row, cutoff) for row in reader]
     except csv.Error as exc:
         msg = "Invalid town evidence CSV."
         raise ValueError(msg) from exc
-    expected = {"model": IFS_MODEL, "archive_bounds": list(ARCHIVE_BOUNDS), "max_distance_km": CUTOFF}
+    expected = {"model": IFS_MODEL, "archive_bounds": list(ARCHIVE_BOUNDS), "max_distance_km": cutoff}
     if not isinstance(hashes, dict) or any(hashes.get(k, v) != v for k, v in expected.items()):
         msg = "The catalogue scope is incompatible with the December study."
         raise ValueError(msg)
@@ -132,14 +146,14 @@ def evidence(root: Path) -> Catalogue:
             "countries": hashes.get("country_info_sha256"),
             "date": "2026-12-16" if pinned else hashes.get("date", "unspecified"),
             "bounds": ARCHIVE_BOUNDS,
-            "cutoff": CUTOFF,
+            "cutoff": cutoff,
             "grid": IFS_GRID,
             "restricted": not europe,
         },
     )
 
 
-def _town(row: dict[str, str]) -> Town:
+def _town(row: dict[str, str], cutoff: float) -> Town:
     if None in row or any(row[key] is None for key in EVIDENCE_COLUMNS):
         msg = "Incomplete town evidence row."
         raise ValueError(msg)
@@ -157,7 +171,7 @@ def _town(row: dict[str, str]) -> Town:
     if town.status == "matched" and (
         town.cell != IfsCell.nearest(town.latitude, town.longitude).cell_id
         or town.distance is None
-        or town.distance > CUTOFF
+        or town.distance > cutoff
     ):
         msg = f"Inconsistent cell assignment for town {town.id!r}."
         raise ValueError(msg)

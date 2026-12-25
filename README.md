@@ -47,7 +47,7 @@ local snapshot date. Online builds record the UTC retrieval date.
 Sunward includes populated places in countries classified by GeoNames
 as European, including France and Spain. Several settlements may share
 an administrative municipality. Weather coverage uses native
-ECMWF IFS centres within 25 km and inside the regional archive bounds.
+ECMWF IFS centres within 9 km and inside the regional archive bounds.
 Several towns can share a cell. The catalogue keeps unsupported places
 with their reasons so you can inspect the gaps.
 
@@ -61,7 +61,10 @@ The build saves the inputs and four files under
 | `cells.csv` | One row per matched grid cell, ready for `compare`, `compare-history` or `import-grid` |
 | `scope.json` | Snapshot date, source hashes, matching rules, export checksums and counts |
 
-Repeated builds reuse the checked snapshot. To use different inputs,
+Repeated builds reuse the checked snapshot. For a European catalogue
+built with the former 25 km cutoff, rerun `uv run sunward catalogue build`.
+Sunward rebuilds from the saved inputs offline and updates the cutoff
+only if all three CSV exports remain identical. To use different inputs,
 build in a new `--cache-dir` and use the same directory for stats,
 prefetch and explore. Keep the exports intact when making a shortlist.
 
@@ -348,7 +351,7 @@ the corresponding towns CSV for the shortlist.
 ```sh
 uv run python scripts/probe_geonames_cells.py \
   .tmp/geonames/cities500.zip .tmp/geonames/countryInfo.txt --model ecmwf_ifs \
-  --exclude-country FR --exclude-country ES \
+  --exclude-country FR --exclude-country ES --max-distance-km 25 \
   --cells-csv .tmp/ifs-candidate-cells.csv --towns-csv .tmp/ifs-candidate-towns.csv
 ```
 
@@ -367,7 +370,7 @@ towns that share a cell.
 ```sh
 awk -F, 'NR == 1 || $1 == "sanremo" || $1 == "genoa"' examples/pilot.csv > .tmp/pilot-ifs-towns.csv
 uv run sunward shortlist-towns .tmp/pilot-ifs-towns.csv .tmp/pilot-ifs-ranks.csv \
-  --end-year 2025 --window-years 1 --period 12 --max-rank 2 --max-distance-km 25 \
+  --end-year 2025 --window-years 1 --period 12 --max-rank 2 --max-distance-km 9 \
   --csv .tmp/ranked-towns.csv --evidence .tmp/town-matches.csv
 ```
 
