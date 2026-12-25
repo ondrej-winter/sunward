@@ -31,14 +31,17 @@ uv run sunward --version
 
 ## Run the local explorer
 
-Complete [local setup](#local-setup) and build the browser app once.
-Use Node and npm for the build (tested with Node 26 and npm 11). Rebuild
-after changing the UI. Run the following from the repository root.
+Complete [local setup](#local-setup) and install Node and npm (tested with
+Node 26 and npm 11). From the repository root, run
 
 ```sh
-(cd web && npm ci && npm run build)
-uv run sunward explore
+make web
 ```
+
+The target installs web dependencies on the first run and whenever
+`package.json` or `package-lock.json` changes. It rebuilds the UI and starts
+`uv run sunward explore` each time. Pass options with
+`make web WEB_ARGS="--no-browser --port 8766"`.
 
 The Python process opens the default browser at `http://127.0.0.1:8765`.
 Open the printed URL yourself if needed. No separate Node or database

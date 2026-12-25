@@ -1,7 +1,8 @@
-.PHONY: help format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
+.PHONY: help web format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
 
 help:
 	@echo "Available targets:"
+	@echo "  make web           Build and launch the local explorer (WEB_ARGS for options)"
 	@echo "  make format        Format Python code with Ruff"
 	@echo "  make lint          Run Ruff lint checks with safe fixes"
 	@echo "  make type          Run ty type checking"
@@ -12,6 +13,14 @@ help:
 	@echo "  make deps-tree     Show the full dependency tree"
 	@echo "  make deps-outdated Show outdated top-level dependencies"
 	@echo "  make deps-audit    Audit dependencies for known vulnerabilities"
+
+web: web/node_modules/.sunward-install
+	npm --prefix web run build
+	uv run sunward explore $(WEB_ARGS)
+
+web/node_modules/.sunward-install: web/package.json web/package-lock.json
+	npm --prefix web ci --no-audit --no-fund
+	touch $@
 
 format:
 	uv run ruff format .
