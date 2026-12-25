@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import date
 from threading import Event, Lock
@@ -356,3 +357,101 @@ def test_journal_rejects_repeated_cell_days_even_when_totals_balance(tmp_path) -
     journal.plan.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="overlap"):
         Journal(cache.directory).load()
+
+
+@pytest.mark.parametrize("stop", ["pause", "error", "partial"])
+def test_concurrent_stop_drains_inflight_and_resumes_only_missing(tmp_path, monkeypatch, stop) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    third = Period(date(2025, 3, 1), date(2025, 3, 2))
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND, third))
+    jobs = Jobs(cache, Lock(), concurrency=2)
+    calls = []
+    release = asyncio.Event()
+
+    async def handler(request):
+        calls.append(request.url.params["start_date"])
+        payload = response(request)
+        if len(calls) == 1:
+            async with asyncio.timeout(3):
+                await release.wait()
+            assert jobs.status()["active"] == FIRST.days + SECOND.days
+        elif len(calls) == jobs.concurrency:
+            release.set()
+            if stop == "pause":
+                jobs.pause()
+            elif stop == "error":
+                return httpx.Response(403)
+            else:
+                assert isinstance(payload["daily"], dict)
+                payload["daily"]["precipitation_sum"] = [0.0, None]
+        return httpx.Response(200, json=payload)
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    jobs.start(preview(cache, scope))
+    assert jobs.wait(5)
+    assert calls == ["2025-01-01", "2025-02-01"]
+    status = jobs.status()
+    failed = {"pause": 0, "error": 2, "partial": 1}[stop]
+    assert status["state"] == ("paused" if stop == "pause" else "failed")
+    assert (status["active"], status["queued"], status["failed"]) == (0, third.days, failed)
+    assert preview(cache, scope).missing == status["remaining"] == third.days + failed
+    resumed = Jobs(cache, Lock(), concurrency=1)
+    resumed.resume()
+    assert resumed.wait(5)
+    assert resumed.status()["state"] == "complete"
+    retry = {"pause": [], "error": ["2025-02-01"], "partial": ["2025-02-02"]}[stop]
+    assert calls[2:] == [*retry, "2025-03-01"]
+    assert preview(cache, scope).missing == 0
+
+
+def test_overlapping_retries_count_each_attempt_once(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    calls = []
+
+    async def handler(request):
+        start = request.url.params["start_date"]
+        calls.append(start)
+        if calls.count(start) == 1:
+            return httpx.Response(429)
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    jobs = Jobs(cache, Lock(), concurrency=2)
+    jobs.start(preview(cache, scope))
+    assert jobs.wait(5)
+    status = jobs.status()
+    assert (status["state"], status["attempts"], status["retries"]) == ("complete", 4, 2)
+    assert calls[:2] == ["2025-01-01", "2025-02-01"]
+
+
+def test_writer_failure_cancels_pending_requests_before_unlock(tmp_path, monkeypatch) -> None:
+    cache = ParquetCache(tmp_path, "test")
+    monkeypatch.setattr("sunward.features.explorer.adapters.gaps.GRID_TILE_CELLS", 1)
+    scope = Scope(cache.dataset, (CELL.cell_id, IfsCell(656, 58).cell_id), (FIRST,))
+    started, cancelled = asyncio.Event(), Event()
+
+    async def handler(request):
+        async with asyncio.timeout(3):
+            if not started.is_set() and float(request.url.params["longitude"]) == CELL.centre[1]:
+                await started.wait()
+                return httpx.Response(200, json=response(request))
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+    def fail(*_args: object) -> None:
+        raise OSError
+
+    mock_http(monkeypatch, httpx.MockTransport(handler))
+    monkeypatch.setattr(cache, "save", fail)
+    jobs = Jobs(cache, Lock(), concurrency=2)
+    jobs.start(preview(cache, scope))
+    assert jobs.wait(5)
+    assert cancelled.is_set()
+    assert jobs.status()["state"] == "failed"
+    with cache.lock_import():
+        assert preview(cache, scope).cached == 0

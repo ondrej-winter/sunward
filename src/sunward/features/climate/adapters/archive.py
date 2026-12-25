@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from math import isfinite
@@ -18,7 +19,7 @@ from sunward.features.climate.domain import IFS_MODEL, MODEL, UNITS, ArchiveResu
 from sunward.features.climate.grid import grid_cell_type
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator
     from datetime import date
 
     from sunward.features.climate.domain import Location, Period
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
 
 _EXTREMA = ("temperature_2m_min", "temperature_2m_max")
 _HOURS_PER_DAY = 24
+RETRY_DELAYS = (0.25, 0.5)
 
 
 def endpoint_url() -> httpx.URL:
@@ -66,18 +68,33 @@ def fetch_grid_tile(
     client: httpx.Client, endpoint: httpx.URL, locations: tuple[Location, ...], period: Period, *, model: str = MODEL
 ) -> dict[tuple[float, float], ArchiveResult]:
     """Fetch native centres and verify the complete set of returned cell identities."""
-    payload, status = _request(
-        client,
-        endpoint,
-        period,
-        {
-            "latitude": ",".join(str(location.latitude) for location in locations),
-            "longitude": ",".join(str(location.longitude) for location in locations),
-            "elevation": ",".join(["nan"] * len(locations)),
-            "cell_selection": "nearest",
-        },
-        model=model,
-    )
+    payload, status = _request(client, endpoint, period, _grid_selection(locations), model=model)
+    return _decode_tile(payload, status, locations, period, model)
+
+
+async def fetch_grid_tile_async(
+    client: httpx.AsyncClient, endpoint: httpx.URL, locations: tuple[Location, ...], period: Period, *, model: str
+) -> dict[tuple[float, float], ArchiveResult]:
+    """Fetch one tile with the same request and validation as the synchronous importer."""
+    params = _parameters(period, _grid_selection(locations), model)
+    with _attempt():
+        response = await client.get(endpoint, params=params)
+    payload, status = _response(response)
+    return _decode_tile(payload, status, locations, period, model)
+
+
+def _grid_selection(locations: tuple[Location, ...]) -> dict[str, str]:
+    return {
+        "latitude": ",".join(str(location.latitude) for location in locations),
+        "longitude": ",".join(str(location.longitude) for location in locations),
+        "elevation": ",".join(["nan"] * len(locations)),
+        "cell_selection": "nearest",
+    }
+
+
+def _decode_tile(
+    payload: object, status: int, locations: tuple[Location, ...], period: Period, model: str
+) -> dict[tuple[float, float], ArchiveResult]:
     if isinstance(payload, dict) and (len(locations) == 1 or payload.get("error") is True):
         payload = [payload]
     if not isinstance(payload, list):
@@ -107,25 +124,34 @@ def _json_float(token: str) -> float | str:
 def _request(
     client: httpx.Client, endpoint: httpx.URL, period: Period, selection: dict[str, str], *, model: str = MODEL
 ) -> tuple[object, int]:
+    params = _parameters(period, selection, model)
+    with _attempt():
+        response = client.get(endpoint, params=params)
+    return _response(response)
+
+
+def _parameters(period: Period, selection: dict[str, str], model: str) -> dict[str, str]:
     weather = {"daily": ",".join(UNITS)}
     if model == IFS_MODEL:
         weather = {"daily": ",".join(field for field in UNITS if field not in _EXTREMA), "hourly": "temperature_2m"}
+    return {
+        **selection,
+        "models": model,
+        "timezone": "UTC",
+        "start_date": period.start.isoformat(),
+        "end_date": period.end.isoformat(),
+        **weather,
+    }
+
+
+@contextmanager
+def _attempt() -> Generator[None]:
     event = current()
     started = perf_counter()
     if event:
         event.attempts += 1
     try:
-        response = client.get(
-            endpoint,
-            params={
-                **selection,
-                "models": model,
-                "timezone": "UTC",
-                "start_date": period.start.isoformat(),
-                "end_date": period.end.isoformat(),
-                **weather,
-            },
-        )
+        yield
     except httpx.RequestError as exc:
         if event:
             if isinstance(exc, httpx.TimeoutException):
@@ -136,6 +162,10 @@ def _request(
     finally:
         if event:
             event.archive_ms += (perf_counter() - started) * 1000
+
+
+def _response(response: httpx.Response) -> tuple[object, int]:
+    event = current()
     if not response.is_success:
         if event:
             event.http_errors += 1
@@ -295,7 +325,7 @@ def fetch_grid_tile_with_retries(
 
 
 def _retry_transient[T](fetch: Callable[[], T]) -> T:
-    for delay in (0.25, 0.5):
+    for delay in RETRY_DELAYS:
         try:
             return fetch()
         except ArchiveError as exc:

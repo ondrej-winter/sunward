@@ -1,6 +1,7 @@
 import csv
 import json
 import re
+from functools import partial
 from importlib import import_module
 
 import duckdb
@@ -37,6 +38,9 @@ def mock_http(monkeypatch: pytest.MonkeyPatch, handler: httpx.MockTransport) -> 
         return client(transport=handler)
 
     monkeypatch.setattr(import_module("httpx"), "Client", fake_client)
+    monkeypatch.setattr(
+        "sunward.features.explorer.adapters.jobs.AsyncClient", partial(httpx.AsyncClient, transport=handler)
+    )
     monkeypatch.setenv("OPEN_METEO_BASE_URL", "https://archive.example")
 
 

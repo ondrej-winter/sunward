@@ -16,7 +16,7 @@ from sunward.features.climate.domain import IFS_START, parse_date
 from sunward.features.explorer.adapters.catalogue import EUROPE, evidence_rows, manifest
 from sunward.features.explorer.adapters.europe import DATASET, build
 from sunward.features.explorer.adapters.gaps import preview
-from sunward.features.explorer.adapters.jobs import Jobs
+from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs
 from sunward.features.explorer.domain.calendar import last_day
 from sunward.features.explorer.domain.downloads import Scope
 
@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 
     from sunward.features.climate.domain import Period
     from sunward.features.explorer.domain.downloads import Plan
+
+_DEFAULT_CONCURRENCY = 8
 
 
 def _cache(parser: argparse.ArgumentParser) -> None:
@@ -75,6 +77,14 @@ def prefetch_arguments(parser: argparse.ArgumentParser, period: Callable[[argpar
     _cache(parser)
     parser.add_argument("--dataset", default=DATASET, help="Weather dataset (default ifs-europe).")
     parser.add_argument(
+        "--concurrency",
+        type=int,
+        choices=range(1, MAX_CONCURRENCY + 1),
+        metavar="N",
+        default=_DEFAULT_CONCURRENCY,
+        help=f"Maximum simultaneous weather requests (1-{MAX_CONCURRENCY}, default %(default)s).",
+    )
+    parser.add_argument(
         "--country", action="append", default=[], type=str.upper, help="Repeat a country code to narrow Europe."
     )
     mode = parser.add_mutually_exclusive_group()
@@ -121,18 +131,22 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
         end=str(period.end),
         countries=sorted(countries or selected),
         catalogue_date=metadata["date"],
+        concurrency=args.concurrency,
         towns=towns,
         state="preview" if plan.missing else "complete",
     )
     if args.start_download and plan.missing:
-        summary.update(_download(cache, plan))
+        summary.update(_download(cache, plan, args.concurrency))
     sys.stdout.write(json.dumps(summary, indent=2) + "\n")
     return int(summary["state"] not in {"preview", "complete"})
 
 
-def _download(cache: ParquetCache, plan: Plan) -> dict[str, object]:
-    jobs = Jobs(cache, Lock())
-    sys.stderr.write(f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests.\n")
+def _download(cache: ParquetCache, plan: Plan, concurrency: int) -> dict[str, object]:
+    jobs = Jobs(cache, Lock(), concurrency=concurrency)
+    sys.stderr.write(
+        f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests "
+        f"with up to {concurrency} in flight.\n"
+    )
     jobs.start_or_resume(plan)
     try:
         while not jobs.wait(5):

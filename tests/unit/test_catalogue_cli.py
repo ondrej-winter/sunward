@@ -1,6 +1,7 @@
 import asyncio
 import csv
 import json
+from datetime import timedelta
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -58,7 +59,7 @@ def test_reusable_all_europe_snapshot(local, monkeypatch, capsys) -> None:
     assert run_cli(monkeypatch, "prefetch", "--start", "2024-01-01", "--end", "2025-12-31") == 0
     data = json.loads(capsys.readouterr().out)
     assert (data["towns"], data["cells"], data["missing"], data["requests"]) == (3, 2, 1462, 2)
-    assert data["state"] == "preview"
+    assert (data["state"], data["concurrency"]) == ("preview", 8)
     assert not ParquetCache(local, DATASET).directory.exists()
     assert run_cli(monkeypatch, "prefetch", "--country", "fr", "--country", "IT", *MONTH, "--dry-run") == 0
     data = json.loads(capsys.readouterr().out)
@@ -135,7 +136,15 @@ def test_reject_invalid_scope_before_weather(local, monkeypatch, capsys) -> None
         run_cli(monkeypatch, "prefetch", *MONTH)
     assert "catalogue build" in capsys.readouterr().err
     assert run_cli(monkeypatch, *LOCAL) == 0
-    for flags in [("--year", "2016"), ("--year", "9999"), (*MONTH, "--country", "xx"), (*MONTH, "--country", "RU")]:
+    for flags in [
+        (*MONTH, "--concurrency", "0"),
+        (*MONTH, "--concurrency", "33"),
+        (*MONTH, "--concurrency", "1.5"),
+        ("--year", "2016"),
+        ("--year", "9999"),
+        (*MONTH, "--country", "xx"),
+        (*MONTH, "--country", "RU"),
+    ]:
         with pytest.raises(SystemExit):
             run_cli(monkeypatch, "prefetch", *flags, "--start-download")
     cache = ParquetCache(local, DATASET)
@@ -392,3 +401,36 @@ def test_failed_upgrade_leaves_original_intact(local, monkeypatch, capsys) -> No
     assert run_cli(monkeypatch, "catalogue", "stats") == 0
     assert json.loads(capsys.readouterr().out) == original
     assert list(local.iterdir()) == [local / EUROPE]
+
+
+@pytest.mark.parametrize(("flags", "limit"), [((), 8), (("--concurrency", "2"), 2), (("--concurrency", "1"), 1)])
+def test_cli_bounds_concurrent_requests_and_merges_periods(local, monkeypatch, capsys, flags, limit) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    capsys.readouterr()
+    monkeypatch.setattr("sunward.features.explorer.adapters.gaps._TILE_LENGTH", timedelta(days=3))
+    full = asyncio.Event()
+    active = peak = 0
+    finished = []
+
+    async def serve(request):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        if active == limit:
+            full.set()
+        async with asyncio.timeout(3):
+            await full.wait()
+        finished.append(request.url.params["start_date"])
+        active -= 1
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    command = ("prefetch", *MONTH, "--country", "IT", "--start-download", *flags)
+    assert run_cli(monkeypatch, *command) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert peak == result["concurrency"] == limit
+    assert (result["written"], result["attempts"], result["retries"]) == (31, 11, 0)
+    assert finished[0] == f"2025-12-{1 + (limit - 1) * 3:02d}"
+    assert run_cli(monkeypatch, *command) == 0
+    assert json.loads(capsys.readouterr().out)["cached"] == result["written"]
+    assert len(ParquetCache(local, DATASET).files()) == 1

@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections import deque
 from dataclasses import asdict, replace
-from itertools import batched, groupby
 from threading import Event, Lock, Thread
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import duckdb
 import httpx
+from httpx import AsyncClient
 
 from sunward import diagnostics
-from sunward.features.climate.adapters.archive import fetch_grid_tile_with_retries
+from sunward.features.climate.adapters.archive import RETRY_DELAYS, fetch_grid_tile_async
 from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
 from sunward.features.explorer.adapters.gaps import point, preview
@@ -21,6 +23,11 @@ from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION, Batch
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
+
+
+MAX_CONCURRENCY = 32
+_PERIODS_PER_WRITE = 9
+type Tile = dict[tuple[float, float], ArchiveResult]
 
 
 _FAILURES = {
@@ -52,7 +59,11 @@ def _record(event: diagnostics.Event, progress: Progress) -> None:
 class Jobs:
     """Cooperate with the CLI writer lock and publish only validated native cells."""
 
-    def __init__(self, cache: ParquetCache, publication: Lock) -> None:
+    def __init__(self, cache: ParquetCache, publication: Lock, *, concurrency: int = 1) -> None:
+        if not 1 <= concurrency <= MAX_CONCURRENCY:
+            msg = f"Concurrency must be between 1 and {MAX_CONCURRENCY}."
+            raise ValueError(msg)
+        self.concurrency = concurrency
         self.cache = cache
         self.publication = publication
         self._lock = Lock()
@@ -150,7 +161,7 @@ class Jobs:
             self.start(plan)
 
     def pause(self) -> None:
-        """Request a pause after the current request and any pending publication."""
+        """Request a pause after outstanding requests and pending publications."""
         self._pause.set()
 
     def start(self, plan: Plan) -> None:
@@ -226,7 +237,7 @@ class Jobs:
                     self._stage = "binding"
                     self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
                     self._stage = "transfer"
-                    self._transfer(current)
+                    asyncio.run(self._transfer(current))
                 phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
                 finished = replace(self._progress, state=phase, active=0)
                 self._stage = "checkpoint"
@@ -239,76 +250,88 @@ class Jobs:
             )
         return finished
 
-    def _transfer(self, plan: Plan) -> None:
-        with httpx.Client(timeout=60, follow_redirects=False) as client:
-            client.event_hooks["request"].append(self._record_attempt)
-            ordered = sorted(plan.batches, key=lambda b: b.cells)
-            for _, items in groupby(ordered, key=lambda b: b.cells):
-                for group in batched(items, 9, strict=False):
-                    if self._pause.is_set() or self._progress.failed:
-                        return
-                    self._group(client, group)
+    async def _transfer(self, plan: Plan) -> None:
+        # Keep a bounded window even when the first response or the disk is slow.
+        # Consume in cell order to merge successive years into a single cache write.
+        batches = iter(sorted(plan.batches, key=lambda b: b.cells))
+        window: deque[tuple[Batch, asyncio.Task[Tile]]] = deque()
+        async with AsyncClient(timeout=60, follow_redirects=False) as client:
 
-    def _group(self, client: httpx.Client, group: tuple[Batch, ...]) -> None:
-        # Keep requests contiguous and independently pauseable. Publish up to nine
-        # complete periods together to avoid rewriting the same cell after each year.
-        locations = tuple(point(key) for key in group[0].cells)
-        pending: dict[Location, ArchiveResult] = {}
-        periods: list[Period] = []
-        message = ""
-        for batch in group:
-            previous = self._progress
-            self._progress = replace(
-                previous, state="active", active=previous.active + batch.days, queued=previous.queued - batch.days
-            )
+            def fill() -> None:
+                while len(window) < self.concurrency and not self._pause.is_set() and not self._progress.message:
+                    batch = next(batches, None)
+                    if batch is None:
+                        return
+                    old = self._progress
+                    self._progress = replace(
+                        old, state="active", active=old.active + batch.days, queued=old.queued - batch.days
+                    )
+                    window.append((batch, asyncio.create_task(self._fetch(client, batch))))
+
             try:
-                received = fetch_grid_tile_with_retries(
+                fill()
+                while window:
+                    cells = window[0][0].cells
+                    pending: dict[Location, ArchiveResult] = {}
+                    periods: list[Period] = []
+                    days = 0
+                    while window and window[0][0].cells == cells and len(periods) < _PERIODS_PER_WRITE:
+                        batch, task = window.popleft()
+                        received = await task
+                        days += batch.days
+                        if received:
+                            periods.append(batch.period)
+                            _merge(pending, batch, received)
+                        fill()
+                    await self._commit(pending, tuple(periods), days)
+            finally:
+                for _, task in window:
+                    task.cancel()
+                await asyncio.gather(*(task for _, task in window), return_exceptions=True)
+
+    async def _fetch(self, client: AsyncClient, batch: Batch) -> Tile:
+        locations = tuple(point(key) for key in batch.cells)
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            if attempt:
+                await asyncio.sleep(RETRY_DELAYS[attempt - 1])
+                if self._pause.is_set() or self._progress.message:
+                    return {}
+                if event := diagnostics.current():
+                    event.retries += 1
+            old = self._progress
+            self._progress = replace(old, attempts=old.attempts + 1, retries=old.retries + int(attempt > 0))
+            try:
+                result = await fetch_grid_tile_async(
                     client, httpx.URL(ENDPOINT), locations, batch.period, model=IFS_MODEL
                 )
             except ArchiveError as exc:
+                if exc.retryable and attempt < len(RETRY_DELAYS):
+                    continue
                 if event := diagnostics.current():
                     event.cause = "timeout" if isinstance(exc.__cause__, httpx.TimeoutException) else "archive"
-                message = _archive_message(exc)
-                break
-            finally:
-                retries = max(0, self._progress.attempts - previous.attempts - 1)
-                if retries:
-                    self._progress = replace(self._progress, retries=previous.retries + retries)
-            periods.append(batch.period)
-            if any(r.status != "complete" for r in received.values()):
+                self._progress = replace(self._progress, message=_archive_message(exc))
+                return {}
+            if any(r.status != "complete" for r in result.values()):
                 if event := diagnostics.current():
                     event.cause = "incomplete_response"
-                message = "Some weather fields are missing."
-            for location in locations:
-                result = received[location.latitude, location.longitude]
-                if location in pending:
-                    old = pending[location]
-                    result = replace(
-                        result,
-                        rows=old.rows | result.rows,
-                        expected=old.expected + result.expected,
-                        units=result.units | old.units,
-                    )
-                pending[location] = result
-            if self._pause.is_set() or message:
-                break
+                self._progress = replace(self._progress, message="Some weather fields are missing.")
+            return result
+        return {}
+
+    async def _commit(self, pending: dict[Location, ArchiveResult], periods: tuple[Period, ...], days: int) -> None:
         self._stage = "publish"
-        written = self._publish(pending, tuple(periods))
+        written = await asyncio.to_thread(self._publish, pending, periods) if pending else 0
         old = self._progress
         self._progress = replace(
             old,
-            active=0,
+            active=old.active - days,
             written=old.written + written,
             remaining=old.remaining - written,
-            failed=old.active - written,
-            message=message,
+            failed=old.failed + days - written,
         )
         self._stage = "checkpoint"
-        self.journal.save(self._progress)
+        await asyncio.to_thread(self.journal.save, self._progress)
         self._stage = "transfer"
-
-    def _record_attempt(self, _request: httpx.Request) -> None:
-        self._progress = replace(self._progress, attempts=self._progress.attempts + 1)
 
     def _publish(self, received: dict[Location, ArchiveResult], periods: tuple[Period, ...]) -> int:
         with diagnostics.publication_lock(self.publication):
@@ -319,3 +342,21 @@ class Jobs:
                 self.cache, Scope(self.cache.dataset, tuple(p.location_id for p in received), periods)
             ).cached
         return sum(len(result.rows) for result in received.values())
+
+
+def _merge(pending: dict[Location, ArchiveResult], batch: Batch, received: Tile) -> None:
+    for key in batch.cells:
+        location = point(key)
+        result = received[location.latitude, location.longitude]
+        if location in pending:
+            old = pending[location]
+            result = replace(
+                result,
+                rows=old.rows | result.rows,
+                missing_dates=old.missing_dates + result.missing_dates,
+                issues=old.issues + result.issues,
+                returned_dates=old.returned_dates + result.returned_dates,
+                expected=old.expected + result.expected,
+                units=result.units | old.units,
+            )
+        pending[location] = result

@@ -109,23 +109,31 @@ Choose `--month YYYY-MM`, `--year YYYY` or an inclusive UTC date range.
 The earliest date is 2017-01-01. The latest is yesterday UTC and archive
 availability may lag. JSON reports cached and missing cell-days and the
 request count before retries. Estimated bytes and seconds are ranges, or
-`null` if any batch exceeds 31 days.
+`null` if any batch exceeds 31 days. The seconds estimate assumes serial
+requests. Actual elapsed time depends on concurrency, Tuks and disk speed.
 
 Only `--start-download` requests weather. For example, after checking the
 first preview, download that Italian month with
 
 ```sh
-uv run sunward prefetch --month 2025-12 --country IT --start-download
+uv run sunward prefetch --month 2025-12 --country IT --concurrency 8 --start-download
 ```
 
 This uses the [explorer's Tuks endpoint and revision](#map-and-weather-access)
 and defaults to dataset `ifs-europe`. Each request covers up to 20 cells and
-366 days. Progress goes to stderr. The final JSON adds the download state
+366 days. The CLI allows up to eight simultaneous HTTP requests by default.
+Set `--concurrency N` from 1 to 32 to adjust the limit. Use 1 for sequential
+requests. A single writer publishes validated results and checkpoints.
+The explorer keeps its existing limit of one request at a time.
+
+Progress goes to stderr. The final JSON adds the download state
 and remaining cell-days to the original estimate. Exit code 0 means a
 successful preview or complete coverage, 1 means an incomplete transfer,
 and 2 indicates a command or input error.
 
-Use Control-C to request a pause. Repeat the same command to resume.
+Use Control-C to stop scheduling new requests. Wait for in-flight requests
+and cache writes to finish, then repeat the command to resume. You can
+change `--concurrency` when resuming the same selection.
 The CLI and explorer share a download checkpoint and writer lock per
 dataset. Finish a paused selection or forget it in the explorer before
 starting a different one. Published observations survive interruptions.
