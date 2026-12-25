@@ -3,6 +3,7 @@ import csv
 import json
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 import httpx
@@ -434,3 +435,30 @@ def test_cli_bounds_concurrent_requests_and_merges_periods(local, monkeypatch, c
     assert run_cli(monkeypatch, *command) == 0
     assert json.loads(capsys.readouterr().out)["cached"] == result["written"]
     assert len(ParquetCache(local, DATASET).files()) == 1
+
+
+def test_prefetch_eta_tracks_recent_saved_days_after_resume(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    capsys.readouterr()
+    jobs = Mock()
+    monkeypatch.setattr("sunward.adapters.inbound.cli.discovery.Jobs", Mock(return_value=jobs))
+    # Prior attempts are cumulative. The current run saves ten days, stalls, then resumes.
+    samples = [31, *([21] * 13), 20, 0]
+    ticks = [0, 5, 10, *range(15, 71, 5), 75, 80]
+    monkeypatch.setattr("sunward.adapters.inbound.cli.discovery.monotonic", Mock(side_effect=ticks))
+    jobs.wait.side_effect = [*([False] * len(samples)), True]
+    jobs.status.side_effect = [
+        *({"remaining": remaining, "attempts": 1000 + i} for i, remaining in enumerate(samples)),
+        {"state": "complete", "written": 31, "remaining": 0, "attempts": 1015, "retries": 0, "message": ""},
+    ]
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--country", "IT", "--start-download") == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out)["state"] == "complete"
+    assert not ParquetCache(local, DATASET).files()
+    lines = output.err.splitlines()[1:]
+    assert lines[0] == "31 cell-days remaining, 1,000 attempts, ETA pending."
+    assert lines[1] == "21 cell-days remaining, 1,001 attempts, 1 cell-days/s, ETA 00:00:21."
+    assert lines[2].endswith("ETA 00:00:32.")
+    assert lines[-3].endswith("ETA pending.")
+    assert lines[-2].endswith("<1 cell-days/s, ETA 00:20:00.")
+    assert lines[-1].endswith("ETA 00:00:00.")

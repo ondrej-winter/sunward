@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import deque
+from math import ceil
 from os import getenv
 from pathlib import Path
 from threading import Lock
-from typing import TYPE_CHECKING
+from time import monotonic
+from typing import TYPE_CHECKING, cast
 
 import duckdb
 
@@ -28,6 +31,8 @@ if TYPE_CHECKING:
     from sunward.features.explorer.domain.downloads import Plan
 
 _DEFAULT_CONCURRENCY = 8
+_PROGRESS_SECONDS = 5
+_RATE_SAMPLES = 1 + 60 // _PROGRESS_SECONDS
 
 
 def _cache(parser: argparse.ArgumentParser) -> None:
@@ -141,17 +146,38 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
     return int(summary["state"] not in {"preview", "complete"})
 
 
+def _progress_line(samples: deque[tuple[float, int]], status: dict[str, object]) -> str:
+    """Estimate time left from recent cache publications in this invocation."""
+    now = monotonic()
+    remaining = cast("int", status["remaining"])
+    attempts = cast("int", status["attempts"])
+    samples.append((now, remaining))
+    start, previous = samples[0]
+    elapsed = now - start
+    done = previous - remaining
+    prefix = f"{remaining:,} cell-days remaining, {attempts:,} attempts"
+    if not remaining:
+        return f"{prefix}, ETA 00:00:00."
+    if done <= 0 or elapsed <= 0:
+        return f"{prefix}, ETA pending."
+    rate = done / elapsed
+    minutes, seconds = divmod(ceil(remaining / rate), 60)
+    hours, minutes = divmod(minutes, 60)
+    speed = f"{rate:,.0f}" if rate >= 1 else "<1"
+    return f"{prefix}, {speed} cell-days/s, ETA {hours:02}:{minutes:02}:{seconds:02}."
+
+
 def _download(cache: ParquetCache, plan: Plan, concurrency: int) -> dict[str, object]:
     jobs = Jobs(cache, Lock(), concurrency=concurrency)
     sys.stderr.write(
         f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests "
         f"with up to {concurrency} in flight.\n"
     )
+    samples = deque([(monotonic(), plan.missing)], maxlen=_RATE_SAMPLES)
     jobs.start_or_resume(plan)
     try:
-        while not jobs.wait(5):
-            status = jobs.status()
-            sys.stderr.write(f"{status['remaining']} cell-days remaining, {status['attempts']} attempts.\n")
+        while not jobs.wait(_PROGRESS_SECONDS):
+            sys.stderr.write(_progress_line(samples, jobs.status()) + "\n")
     except KeyboardInterrupt:
         jobs.close()
     result = jobs.status()

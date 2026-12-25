@@ -126,7 +126,11 @@ Set `--concurrency N` from 1 to 32 to adjust the limit. Use 1 for sequential
 requests. A single writer publishes validated results and checkpoints.
 The explorer keeps its existing limit of one request at a time.
 
-Progress goes to stderr. The final JSON adds the download state
+Every five seconds, stderr shows the remaining cell-days, cumulative
+attempts, recent speed and estimated time left (`HH:MM:SS`). The estimate
+uses the last minute of saved cell-days, starting fresh on resume. It shows
+`ETA pending` until the first write or after a minute without progress.
+The final JSON adds the download state
 and remaining cell-days to the original estimate. Exit code 0 means a
 successful preview or complete coverage, 1 means an incomplete transfer,
 and 2 indicates a command or input error.
