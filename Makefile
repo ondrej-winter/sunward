@@ -1,8 +1,9 @@
-.PHONY: help web deploy-bundle web-bundle format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
+.PHONY: help web image deploy-bundle web-bundle format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
 
 help:
 	@echo "Available targets:"
 	@echo "  make deploy-bundle Prepare the explorer and Open-Meteo bundle in .tmp/"
+	@echo "  make image         Build and check the Linux amd64 explorer image locally"
 	@echo "  make web           Build and launch the local explorer (WEB_ARGS for options)"
 	@echo "  make format        Format Python code with Ruff"
 	@echo "  make lint          Run Ruff lint checks with safe fixes"
@@ -14,6 +15,19 @@ help:
 	@echo "  make deps-tree     Show the full dependency tree"
 	@echo "  make deps-outdated Show outdated top-level dependencies"
 	@echo "  make deps-audit    Audit dependencies for known vulnerabilities"
+
+image:
+	@set -eu; \
+	version=$$(uv version --short); \
+	image=sunward:v$$version; \
+	docker buildx build --platform linux/amd64 --load -f deploy/Dockerfile \
+		--label "org.opencontainers.image.version=$$version" -t "$$image" .; \
+	installed=$$(docker run --rm --init --platform linux/amd64 --network none "$$image" \
+		python -c 'from importlib.metadata import version; print(version("sunward"))'); \
+	test "$$installed" = "$$version"; \
+	docker run --rm --init --platform linux/amd64 --network none "$$image" sh -ec \
+		'test -s web/dist/index.html && test -s web/dist/map.json && ls web/dist/assets/*.js >/dev/null'; \
+	echo "Verified package and web assets in $$image"
 
 deploy-bundle web-bundle:
 	mkdir -p .tmp

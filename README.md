@@ -26,6 +26,35 @@ without restarting the explorer. An empty archive triggers a large IFS
 sync. The explorer prepares GeoNames separately and fetches town weather
 [on demand](#map-and-weather-access).
 
+## Releases
+
+Sunward ships as **one Linux amd64 image**. FastAPI serves the API and
+the React files built by Vite. The private `web/` package has no separate
+release or runtime. Open-Meteo uses its own pinned upstream image.
+
+`pyproject.toml` owns the app version. Use `uv run sunward --version` to
+check an installation. Run `make image` to build `sunward:v<version>`
+locally and check the installed package version and browser assets offline.
+CI also runs the CLI and imports the hosted app on native amd64. Docker
+Desktop's x86 emulation on Apple silicon can crash when importing DuckDB.
+
+The [GitHub Actions workflow](.github/workflows/ci_cd.yaml) runs Python,
+web, Chromium, Compose and Docker checks on branch pushes, pull requests
+and manual runs. Only a passing push still at the tip of `master` releases.
+It checks the next patch image, uses `uv version --bump patch` to update
+`pyproject.toml` and `uv.lock`, and pushes the verified tree as
+`chore(release): v<version>` with an annotated tag in one Git operation.
+Pull that commit before your next push. Actions needs permission to push
+to `master`, create tags and write the repository's GHCR package.
+
+The tagged commit builds `ghcr.io/ondrej-winter/sunward:v<version>` and
+`:latest` with source, revision and version labels, provenance and an SBOM.
+If publication fails after tagging, rerun the **failed jobs** on that run
+before the next release. Older tags cannot replace a newer release.
+Use the digest in the job summary for [manual deployment](DEPLOY.md#first-deployment).
+When updating actions or base images, review and refresh their commit or
+manifest pins and rerun the checks.
+
 ## Local setup
 
 Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository

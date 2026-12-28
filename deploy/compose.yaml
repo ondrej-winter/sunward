@@ -51,6 +51,7 @@ services:
           create_host_path: false
 
   explorer:
+    image: ${SUNWARD_IMAGE:-sunward-web-explorer}
     build:
       context: ..
       dockerfile: deploy/Dockerfile

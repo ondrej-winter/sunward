@@ -29,7 +29,9 @@ esac
 
 [ -f .env ] || fail "Copy .env.example to .env and set SUNWARD_HOST and OPEN_METEO_DATA_DIR."
 # Use Compose's own quoting and shell overrides without executing .env as shell code.
-archive_dir=$(docker compose config --environment | sed -n 's/^OPEN_METEO_DATA_DIR=//p')
+settings=$(docker compose config --environment)
+archive_dir=$(printf '%s\n' "$settings" | sed -n 's/^OPEN_METEO_DATA_DIR=//p')
+image=$(printf '%s\n' "$settings" | sed -n 's/^SUNWARD_IMAGE=//p')
 case "$archive_dir" in
   /*) ;;
   *) fail "OPEN_METEO_DATA_DIR must be an absolute path." ;;
@@ -49,6 +51,15 @@ exec 9< "$archive_dir"
 flock -n 9 || fail "An Open-Meteo refresh is already running in $archive_dir."
 [ ! -e "$archive_dir/copernicus_era5" ] ||
   fail "Set OPEN_METEO_DATA_DIR to a separate IFS directory. The configured path contains ERA5."
+
+if [ "$mode" = start ]; then
+  if [ -n "$image" ]; then
+    docker compose pull explorer
+    set -- --no-build --wait "$@"
+  else
+    set -- --build --wait "$@"
+  fi
+fi
 
 sync_archive() {
   docker compose run --rm -T open-meteo-bootstrap ecmwf_ifs static,temperature_2m,precipitation,direct_radiation \
@@ -107,6 +118,6 @@ if [ "$mode" = refresh ] || ! check_archive "$last_complete_year" 2>/dev/null; t
     exec docker compose up --detach --force-recreate "$@" open-meteo
   fi
   docker compose up --detach --force-recreate open-meteo
-  exec docker compose up --detach --build --wait "$@" explorer
+  exec docker compose up --detach "$@" explorer
 fi
-exec docker compose up --detach --build --wait "$@" open-meteo explorer
+exec docker compose up --detach "$@" open-meteo explorer

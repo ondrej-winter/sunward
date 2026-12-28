@@ -1,0 +1,178 @@
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep the release commit and both image tags in the same serialized run.
+concurrency:
+  group: ci-cd-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/master' }}
+
+jobs:
+  quality:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.15"
+          python-version: "3.13"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Check Python and run tests
+        env:
+          UV_LOCKED: "1"
+        run: |
+          uv sync --locked
+          uv run ruff format --check .
+          uv run ruff check .
+          uv run ty check src tests
+          uv run lint-imports
+          uv run pytest
+      - name: Check and build the browser app
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run format:check
+          npm run typecheck
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Validate deployment configuration
+        run: docker compose -f deploy/compose.yaml --env-file deploy/.env.example config --quiet
+
+  verify_image:
+    name: Verify container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tree: ${{ steps.candidate.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.15"
+          python-version: "3.13"
+      - name: Prepare the patch candidate on master
+        id: candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          uv version --bump patch --no-sync
+          git add pyproject.toml uv.lock
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+      - run: make image
+      - name: Smoke-test the runtime on native amd64
+        run: |
+          version=$(uv version --short)
+          image="sunward:v$version"
+          test "$(docker run --rm --network none "$image" sunward --version)" = "sunward $version"
+          docker run --rm --network none "$image" python -c 'import sunward.bootstrap.hosted'
+
+  release:
+    name: Create patch release
+    needs: [quality, verify_image]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.release.outputs.revision }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.15"
+          python-version: "3.13"
+          enable-cache: false
+      - name: Commit and tag the verified tree
+        id: release
+        env:
+          VERIFIED_TREE: ${{ needs.verify_image.outputs.tree }}
+        run: |
+          git fetch origin master
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "master has advanced. Skipping this revision."
+            exit 0
+          fi
+          uv version --bump patch --no-sync
+          version=$(uv version --short)
+          git add pyproject.toml uv.lock
+          test "$(git write-tree)" = "$VERIFIED_TREE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(release): v$version"
+          git tag -a "v$version" -m "Release v$version"
+          git push --atomic origin HEAD:refs/heads/master "refs/tags/v$version"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  publish_image:
+    name: Publish Sunward image
+    needs: release
+    if: needs.release.outputs.revision != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      REVISION: ${{ needs.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.release.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prevent an old rerun from replacing latest
+        run: |
+          test "$(git rev-parse "v$VERSION^{commit}")" = "$REVISION"
+          test "$(git tag --list 'v*' --sort=-version:refname | head -1)" = "v$VERSION"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish the release
+        id: image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:v${{ env.VERSION }}
+            ghcr.io/${{ github.repository }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.REVISION }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+          provenance: mode=max
+          sbom: true
+      - name: Record the deployment reference
+        run: echo "SUNWARD_IMAGE=ghcr.io/$GITHUB_REPOSITORY@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"

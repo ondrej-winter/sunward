@@ -69,9 +69,13 @@ shift
 if [ "$*" = "config --environment" ]; then
     [ -f .env ]
     printf 'OPEN_METEO_DATA_DIR=%s\n' "${OPEN_METEO_DATA_DIR:-$TEST_ARCHIVE}"
+    printf 'SUNWARD_IMAGE=%s\n' "${SUNWARD_IMAGE:-}"
     exit 0
 fi
 printf '%s\n' "$*" >> "$TEST_LOG"
+if [ "$1" = pull ]; then
+    exit "${TEST_PULL_EXIT:-0}"
+fi
 if [ "$1" = run ]; then
     [ "${TEST_FAIL_SYNC:-0}" = 0 ] || exit 12
     case " $* " in
@@ -105,6 +109,7 @@ fi
         "TEST_PYTHON": sys.executable,
     }
     env.pop("OPEN_METEO_DATA_DIR", None)
+    env.pop("SUNWARD_IMAGE", None)
     return scripts, archive, env
 
 
@@ -148,6 +153,29 @@ def test_start_bootstraps_once_and_refresh_updates_each_time(deployment) -> None
         sync,
         "up --detach --force-recreate --wait open-meteo",
     ]
+
+
+def test_pinned_explorer_is_pulled_only_on_start_and_never_built(deployment) -> None:
+    deployment[2]["SUNWARD_IMAGE"] = "ghcr.io/ondrej-winter/sunward:v0.1.1"
+    assert run_script(deployment, "start.sh").returncode == 0
+    assert run_script(deployment, "start.sh", "--force-recreate").returncode == 0
+    assert run_script(deployment, "refresh.sh").returncode == 0
+    assert calls(deployment) == [
+        "pull explorer",
+        sync_call("2017-2026"),
+        RECREATE,
+        "up --detach --no-build --wait explorer",
+        "pull explorer",
+        "up --detach --no-build --wait --force-recreate open-meteo explorer",
+        sync_call("2017-2026"),
+        RECREATE,
+    ]
+
+
+def test_failed_image_pull_stops_before_archive_sync_or_service_changes(deployment) -> None:
+    deployment[2].update(SUNWARD_IMAGE="ghcr.io/ondrej-winter/sunward:v0.1.1", TEST_PULL_EXIT="1")
+    assert run_script(deployment, "start.sh").returncode == 1
+    assert calls(deployment) == ["pull explorer"]
 
 
 def test_sync_only_downloads_ifs_without_starting(deployment) -> None:
