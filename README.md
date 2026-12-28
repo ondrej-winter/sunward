@@ -18,8 +18,8 @@ is a separate proposal.
 
 ## Deploy the web app and Open-Meteo
 
-Run `make deploy-bundle` to prepare `.tmp/sunward-web.tar.gz` for one
-Ubuntu server. Follow the [deployment guide](DEPLOY.md) to set the
+Copy `deploy/` to the Ubuntu server. Compose defaults to
+`ghcr.io/ondrej-winter/sunward:latest`. Follow the [deployment guide](DEPLOY.md) to set the
 hostname and existing IFS directory in `deploy/.env`. From `deploy/`,
 `./start.sh` starts both services and `./refresh.sh` updates the archive
 without restarting the explorer. An empty archive triggers a large IFS

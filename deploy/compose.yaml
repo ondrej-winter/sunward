@@ -51,10 +51,7 @@ services:
           create_host_path: false
 
   explorer:
-    image: ${SUNWARD_IMAGE:-sunward-web-explorer}
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
+    image: ghcr.io/ondrej-winter/sunward:${SUNWARD_VERSION:-latest}
     restart: unless-stopped
     stop_grace_period: 2m
     environment:

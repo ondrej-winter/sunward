@@ -14,16 +14,19 @@ server. Preserve the Host and Authorization headers.
 
 ## First deployment
 
-For a [published release](README.md#releases), copy the matching tag's
-`deploy/` directory to the server, including `.env.example` and both
+Copy `deploy/` to the server, including `.env.example` and both
 executable scripts. Run `cd sunward/deploy` and `cp -n .env.example .env`.
-Set `SUNWARD_IMAGE` in that file to the full digest reference from the
-publish job summary or an existing version tag such as
-`ghcr.io/ondrej-winter/sunward:v0.1.1`. For a private package, sign in
+With `SUNWARD_VERSION=latest` or the setting omitted, `./start.sh` pulls
+`ghcr.io/ondrej-winter/sunward:latest`. To pin a [release](README.md#releases),
+use a tag such as `SUNWARD_VERSION=v0.1.1` or copy the tag and digest
+assignment from the publish job summary. Replace any old `SUNWARD_IMAGE`
+setting with `SUNWARD_VERSION` before upgrading to retain a pin.
+For a private package, sign in
 with `docker login ghcr.io` as the user running Compose with package read
 access. Startup pulls the selected image and stops if the pull fails.
 
-To build on the server instead, leave `SUNWARD_IMAGE` unset.
+To build on the server instead, set `SUNWARD_VERSION=local`
+in `deploy/.env` and use the full source bundle.
 Run `make deploy-bundle` in the development checkout and transfer
 `.tmp/sunward-web.tar.gz` to the server. It excludes live settings,
 credentials, weather and installed dependencies.
@@ -246,8 +249,8 @@ creation prevents merging with an existing cache. Keep the original until
 you have checked the hosted results.
 
 ```sh
-# With SUNWARD_IMAGE set, use "docker compose pull explorer" instead.
-docker compose build explorer
+# For SUNWARD_VERSION=local, use "docker build -f Dockerfile -t ghcr.io/ondrej-winter/sunward:local .." instead.
+docker compose pull explorer
 docker compose run --rm -T explorer sh -ec 'mkdir -p "$(dirname "$SUNWARD_CACHE_DIR")" && mkdir "$SUNWARD_CACHE_DIR" && tar -C "$SUNWARD_CACHE_DIR" -xf -' < sunward-cache.tar
 ```
 
@@ -262,14 +265,16 @@ are independent after this copy.
   reference. The new app leaves it untouched. Recreate any items you want
   in your browser. Remove `SUNWARD_WORKSPACE_DIR` from old deployment files.
 - Before updates, finish downloads, back up the data and keep the previous
-  image reference and deployment files. For releases, update the deployment
-  files and `SUNWARD_IMAGE` together, preserving the other `.env` settings.
+  image digest and deployment files. When following `latest`, record the
+  running digest before pulling a newer image. For pinned releases, update
+  the deployment files and `SUNWARD_VERSION` together, preserving other settings.
   For source builds, unpack the new bundle in the same directory. Repeat
   `./start.sh` from `deploy/`. Keep the Compose project name
   and data volume. Avoid `down -v`, which deletes the data. Use one replica.
 - Check `docker compose exec -T explorer sunward --version`, health,
   sign-in and a known town's weather. If an upgrade fails, restore the
-  previous deployment files and image reference or bundle and repeat
+  previous deployment files and set `SUNWARD_VERSION` to the previous
+  release tag or restore the previous source bundle. Repeat
   `./start.sh` and these checks. Restore the matching data backup first
   if a release changed the storage format.
 - To rotate the credential, run

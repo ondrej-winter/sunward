@@ -64,12 +64,20 @@ mkdir -p -- "$OPEN_METEO_DATA_DIR"
 """,
         "docker": """
 [ "$*" != "network inspect edge" ] || exit 0
+if [ "$1" = build ]; then
+    printf '%s\n' "$*" >> "$TEST_LOG"
+    exit 0
+fi
 [ "$1" = compose ]
 shift
+if [ "$*" = "config --images explorer" ]; then
+    printf 'ghcr.io/ondrej-winter/sunward:%s\n' "${SUNWARD_VERSION:-latest}"
+    exit 0
+fi
 if [ "$*" = "config --environment" ]; then
     [ -f .env ]
     printf 'OPEN_METEO_DATA_DIR=%s\n' "${OPEN_METEO_DATA_DIR:-$TEST_ARCHIVE}"
-    printf 'SUNWARD_IMAGE=%s\n' "${SUNWARD_IMAGE:-}"
+    printf 'SUNWARD_VERSION=%s\n' "${SUNWARD_VERSION:-}"
     exit 0
 fi
 printf '%s\n' "$*" >> "$TEST_LOG"
@@ -109,7 +117,7 @@ fi
         "TEST_PYTHON": sys.executable,
     }
     env.pop("OPEN_METEO_DATA_DIR", None)
-    env.pop("SUNWARD_IMAGE", None)
+    env.pop("SUNWARD_VERSION", None)
     return scripts, archive, env
 
 
@@ -144,10 +152,12 @@ def test_start_bootstraps_once_and_refresh_updates_each_time(deployment) -> None
     assert run_script(deployment, "refresh.sh", "--wait").returncode == 0
     sync = sync_call("2017-2026")
     assert calls(deployment) == [
+        "pull explorer",
         sync,
         RECREATE,
-        "up --detach --build --wait explorer",
-        "up --detach --build --wait open-meteo explorer",
+        "up --detach --no-build --wait explorer",
+        "pull explorer",
+        "up --detach --no-build --wait open-meteo explorer",
         sync,
         RECREATE,
         sync,
@@ -156,7 +166,7 @@ def test_start_bootstraps_once_and_refresh_updates_each_time(deployment) -> None
 
 
 def test_pinned_explorer_is_pulled_only_on_start_and_never_built(deployment) -> None:
-    deployment[2]["SUNWARD_IMAGE"] = "ghcr.io/ondrej-winter/sunward:v0.1.1"
+    deployment[2]["SUNWARD_VERSION"] = "v0.1.1"
     assert run_script(deployment, "start.sh").returncode == 0
     assert run_script(deployment, "start.sh", "--force-recreate").returncode == 0
     assert run_script(deployment, "refresh.sh").returncode == 0
@@ -172,8 +182,19 @@ def test_pinned_explorer_is_pulled_only_on_start_and_never_built(deployment) -> 
     ]
 
 
+def test_source_build_is_explicit(deployment) -> None:
+    deployment[2]["SUNWARD_VERSION"] = "local"
+    assert run_script(deployment, "start.sh").returncode == 0
+    assert calls(deployment) == [
+        "build -f Dockerfile -t ghcr.io/ondrej-winter/sunward:local ..",
+        sync_call("2017-2026"),
+        RECREATE,
+        "up --detach --no-build --wait explorer",
+    ]
+
+
 def test_failed_image_pull_stops_before_archive_sync_or_service_changes(deployment) -> None:
-    deployment[2].update(SUNWARD_IMAGE="ghcr.io/ondrej-winter/sunward:v0.1.1", TEST_PULL_EXIT="1")
+    deployment[2]["TEST_PULL_EXIT"] = "1"
     assert run_script(deployment, "start.sh").returncode == 1
     assert calls(deployment) == ["pull explorer"]
 

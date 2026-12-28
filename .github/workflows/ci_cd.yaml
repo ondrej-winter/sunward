@@ -175,4 +175,4 @@ jobs:
           provenance: mode=max
           sbom: true
       - name: Record the deployment reference
-        run: echo "SUNWARD_IMAGE=ghcr.io/$GITHUB_REPOSITORY@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "SUNWARD_VERSION=v$VERSION@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"

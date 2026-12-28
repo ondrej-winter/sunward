@@ -31,7 +31,7 @@ esac
 # Use Compose's own quoting and shell overrides without executing .env as shell code.
 settings=$(docker compose config --environment)
 archive_dir=$(printf '%s\n' "$settings" | sed -n 's/^OPEN_METEO_DATA_DIR=//p')
-image=$(printf '%s\n' "$settings" | sed -n 's/^SUNWARD_IMAGE=//p')
+version=$(printf '%s\n' "$settings" | sed -n 's/^SUNWARD_VERSION=//p')
 case "$archive_dir" in
   /*) ;;
   *) fail "OPEN_METEO_DATA_DIR must be an absolute path." ;;
@@ -53,12 +53,13 @@ flock -n 9 || fail "An Open-Meteo refresh is already running in $archive_dir."
   fail "Set OPEN_METEO_DATA_DIR to a separate IFS directory. The configured path contains ERA5."
 
 if [ "$mode" = start ]; then
-  if [ -n "$image" ]; then
-    docker compose pull explorer
-    set -- --no-build --wait "$@"
+  if [ "$version" = local ]; then
+    image=$(docker compose config --images explorer)
+    docker build -f Dockerfile -t "$image" ..
   else
-    set -- --build --wait "$@"
+    docker compose pull explorer
   fi
+  set -- --no-build --wait "$@"
 fi
 
 sync_archive() {

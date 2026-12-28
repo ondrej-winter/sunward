@@ -85,7 +85,7 @@ The following settings configure Docker and Traefik.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `SUNWARD_IMAGE` | Full explorer image reference to pull on startup. Pin a published tag or digest. | Build from the bundle |
+| `SUNWARD_VERSION` | Tag for `ghcr.io/ondrej-winter/sunward`. Pin a release such as `v0.1.1` or use `local` for a source build. | `latest` |
 | `SUNWARD_DATA_DIR` | Optional host directory mounted at `/data`. See [storage](../DEPLOY.md#storage). | Named volume `sunward-web_data` |
 | `OPEN_METEO_DATA_DIR` | Absolute host path to the European IFS archive | Required |
 | `OPEN_METEO_BIND_ADDRESS` | Host interface for archive diagnostics | `127.0.0.1` |
