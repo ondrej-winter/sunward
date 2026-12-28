@@ -80,7 +80,7 @@ services:
           import http.client, os, sys
           conn = http.client.HTTPConnection("127.0.0.1", 8765, timeout=4)
           conn.request("GET", "/", headers={"Host": os.environ["SUNWARD_HOST"]})
-          sys.exit(conn.getresponse().status != 401)
+          sys.exit(conn.getresponse().status != 200)
       interval: 30s
       timeout: 5s
       start_period: 10m

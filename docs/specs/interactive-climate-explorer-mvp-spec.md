@@ -23,8 +23,9 @@ acceptance evidence describe the local launcher, which remains available.
 The server owns the catalogue, analysis, persistent weather and download
 checkpoint. Each browser stores its own favourites, named searches and
 preferences in `localStorage` for the current origin. A new browser needs
-only the address and access credentials to use shared weather. One Compose project runs the explorer and Open-Meteo
-on the same server. The explorer reaches the IFS archive over Docker DNS
+only the address to use shared weather and control downloads. The explorer
+currently requires no login. One Compose project runs the explorer and
+Open-Meteo on the same server. The explorer reaches the IFS archive over Docker DNS
 and retains the Tuks source identity for cache and checkpoint reuse.
 The first start downloads the GeoNames allCountries catalogue automatically.
 Later starts reuse it until the operator runs `sunward catalogue refresh`.

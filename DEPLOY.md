@@ -1,14 +1,18 @@
 # Deploy Sunward
 
-One Ubuntu amd64 machine runs the private explorer and the Open-Meteo IFS
+One Ubuntu amd64 machine runs the explorer and the Open-Meteo IFS
 API in [one Compose project](deploy/compose.yaml). Use Docker with the
 Compose plugin and the existing Traefik `edge` network, `websecure`
 entrypoint and `letsencrypt` resolver. Point a dedicated DNS name at the
-server. Preserve the Host and Authorization headers.
+server. Preserve the Host header.
+
+**The explorer requires no login.** Anyone who can reach it can view
+shared weather and control server downloads. For private access, restrict
+the route in Traefik or on the network.
 
 | Service | Storage | Access |
 | --- | --- | --- |
-| `explorer` | `sunward-web_data` at `/data` for the password, catalogue and weather cache | HTTPS via Traefik, internal port 8765 |
+| `explorer` | `sunward-web_data` at `/data` for the catalogue and weather cache | HTTPS via Traefik, internal port 8765 |
 | `open-meteo` | Host IFS directory mounted read-only at `/app/data` | Docker alias `ifs-archive:8080`, host loopback by default |
 | `open-meteo-bootstrap` | Same IFS directory, writable as `999:999` | One-off sync job only |
 
@@ -52,7 +56,7 @@ and validates the explorer settings on startup.
 - To continue serving the public Tuks API for the local explorer and
   `prefetch`, set `OPEN_METEO_PUBLIC=true` and keep
   `OPEN_METEO_PUBLIC_HOST=meteo.tuks.cz`. This exposes only
-  `/v1/archive` through Traefik, without the explorer login. Leave it
+  `/v1/archive` through Traefik. Leave it
   disabled for hosted-only use. The hosted app always uses Docker DNS.
   Both services also join the shared `edge` network, so other containers
   there can reach the API directly.
@@ -84,7 +88,6 @@ docker network inspect edge >/dev/null
 docker compose config --quiet
 ./start.sh
 docker compose ps
-docker compose exec -T explorer cat /data/password
 ```
 
 `./start.sh` creates the archive directory if necessary, checks the
@@ -93,18 +96,15 @@ explorer. A complete archive is reused. The first sync can
 take a long time. Check [disk usage and the API](#verify-the-archive)
 before relying on fresh weather.
 
-Open the configured HTTPS address and sign in as **sunward** with the
-generated password. Store it privately. Everyone with this credential can
-access shared weather and approve downloads. Use trusted
-devices because browsers can remember HTTP Basic credentials.
+Open the configured HTTPS address. The explorer should load directly.
 
 The first start downloads GeoNames (about 423 MB in December 2026) and
 builds the catalogue before accepting requests. Subsequent starts check
 the stored exports and reuse them. Inspect startup with
 `docker compose logs -f explorer` from a second shell. Check outbound
 access to `download.geonames.org` if setup fails. A damaged catalogue
-requires restoration from backup. The health check expects the login
-challenge. It does not check the archive or map provider.
+requires restoration from backup. The health check expects HTTP 200
+from `GET /`. It does not check the archive or map provider.
 
 ## Storage
 
@@ -116,10 +116,10 @@ in `deploy/.env`. For example, on a fresh machine run
 `SUNWARD_DATA_DIR=/srv/sunward`. Keep the Open-Meteo archive separate.
 
 Inside the container, `SUNWARD_CACHE_DIR` defaults to `/data/cache`.
-Keep it under `/data` for persistence. The password stays at `/data/password`.
+Keep it under `/data` for persistence.
 Changing a path does not migrate files. Stop the explorer and back up the
 original data before switching. Restore the backup to the new location
-before startup to preserve the login and cache.
+before startup to preserve the cache.
 
 Saved searches, favourites and default exclusions live in each browser's
 `localStorage`. They survive container upgrades at the same address.
@@ -272,17 +272,16 @@ are independent after this copy.
   `./start.sh` from `deploy/`. Keep the Compose project name
   and data volume. Avoid `down -v`, which deletes the data. Use one replica.
 - Check `docker compose exec -T explorer sunward --version`, health,
-  sign-in and a known town's weather. If an upgrade fails, restore the
+  page load and a known town's weather. If an upgrade fails, restore the
   previous deployment files and set `SUNWARD_VERSION` to the previous
   release tag or restore the previous source bundle. Repeat
   `./start.sh` and these checks. Restore the matching data backup first
   if a release changed the storage format.
-- To rotate the credential, run
-  `docker compose exec -T explorer mv /data/password /data/password.old`,
-  then `docker compose restart explorer`. Retrieve the new password as
-  above. Only the new password works after restart.
+- Upgrading from a version with a login leaves any existing `/data/password`
+  untouched. The explorer ignores it. Update the Compose health check and
+  image together.
 - For a consistent backup, stop the app and copy the volume. The archive
-  includes the password, catalogue and cached weather.
+  includes the catalogue, cached weather and any old password file.
   Keep it private and store a copy off the server. Back up the IFS bind
   mount separately or rebuild it with a sync.
 

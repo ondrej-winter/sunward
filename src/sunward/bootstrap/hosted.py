@@ -1,10 +1,8 @@
-"""Run one private Sunward instance behind a TLS-terminating reverse proxy."""
+"""Run one Sunward instance behind a TLS-terminating reverse proxy."""
 
 from __future__ import annotations
 
-import os
 import sys
-from secrets import token_urlsafe
 from typing import TYPE_CHECKING
 
 import uvicorn
@@ -23,13 +21,6 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 
-def _password(file: Path) -> str:
-    if not file.exists():
-        with open(file, "x", encoding="ascii", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:
-            stream.write(token_urlsafe(32) + "\n")
-    return file.read_text(encoding="ascii").strip()
-
-
 def hosted_settings() -> AppSettings:
     """Load one snapshot with persistent defaults."""
     return EnvSettingsAdapter().load("hosted_hostname", "cache", "diagnostics_enabled", defaults=AppSettings.hosted())
@@ -43,7 +34,7 @@ def hosted_app(settings: AppSettings, data: Path = DATA_ROOT) -> FastAPI:
     if not settings.cache.is_absolute() or data.resolve() not in settings.cache.resolve().parents:
         msg = "Set SUNWARD_CACHE_DIR to a directory inside the persistent /data volume."
         raise ConfigurationError(msg)
-    access = BrowserAccess(f"https://{settings.hosted_hostname}", _password(data / "password"))
+    access = BrowserAccess(f"https://{settings.hosted_hostname}")
     sys.stderr.write("Preparing the European town catalogue…\n")
     build(settings.geonames_dir)
     return build_app(settings, access=access, archive_endpoint="http://ifs-archive:8080/v1/archive")

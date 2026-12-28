@@ -93,7 +93,6 @@ The following settings configure Docker and Traefik.
 | `OPEN_METEO_PUBLIC` | Enable the public HTTPS archive route | `false` |
 | `OPEN_METEO_PUBLIC_HOST` | DNS name serving only `/v1/archive` when enabled | `meteo.tuks.cz` |
 
-The image excludes the file. The hosted password lives
-in the persistent volume at `/data/password`. Keep it out of environment
-files, logs and support reports. Avoid dumping settings or exception locals,
-which can include private paths and hostnames.
+The image excludes the file. The hosted explorer requires no login.
+Avoid dumping settings or exception locals, which can include private
+paths and hostnames.

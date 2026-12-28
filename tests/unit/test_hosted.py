@@ -1,7 +1,6 @@
 import asyncio
 from http import HTTPStatus
 from io import BytesIO
-from stat import S_IMODE
 from unittest.mock import patch
 from zipfile import ZipFile
 lazy from pathlib import Path
@@ -9,12 +8,10 @@ lazy from pathlib import Path
 import httpx
 import pytest
 
-from sunward.adapters.inbound.web.access import BrowserAccess
 from sunward.bootstrap.hosted import hosted_app, hosted_settings
 from tests.unit.test_archive_cli import mock_http
 from tests.unit.test_explorer_jobs import response
 
-PRIVATE_FILE = 0o600
 HOST = "sunward.example.com"
 ORIGIN = f"https://{HOST}"
 
@@ -25,12 +22,6 @@ def test_invalid_public_host_fails_before_catalogue(tmp_path, monkeypatch, host)
     with pytest.raises(ValueError, match="SUNWARD_HOST"):
         hosted_app(hosted_settings(), tmp_path)
     assert not (tmp_path / "cache").exists()
-
-
-@pytest.mark.parametrize("password", [None, "", "short", " " * 40])
-def test_hosted_access_requires_password(password) -> None:
-    with pytest.raises(ValueError, match="password"):
-        BrowserAccess(ORIGIN, password)
 
 
 @pytest.fixture
@@ -64,23 +55,18 @@ def server(tmp_path, monkeypatch) -> tuple[Path, list[str]]:
     return data, calls
 
 
-def test_hosted_access_protects_static_api_and_writes(server) -> None:
+def test_hosted_access_without_login_still_checks_host_and_write_origin(server) -> None:
     data, calls = server
     app = hosted_app(hosted_settings(), data)
-    password = (data / "password").read_text().strip()
-    assert S_IMODE((data / "password").stat().st_mode) == PRIVATE_FILE
-    assert password not in repr(BrowserAccess(ORIGIN, password))
+    assert not (data / "password").exists()
 
     async def verify() -> None:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as client:
-            for path in ("/", "/api/results", "/api/downloads/status"):
-                denied = await client.get(path)
-                assert denied.status_code == HTTPStatus.UNAUTHORIZED
-                assert denied.headers["www-authenticate"].startswith("Basic ")
-            client.auth = ("sunward", "wrong")
-            assert (await client.get("/")).status_code == HTTPStatus.UNAUTHORIZED
-            client.auth = ("sunward", password)
-            assert (await client.get("/")).text == "Sunward"
+            page = await client.get("/")
+            assert page.status_code == HTTPStatus.OK
+            assert "www-authenticate" not in page.headers
+            assert page.text == "Sunward"
+            assert (await client.get("/api/downloads/status")).status_code == HTTPStatus.OK
             spoofed = {"host": "other.example", "x-forwarded-host": HOST}
             assert (await client.get("/", headers=spoofed)).status_code == HTTPStatus.FORBIDDEN
             for headers in ({}, {"origin": f"http://{HOST}"}, {"origin": "https://other.example"}):
@@ -96,10 +82,9 @@ def test_hosted_restart_reuses_catalogue_and_weather(server) -> None:
 
     async def verify() -> None:
         app = hosted_app(hosted_settings(), data)
-        auth = ("sunward", (data / "password").read_text().strip())
         options = {"origin": ORIGIN}
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url=ORIGIN, auth=auth, headers=options
+            transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers=options
         ) as client:
             search = await client.get("/api/results?month=12&first=2025&last=2025")
             assert search.raise_for_status().json()["catalogue"]["dataset"] == "ifs-europe"
@@ -110,10 +95,11 @@ def test_hosted_restart_reuses_catalogue_and_weather(server) -> None:
                     break
                 await asyncio.sleep(0.01)
             assert (await client.get("/api/downloads/status")).json()["state"] == "complete"
+        legacy = data / "password"
+        legacy.write_text("obsolete")
         restarted = hosted_app(hosted_settings(), data)
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=restarted), base_url=ORIGIN, auth=auth
-        ) as client:
+        assert legacy.read_text() == "obsolete"
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=restarted), base_url=ORIGIN) as client:
             assert (await client.get("/api/status")).json() == {"sanremo": True}
             assert (await client.get("/api/downloads/status")).json()["state"] == "complete"
 
@@ -123,7 +109,7 @@ def test_hosted_restart_reuses_catalogue_and_weather(server) -> None:
     assert (data / "weather/catalogue-europe/scope.json").is_file()
 
 
-def test_hosted_rejects_storage_outside_volume_before_creating_password(tmp_path, monkeypatch) -> None:
+def test_hosted_rejects_storage_outside_volume_before_writing_data(tmp_path, monkeypatch) -> None:
     data = tmp_path / "data"
     data.mkdir()
     monkeypatch.setenv("SUNWARD_HOST", HOST)

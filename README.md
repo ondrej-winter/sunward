@@ -1,8 +1,9 @@
 # Sunward
 
 Sunward compares historical weather across European towns. [Deploy the
-private web app](DEPLOY.md) once and open its HTTPS address from any
-browser. The server builds the European catalogue and caches weather.
+web app](DEPLOY.md) once and open its HTTPS address from any
+browser. Anyone who can reach the app can start downloads without signing in.
+The server builds the European catalogue and caches weather.
 Each browser keeps its own saved searches, favourites and country defaults.
 The browser needs no Sunward installation or weather files.
 
