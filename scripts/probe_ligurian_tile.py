@@ -23,6 +23,8 @@ from sunward.features.climate.adapters.shortlist import COLUMNS, read_shortlist
 from sunward.features.climate.application import GRID_TILE_CELLS
 from sunward.features.climate.domain import IFS_MODEL, IFS_START, MODEL, SANREMO, UNITS, Location, Period, parse_date
 from sunward.features.climate.grid import IfsCell, grid_cell_type
+from sunward.features.runtime_configuration.adapters.inbound.env_settings_adapter import EnvSettingsAdapter
+from sunward.features.runtime_configuration.application.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -116,6 +118,14 @@ def _write_csv(path: Path, cells: dict[tuple[float, float], ArchiveResult]) -> N
                 writer.writerow([latitude, longitude, day, *(daily[field] for field in UNITS)])
 
 
+def _endpoint(parser: ArgumentParser) -> httpx.URL:
+    try:
+        settings = EnvSettingsAdapter().load("open_meteo_base_url")
+    except ConfigurationError as exc:
+        parser.error(str(exc))
+    return endpoint_url(settings.require_archive_url())
+
+
 def main() -> None:
     """Measure one bounded request and compare the daily fields exactly."""
     parser = ArgumentParser(description=__doc__)
@@ -140,7 +150,7 @@ def main() -> None:
             parser.error(f"Choose at most {GRID_TILE_CELLS} towns for the benchmark.")
         tile, centres = _sample_town_cells(town_list, args.model)
         towns = tuple(town_list)
-    endpoint = endpoint_url()
+    endpoint = _endpoint(parser)
     responses: list[httpx.Response] = []
     started = perf_counter()
     with httpx.Client(

@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 import httpx
 
-from sunward.bootstrap.explorer import Settings, launch
+from sunward.bootstrap.explorer import launch
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_explorer_jobs import response
 from tests.unit.test_explorer_results import two_towns
 
@@ -20,12 +21,8 @@ def main() -> int:
     with TemporaryDirectory() as root:
         path = Path(root)
         study = getenv("SUNWARD_STUDY") == "1"
-        geonames = getenv("SUNWARD_GEONAMES")
-        settings = (
-            Settings(december_study=True, workspace=path, geonames=Path(geonames) if geonames else None)
-            if study
-            else replace(two_towns(path), assets=Path("web/dist"))
-        )
+        geonames = getenv("SUNWARD_STUDY_GEONAMES") if study else None
+        settings = AppSettings() if study else replace(two_towns(path), assets=Path("web/dist"))
         attempts = []
 
         def controlled(_transport, request):
@@ -44,7 +41,12 @@ def main() -> int:
             patch.object(httpx.HTTPTransport, "handle_request", controlled),
             patch.object(httpx.AsyncHTTPTransport, "handle_async_request", controlled_async),
         ):
-            code = launch(replace(settings, port=18765), browser=False)
+            code = launch(
+                replace(settings, port=18765),
+                browser=False,
+                december_study=study,
+                geonames=Path(geonames) if geonames else None,
+            )
         if study and attempts:
             msg = "Unexpected weather request during offline replay."
             raise RuntimeError(msg)

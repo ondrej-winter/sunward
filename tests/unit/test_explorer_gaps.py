@@ -78,7 +78,7 @@ def test_reject_incompatible_rows(tmp_path, bad) -> None:
 def test_scope_changes_and_single_use(tmp_path) -> None:
     cache = ParquetCache(tmp_path, "test")
     scope = Scope(cache.dataset, (CELL.cell_id,), (MONTH,))
-    study = DecemberStudy(cache, tmp_path, None, "fixture")
+    study = DecemberStudy(cache, tmp_path, None)
     searches = Mock()
     downloads = Downloads(study, searches)
     with pytest.raises(ValueError, match="expired"):

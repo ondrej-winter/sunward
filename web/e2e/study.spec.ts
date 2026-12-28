@@ -90,7 +90,7 @@ if (process.env.SUNWARD_STUDY) {
   })
 }
 
-if (process.env.SUNWARD_GEONAMES && process.env.SUNWARD_STUDY) {
+if (process.env.SUNWARD_STUDY_GEONAMES && process.env.SUNWARD_STUDY) {
   test('apply countries to this search and persist exclusions separately', async ({ page }) => {
     test.setTimeout(90000)
     await page.goto('/')

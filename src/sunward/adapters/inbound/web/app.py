@@ -1,7 +1,6 @@
 """Serve the browser client and guard its origin."""
 
 import asyncio
-import sqlite3
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
@@ -28,9 +27,6 @@ async def _failure(_request: Request, error: Exception) -> JSONResponse:
     if isinstance(error, ValidationError):
         status = HTTPStatus.UNPROCESSABLE_ENTITY
         detail = "Check the search settings and their versions."
-    elif isinstance(error, sqlite3.Error):
-        cause = "workspace"
-        detail = "Cannot read or update the personal workspace. Check the database and retry."
     elif isinstance(error, duckdb.Error):
         cause = "weather"
         detail = "Cannot read the weather cache. Check the dataset and retry."
@@ -61,12 +57,14 @@ def _outcome(event: Event, status: int) -> str:
     return "skip" if event.operation == "/api/downloads/status" else "success"
 
 
-def application(
+def application(  # noqa: PLR0913 - inject diagnostics independently of the download worker
     assets: Path,
     access: "BrowserAccess",
     coverage: Callable[[], bool],
     api: APIRouter,
     stop: Callable[[], None],
+    *,
+    diagnostics_enabled: bool,
 ) -> FastAPI:
     """Serve the built application and its same-origin API."""
     if not (assets / "index.html").is_file():
@@ -82,7 +80,7 @@ def application(
 
     app = FastAPI(openapi_url=None, lifespan=lifetime)
 
-    for error in (ValueError, OSError, sqlite3.Error, duckdb.Error):
+    for error in (ValueError, OSError, duckdb.Error):
         app.add_exception_handler(error, _failure)
 
     async def guarded(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -101,7 +99,7 @@ def application(
     async def dispatch(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not request.url.path.startswith("/api/"):
             return await guarded(request, call_next)
-        with observe(Event("sunward.http", "unmatched")) as event:
+        with observe(Event("sunward.http", "unmatched"), enabled=diagnostics_enabled) as event:
             event.method = request.method if request.method in {"GET", "POST", "PUT", "DELETE", "HEAD"} else "other"
             try:
                 response = await guarded(request, call_next)

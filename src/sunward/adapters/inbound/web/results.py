@@ -4,13 +4,11 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import Field, TypeAdapter
 
 from sunward.adapters.inbound.web.calendar import DateQuery
 from sunward.adapters.inbound.web.calendar import router as calendar_router
 from sunward.adapters.inbound.web.map import map_api
-from sunward.adapters.inbound.web.personal import personal_api
-from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
 from sunward.features.explorer.domain.measures import DEFINITIONS, FIELDS, OPERATORS, Measure
@@ -20,12 +18,6 @@ from sunward.features.explorer.domain.statistics import Metric, Statistic
 RULES = TypeAdapter(tuple[Rule, ...])
 STAT = TypeAdapter(Statistic)
 MEASURE = TypeAdapter(Measure)
-
-
-class Defaults(BaseModel, extra="forbid"):
-    """Persistent country exclusions."""
-
-    excluded: list[Annotated[str, Field(pattern=r"^[A-Z]{2}$")]]
 
 
 class ListQuery(DateQuery):
@@ -45,18 +37,15 @@ class ListQuery(DateQuery):
     bounds: list[float] = Field(default_factory=list)
 
 
-def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
+def results_api(searches: Searches, default_exclusions: tuple[str, ...]) -> APIRouter:
     """Create the list endpoint."""
     router = APIRouter()
     router.include_router(calendar_router)
     router.include_router(map_api(searches))
-    router.include_router(personal_api(workspace))
 
     @router.get("/api/measures")
     def measures() -> dict[str, object]:
         return {"definitions": DEFINITIONS, "fields": FIELDS, "operators": OPERATORS}
-
-    router.include_router(_settings(searches, workspace))
 
     @router.get("/api/places")
     def places(name: Annotated[str, Query(min_length=1)]) -> list[dict[str, object]]:
@@ -75,7 +64,7 @@ def results_api(searches: Searches, workspace: Workspace) -> APIRouter:
         # A saved search with many rules can exceed a browser's URL limit.
         calendar = q.calendar()
         exclude = q.exclude
-        exclusions = workspace.exclusions() if exclude is None else tuple(sorted(set(exclude) - {""}))
+        exclusions = default_exclusions if exclude is None else tuple(sorted(set(exclude) - {""}))
         area = Area(exclusions, tuple(q.country), tuple(q.bounds))
         measure = MEASURE.validate_json(q.measure, extra="forbid")
         stat = STAT.validate_json(q.stat, extra="forbid")
@@ -119,20 +108,3 @@ def _page(q: ListQuery, key: str, area: Area, window: Results) -> dict[str, obje
         "ranked": window.ranked,
         "rows": [asdict(t) | asdict(window.cells[t.cell]) for t in towns[offset : offset + limit]],
     }
-
-
-def _settings(searches: Searches, workspace: Workspace) -> APIRouter:
-    router = APIRouter()
-
-    @router.get("/api/defaults")
-    def defaults() -> Defaults:
-        return Defaults(excluded=list(workspace.exclusions()))
-
-    @router.put("/api/defaults")
-    def save(settings: Defaults) -> Defaults:
-        exclusions = tuple(sorted(set(settings.excluded)))
-        searches.study.validate(Area(exclusions))
-        workspace.save_exclusions(exclusions)
-        return defaults()
-
-    return router

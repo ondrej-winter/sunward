@@ -88,10 +88,6 @@ class Study(Protocol):
         """Look up local evidence for a town, including a withheld assignment."""
         ...
 
-    def validate(self, area: Area) -> None:
-        """Reject unavailable country choices."""
-        ...
-
     def find(self, name: str) -> list[Town]:
         """Resolve names independently of candidate filters."""
         ...

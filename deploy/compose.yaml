@@ -1,0 +1,97 @@
+name: sunward-web
+
+x-open-meteo: &open-meteo
+  image: ghcr.io/open-meteo/open-meteo@sha256:b0834b10ae23544af72de6c7f296e86b37afd6b0906ca51523e0ba1da06d7fa3
+  platform: linux/amd64
+  user: "999:999"
+  environment:
+    DATA_DIRECTORY: /app/data/
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  open-meteo:
+    <<: *open-meteo
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [ifs-archive]
+      edge:
+    labels:
+      traefik.enable: "${OPEN_METEO_PUBLIC:-false}"
+      traefik.docker.network: edge
+      traefik.http.routers.open-meteo-prod.entrypoints: websecure
+      traefik.http.routers.open-meteo-prod.rule: Host(`${OPEN_METEO_PUBLIC_HOST:-meteo.tuks.cz}`) && Path(`/v1/archive`)
+      traefik.http.routers.open-meteo-prod.service: open-meteo-prod
+      traefik.http.routers.open-meteo-prod.tls.certresolver: letsencrypt
+      traefik.http.services.open-meteo-prod.loadbalancer.server.port: "8080"
+    ports:
+      - target: 8080
+        published: "${OPEN_METEO_PORT:-8080}"
+        host_ip: "${OPEN_METEO_BIND_ADDRESS:-127.0.0.1}"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: "${OPEN_METEO_DATA_DIR:?}"
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+
+  open-meteo-bootstrap:
+    <<: *open-meteo
+    profiles: [bootstrap]
+    entrypoint: ["/app/openmeteo-api", "sync"]
+    command: []
+    volumes:
+      - type: bind
+        source: "${OPEN_METEO_DATA_DIR:?}"
+        target: /app/data
+        bind:
+          create_host_path: false
+
+  explorer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 2m
+    environment:
+      SUNWARD_HOST: ${SUNWARD_HOST:?Set SUNWARD_HOST in .env to the public DNS name}
+      SUNWARD_DIAGNOSTICS: "${SUNWARD_DIAGNOSTICS-0}"
+      SUNWARD_CACHE_DIR: "${SUNWARD_CACHE_DIR-/data/cache}"
+    volumes:
+      - "${SUNWARD_DATA_DIR-data}:/data"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, edge]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: edge
+      traefik.http.routers.sunward-web.entrypoints: websecure
+      traefik.http.routers.sunward-web.rule: Host(`${SUNWARD_HOST:?}`)
+      traefik.http.routers.sunward-web.service: sunward-web
+      traefik.http.routers.sunward-web.tls.certresolver: letsencrypt
+      traefik.http.services.sunward-web.loadbalancer.server.port: "8765"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client, os, sys
+          conn = http.client.HTTPConnection("127.0.0.1", 8765, timeout=4)
+          conn.request("GET", "/", headers={"Host": os.environ["SUNWARD_HOST"]})
+          sys.exit(conn.getresponse().status != 401)
+      interval: 30s
+      timeout: 5s
+      start_period: 10m
+      retries: 3
+
+volumes:
+  data:
+
+networks:
+  edge:
+    external: true
+    name: edge

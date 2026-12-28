@@ -59,10 +59,21 @@ def _record(event: diagnostics.Event, progress: Progress) -> None:
 class Jobs:
     """Cooperate with the CLI writer lock and publish only validated native cells."""
 
-    def __init__(self, cache: ParquetCache, publication: Lock, *, concurrency: int = 1) -> None:
+    def __init__(
+        self,
+        cache: ParquetCache,
+        publication: Lock,
+        *,
+        concurrency: int = 1,
+        diagnostics_enabled: bool = False,
+        archive_endpoint: str = ENDPOINT,
+    ) -> None:
         if not 1 <= concurrency <= MAX_CONCURRENCY:
             msg = f"Concurrency must be between 1 and {MAX_CONCURRENCY}."
             raise ValueError(msg)
+        self.diagnostics_enabled = diagnostics_enabled
+        # Docker reaches the same Tuks archive privately. Keep ENDPOINT for cache and journal identity.
+        self._archive_endpoint = httpx.URL(archive_endpoint)
         self.concurrency = concurrency
         self.cache = cache
         self.publication = publication
@@ -73,7 +84,9 @@ class Jobs:
         self._stage = "lock"
         self._approved: Plan | None = None
         self.journal = Journal(cache.directory)
-        with diagnostics.observe(diagnostics.Event("sunward.recovery", "restore")) as event:
+        with diagnostics.observe(
+            diagnostics.Event("sunward.recovery", "restore"), enabled=self.diagnostics_enabled
+        ) as event:
             self._restore()
             if self._progress.state == "idle":
                 event.outcome = "skip"
@@ -213,7 +226,9 @@ class Jobs:
     def _run(self, operation: str) -> None:
         if not self._approved:
             return
-        with diagnostics.observe(diagnostics.Event("sunward.download", operation)) as event:
+        with diagnostics.observe(
+            diagnostics.Event("sunward.download", operation), enabled=self.diagnostics_enabled
+        ) as event:
             event.job_id = self._progress.id
             finished = self._execute(self._approved, event)
             _record(event, finished)
@@ -302,7 +317,7 @@ class Jobs:
             self._progress = replace(old, attempts=old.attempts + 1, retries=old.retries + int(attempt > 0))
             try:
                 result = await fetch_grid_tile_async(
-                    client, httpx.URL(ENDPOINT), locations, batch.period, model=IFS_MODEL
+                    client, self._archive_endpoint, locations, batch.period, model=IFS_MODEL
                 )
             except ArchiveError as exc:
                 if exc.retryable and attempt < len(RETRY_DELAYS):

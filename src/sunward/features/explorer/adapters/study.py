@@ -26,6 +26,7 @@ from sunward.features.explorer.domain.scoring import Assessment, Criteria, asses
 from sunward.features.explorer.domain.statistics import Metric, Statistic, Summary, summarize
 
 if TYPE_CHECKING:
+    from datetime import date
     from pathlib import Path
 
     from sunward.features.climate.domain import Period
@@ -37,12 +38,18 @@ class DecemberStudy:
     """Resolve the December catalogue and validated grid binding."""
 
     def __init__(
-        self, cache: ParquetCache, root: Path, geonames: Path | None, vintage: str, *, cutoff: float = IFS_CUTOFF_KM
+        self,
+        cache: ParquetCache,
+        root: Path,
+        geonames: Path | None,
+        *,
+        catalogue_date: date | None = None,
+        cutoff: float = IFS_CUTOFF_KM,
     ) -> None:
         self.cache = cache
         self.root = root
         self.geonames = geonames
-        self.vintage = vintage
+        self.catalogue_date = catalogue_date
         self.cutoff = cutoff
         self.files = (
             (source_archive(geonames, december=cutoff == DECEMBER_CUTOFF_KM), geonames / "countryInfo.txt")
@@ -78,7 +85,11 @@ class DecemberStudy:
         stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in (*self.files, *self.evidence_files))
         if self._catalogue is None or stamp != self._stamp:
             with failure_stage("catalogue"):
-                data = full(self.geonames, self.vintage, cutoff=self.cutoff) if self.geonames else evidence(self.root)
+                data = (
+                    full(self.geonames, catalogue_date=self.catalogue_date, cutoff=self.cutoff)
+                    if self.geonames
+                    else evidence(self.root)
+                )
                 self.checks = checks(self.verification, data.towns)
             for i, town in enumerate(data.towns):
                 check = self.checks.get(town.id)
@@ -190,8 +201,8 @@ class DecemberStudy:
             target=target,
         )
 
-    def validate(self, area: Area) -> None:
-        """Validate the entire geography before accepting defaults."""
+    def _validate(self, area: Area) -> None:
+        """Check requested countries against the active catalogue."""
         data = self.catalogue()
         if set(area.countries + area.excluded) - set(data.countries) - set(DEFAULT_EXCLUSIONS):
             msg = "Unknown country code."
@@ -211,7 +222,7 @@ class DecemberStudy:
 
     def read(self, area: Area, groups: tuple[Occurrences, ...], criteria: Criteria) -> dict[Occurrences, Results]:
         """Apply town exclusions before aggregating and ranking cells."""
-        self.validate(area)
+        self._validate(area)
         data = self.catalogue()
         selected = [t for t in data.towns if area.contains(t)]
         towns = [t for t in selected if t.status == "matched"]

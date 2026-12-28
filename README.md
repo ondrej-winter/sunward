@@ -2,9 +2,9 @@
 
 Sunward compares historical weather across European towns. [Deploy the
 private web app](DEPLOY.md) once and open its HTTPS address from any
-browser. The server builds the European catalogue, fetches and reuses
-weather, and keeps saved searches and favourites across devices. The
-browser needs no Sunward installation or weather files.
+browser. The server builds the European catalogue and caches weather.
+Each browser keeps its own saved searches, favourites and country defaults.
+The browser needs no Sunward installation or weather files.
 
 The [local explorer](#run-the-local-explorer) and CLI remain available for
 development, imports and offline reports. Both use the same ECMWF IFS
@@ -16,23 +16,15 @@ and [earlier ERA5 pilot](docs/specs/european-climate-explorer-spec.md).
 The [full product](docs/specs/interactive-climate-explorer-full-spec.md)
 is a separate proposal.
 
-## Deploy the web app
+## Deploy the web app and Open-Meteo
 
-Run `make web-bundle` to prepare `.tmp/sunward-web.tar.gz` for the server.
-The [deployment guide](DEPLOY.md) covers Docker Compose, HTTPS, login,
-optional one-time migration and backups. On a fresh deployment the server
-downloads GeoNames once. Use [the browser controls](#map-and-weather-access)
-to inspect coverage and approve larger weather downloads.
-
-## Open-Meteo IFS deployment
-
-The web app uses the existing Tuks archive. This separate service is
-needed only to operate the weather source.
-
-The [deployment runbook](open_meteo_deployment/README.md) covers fetching
-the European IFS archive from 2017 and restarting the Ubuntu service with
-`./refresh.sh`. The
-[client environment example](.env.example) gives the endpoint setting.
+Run `make deploy-bundle` to prepare `.tmp/sunward-web.tar.gz` for one
+Ubuntu server. Follow the [deployment guide](DEPLOY.md) to set the
+hostname and existing IFS directory in `deploy/.env`. From `deploy/`,
+`./start.sh` starts both services and `./refresh.sh` updates the archive
+without restarting the explorer. An empty archive triggers a large IFS
+sync. The explorer prepares GeoNames separately and fetches town weather
+[on demand](#map-and-weather-access).
 
 ## Local setup
 
@@ -45,6 +37,21 @@ uv run sunward --help
 uv run sunward --version
 ```
 
+## Configuration
+
+Set shared defaults in a UTF-8 `.env` in the working directory. For
+example, to keep the catalogue and weather on another disk, set the cache path.
+
+```dotenv
+SUNWARD_CACHE_DIR="/Volumes/Weather/Sunward"
+```
+
+CLI flags override shell variables, which override the file. The Python
+adapter also accepts field names such as `cache` and `port`, ignoring case. Changing a
+path selects another location. Copy existing data with all writers stopped
+to keep using it. See [the local example](.env.example), the
+[settings reference](docs/configuration.md) and [hosted storage](DEPLOY.md#storage).
+
 ## Build the European catalogue
 
 From the repository root, build the town list once. No weather is requested.
@@ -56,9 +63,10 @@ uv run sunward catalogue stats
 
 The first build downloads [GeoNames](https://download.geonames.org/export/dump/)
 `allCountries.zip` (about 423 MB on 2026-12-25) and `countryInfo.txt` (CC BY 4.0).
-It streams the ZIP and records the UTC retrieval date. For an offline build,
-supply their directory with `--geonames DIR` or `SUNWARD_GEONAMES`. The flag
-takes priority. Add `--catalogue-date YYYY-MM-DD` for a dated local snapshot.
+It streams the ZIP and records the UTC retrieval time as `downloaded_at`
+in `scope.json`. For an offline build,
+supply their directory with `--geonames DIR`. Add `--catalogue-date YYYY-MM-DD`
+for a dated local snapshot.
 
 Sunward selects every populated-place record (class `P`) in countries
 GeoNames classifies as European, including France and Spain. There is no
@@ -89,6 +97,24 @@ for country, feature code, admin codes 1–4, population, elevation, terrain
 model height, timezone and modification date. Keep the codes as text to
 preserve leading zeros. For example, look up an `ADM2` record by country,
 admin1 and admin2 together.
+
+### Refresh the European catalogue
+
+Hosted startup and repeated builds reuse the saved catalogue. There is no
+scheduled refresh. To update a local cache, stop the explorer, let any
+prefetch finish and run
+
+```sh
+uv run sunward catalogue refresh
+```
+
+This downloads fresh `allCountries.zip` and `countryInfo.txt`.
+Use the same `--cache-dir` as for exploration.
+Sunward checks the new exports before replacing the catalogue and keeps
+one previous full snapshot in `catalogue-europe-previous/`. A legacy
+`cities500.zip` snapshot gets its own backup as described below.
+Refresh leaves cached weather in place and requests no weather.
+For the server, follow the [Compose procedure](DEPLOY.md#refresh-the-town-catalogue).
 
 ### Upgrade an existing catalogue
 
@@ -184,17 +210,17 @@ build directory. See `uv run sunward explore --help`.
 
 Run [catalogue build](#build-the-european-catalogue) first. The explorer
 automatically opens the built catalogue and `ifs-europe` dataset. A fresh
-workspace includes all supported countries. Existing saved exclusions
+browser profile includes all supported countries. Existing saved exclusions
 remain in effect. Use the same `--dataset` as prefetch if you chose a custom
-name. To read raw GeoNames inputs directly, use `--geonames DIR` or
-`SUNWARD_GEONAMES`. These override the built catalogue.
+name. Pass `--geonames DIR` to read raw GeoNames inputs directly for a
+single run. The next launch uses the built catalogue again.
 
 Without a built catalogue, the explorer defaults to the original
 `ifs-europe-no-fr-es-december` dataset. Use `explore --december-study` to
 select that historical setup explicitly. Its original files under
 `.sunward-cache/discovery-europe-no-fr-es-december/` exclude France and
 Spain, including islands. The December replay with raw inputs uses
-`cities500.zip` and starts with those country exclusions in a fresh workspace.
+`cities500.zip` and starts with those country exclusions in a fresh browser profile.
 [Matching rules and attribution](docs/specs/european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist)
 
 Start with **Find a town** and inspect Sanremo. **Stay and dates** previews
@@ -203,6 +229,12 @@ weighted preferences. **Search area** applies country choices to this search.
 Exclusions take priority. **Save exclusions as defaults** affects future
 searches. **Saved searches and favourites** stores applied settings and
 town IDs. Reopening a search evaluates it against current observations.
+
+Sunward uses `localStorage` in the current browser profile. Use the same
+scheme, host and port to reopen your items. Other profiles and devices
+start empty. Anyone using the same profile at that address can see your
+items. Clearing site data removes them. If storage is blocked or full,
+you can still search. Check for a save confirmation before leaving.
 
 ### Map and weather access
 
@@ -216,11 +248,14 @@ provider, edit the HTTPS raster template, zoom limit and attribution links
 in [map.json](web/public/map.json) and rebuild. If tiles fail, continue
 with the list and use **Retry map** when connected.
 
-Weather starts empty without a compatible cache. The explorer uses
-`https://meteo.tuks.cz/v1/archive`, ECMWF IFS O1280 and revision
-`tuks-ifs-observed-2026-12-17`. The CLI import setting `OPEN_METEO_BASE_URL`
-does not override this binding. Select a separate `--dataset` for a new
-cache if an existing source differs. Town detail labels predicted matches
+The hosted explorer reaches Open-Meteo on its private Compose network.
+The local explorer and `prefetch` use `https://meteo.tuks.cz/v1/archive`
+and need the public Tuks route for new downloads. Both routes share the
+same cache identity (the Tuks URL, ECMWF IFS O1280 and revision
+`tuks-ifs-observed-2026-12-17`). The CLI import setting
+`OPEN_METEO_BASE_URL` does not override this binding. Select a separate
+`--dataset` for a new cache if an existing source differs.
+Town detail labels predicted matches
 and uses any compatible independent checks in the dataset with the
 `-town-verification` suffix.
 
@@ -250,17 +285,17 @@ time or what happened after a download started.
 
 ### Backup and rollback
 
-- Stop Sunward before copying or restoring data. Back up
-  `~/Library/Application Support/Sunward/workspace.sqlite3` or the file in
-  your `--workspace` directory. This holds favourites, searches and defaults.
-  A migration from an older database keeps `workspace.before-v1.sqlite3`
-  when available. To roll back, preserve the current file separately and
-  copy the matching backup back as `workspace.sqlite3`.
-- Weather lives under `--cache-dir` (default `.sunward-cache/`). The default
+- The server backup covers weather and the catalogue. Personal items stay
+  in your browser. Older `workspace.sqlite3` files are left untouched.
+  Sunward no longer reads them or imports their contents automatically.
+  Keep a copy and use the previous version to review any records you want
+  to recreate in your browser.
+- Weather lives under `--cache-dir` or `SUNWARD_CACHE_DIR` (default
+  `.sunward-cache/`). The default
   dataset with a built catalogue is `ifs-europe`. To clear only its weather,
   stop all writers and move its dataset directory, including
-  `.explorer-job/`, to a backup location. Leave the discovery catalogue,
-  independent checks and personal workspace in place. To locate that
+  `.explorer-job/`, to a backup location. Leave the discovery catalogue and
+  independent checks in place. To locate that
   directory for any dataset, substitute its name below.
 
 ```sh
@@ -288,8 +323,9 @@ npm run e2e
 ```
 
 For the optional real study checks, use the original December-only cache,
-discovery inputs, Sanremo town verification and reliability export. Set `SUNWARD_GEONAMES` to the
-absolute path of the pinned GeoNames directory for full geography checks.
+discovery inputs, Sanremo town verification and reliability export. For full
+geography checks, set the test-only variable `SUNWARD_STUDY_GEONAMES` to
+the absolute path of the pinned `cities500.zip` and `countryInfo.txt` directory.
 From the repository root run
 
 ```sh
@@ -308,9 +344,9 @@ It makes no bulk requests to Tuks.
 Use the existing Tuks archive and import the shortlist and dates you need.
 The CLI appends `/v1/archive` to `OPEN_METEO_BASE_URL`. To add towns or
 dates, use the same endpoint, dataset and archive revision. Start a fresh
-dataset when the endpoint or archive revision changes. Use `./refresh.sh`
+dataset when the endpoint or archive revision changes. Use `deploy/refresh.sh`
 on Ubuntu when you need newer published IFS files.
-[Deployment runbook](open_meteo_deployment/README.md)
+[Deployment runbook](DEPLOY.md#refresh-the-archive)
 
 The example adds one year for the towns in the input CSV. Supply only the
 towns and dates you need to import. Keep Sanremo in the comparison CSV to
@@ -516,8 +552,8 @@ export candidate cells using `--cells-csv` and their towns using `--towns-csv`.
 ## Local diagnostics
 
 Set `SUNWARD_DIAGNOSTICS=1` for one run to get JSON lines on stderr.
-Omit it on the next launch to turn them off. CLI reports still go to
-stdout. Try an offline comparison, then use the optional `jq` filter to
+Set `SUNWARD_DIAGNOSTICS=0` to override a persistent setting in `.env`.
+CLI reports still go to stdout. Try an offline comparison, then use the optional `jq` filter to
 watch download runs while using the explorer at `http://127.0.0.1:8765`.
 The filter hides ordinary startup and error messages. Remove the pipe
 and redirection to see them.
@@ -551,8 +587,9 @@ SUNWARD_DIAGNOSTICS=1 uv run sunward explore --no-browser 2>&1 |
   HTTP 409, refresh stale results on `conflict`. On `failed`, check the
   named local dependency, such as `catalogue`, `binding` or `weather`.
 - **Commands**. Check `sunward.command` for outcome, known exit code
-  and total archive request time in milliseconds. Consult the report
-  for incomplete locations. For `import-grid`, compare `expected_cells`
+  and total archive request time in milliseconds. Argument and settings
+  errors occur before diagnostics start. Consult the report for incomplete
+  locations. For `import-grid`, compare `expected_cells`
   with `complete_cells`, which includes `cached_cells` skipped at startup.
   Interrupted counts cover finished tiles. Repeat the same import to
   recheck any writes in the interrupted tile. On a `lock` conflict, wait

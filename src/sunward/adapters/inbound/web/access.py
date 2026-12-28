@@ -1,4 +1,4 @@
-"""Restrict each explorer to one browser origin and protect hosted workspaces."""
+"""Restrict each explorer to one browser origin and protect hosted data."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from secrets import compare_digest
 from typing import TYPE_CHECKING
 
 from fastapi import Response
+
+from sunward.features.runtime_configuration.application.hostname import is_hosted_hostname
 
 if TYPE_CHECKING:
     from fastapi import Request
@@ -25,8 +27,7 @@ class BrowserAccess:
     def __post_init__(self) -> None:
         if self.password is None and re.fullmatch(r"http://127\.0\.0\.1(:[0-9]+)?", self.origin):
             return
-        label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-        if not re.fullmatch(rf"https://{label}(?:\.{label})+", self.origin):
+        if not self.origin.startswith("https://") or not is_hosted_hostname(self.origin.removeprefix("https://")):
             msg = "Set SUNWARD_HOST to the lowercase public DNS name without scheme, path or port."
             raise ValueError(msg)
         if not self.password or not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", self.password):

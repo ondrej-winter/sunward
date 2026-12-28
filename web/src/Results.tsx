@@ -33,7 +33,8 @@ import { RuleEditor, Reasons, Months, type Choice, statuses, type Rule, type Ass
 import { Reference, Comparison, type Place } from './Reference'
 
 import { Detail } from './Detail'
-import { Personal, initialMap, type Item } from './Personal'
+import { Personal, initialMap } from './Personal'
+import { defaultExclusions, type SavedSearch } from './personalStorage'
 export interface Town {
   choice: Choice | null
   delta: number | null
@@ -228,7 +229,7 @@ interface Refresh {
 }
 
 export function Results({ refreshCoverage }: Refresh) {
-  const [state, restore] = useState<{ item?: Item; key: number }>({ key: 0 })
+  const [state, restore] = useState<{ item?: SavedSearch; key: number }>({ key: 0 })
   return (
     <ExplorerSearch
       refreshCoverage={refreshCoverage}
@@ -243,7 +244,7 @@ function ExplorerSearch({
   restored,
   open,
   refreshCoverage,
-}: Refresh & { restored?: Item; open: (item?: Item) => void }) {
+}: Refresh & { restored?: SavedSearch; open: (item?: SavedSearch) => void }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const start = restored?.payload
   const [view, setView] = useState(start?.view ?? initialMap)
@@ -260,7 +261,10 @@ function ExplorerSearch({
   const [offset, setOffset] = useState(0)
   const [attempt, retry] = useState(0)
   const [data, setData] = useState<{ query: string; result?: Page; error?: string }>()
-  const [area, setArea] = useState<{ countries: string[]; excluded: string[] } | undefined>(start?.area)
+  const [area, setArea] = useState(() => {
+    const excluded = start?.area.excluded ?? defaultExclusions()
+    return excluded && { countries: start?.area.countries ?? [], excluded }
+  })
   const { registry, failed, reload } = useRegistry()
   const [stat, setStat] = useState(start?.display.statistic ?? standard)
   const [measure, setMeasure] = useState<Measure | undefined>(start?.display.measure)
@@ -436,6 +440,7 @@ function ExplorerSearch({
                 />
               )}
               <Personal
+                registry={registry}
                 restored={restored}
                 open={open}
                 selected={selected}

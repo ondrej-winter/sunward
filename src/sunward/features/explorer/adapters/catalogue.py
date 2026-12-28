@@ -22,12 +22,13 @@ from sunward.features.climate.adapters.geonames import (
 from sunward.features.climate.domain import IFS_MODEL, Location
 from sunward.features.climate.grid import IFS_GRID, IfsCell
 from sunward.features.explorer.domain import Town
+from sunward.features.runtime_configuration.application.dtos.app_settings import CATALOGUE_DIR_NAME
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
+    from datetime import date
     from pathlib import Path
 
-EUROPE = "catalogue-europe"
 FULL_VERSION = 2
 DECEMBER_CUTOFF_KM = 25.0
 COUNTRY_HASH = "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04"
@@ -61,7 +62,7 @@ def _validated(towns: Iterable[Town]) -> Iterator[Town]:
         yield town
 
 
-def full(directory: Path, vintage: str, *, cutoff: float = IFS_CUTOFF_KM) -> Catalogue:
+def full(directory: Path, *, catalogue_date: date | None = None, cutoff: float = IFS_CUTOFF_KM) -> Catalogue:
     """Match populated places including temporarily excluded countries."""
     cities = source_archive(directory, december=cutoff == DECEMBER_CUTOFF_KM)
     info = directory / "countryInfo.txt"
@@ -81,11 +82,12 @@ def full(directory: Path, vintage: str, *, cutoff: float = IFS_CUTOFF_KM) -> Cat
         )
         for m in matches(cities, european_codes(info), cutoff, IFS_MODEL)
     )
+    snapshot_date = catalogue_date.isoformat() if catalogue_date else "unspecified"
     metadata = {
         "archive": cities.name,
         "cities": fingerprint,
         "countries": country_hash,
-        "date": "2026-12-16" if fingerprint == STUDY_HASH and country_hash == COUNTRY_HASH else vintage,
+        "date": "2026-12-16" if fingerprint == STUDY_HASH and country_hash == COUNTRY_HASH else snapshot_date,
         "bounds": ARCHIVE_BOUNDS,
         "cutoff": cutoff,
         "grid": IFS_GRID,
@@ -151,7 +153,7 @@ def _rows(root: Path, cutoff: float) -> Iterator[Town]:
 
 def evidence_rows(root: Path) -> tuple[Iterator[Town], dict[str, object]]:
     """Stream validated places so prefetch only needs to retain unique IDs."""
-    europe = root.name == EUROPE
+    europe = root.name == CATALOGUE_DIR_NAME
     cutoff = IFS_CUTOFF_KM if europe else DECEMBER_CUTOFF_KM
     scope = root / "scope.json"
     hashes = manifest(root) if europe else json.loads(scope.read_text()) if scope.exists() else {}

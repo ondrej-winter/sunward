@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-DEPLOYMENT = Path(__file__).resolve().parents[2] / "open_meteo_deployment"
+DEPLOYMENT = Path(__file__).resolve().parents[2] / "deploy"
 FIELDS = ("temperature_2m", "precipitation", "direct_radiation")
 SYNC_ARGS = "run --rm -T open-meteo-bootstrap ecmwf_ifs static,temperature_2m,precipitation,direct_radiation"
 REGION_ARGS = "--bounding-box 27,-32,82,60 --concurrent 1 --max-concurrent-reads 2"
@@ -26,7 +26,7 @@ def deployment(tmp_path: Path) -> Deployment:
     for name in ("start.sh", "refresh.sh"):
         shutil.copy2(DEPLOYMENT / name, scripts)
     archive = tmp_path / "archive with spaces"
-    (scripts / ".env.open-meteo").write_text(f"OPEN_METEO_DATA_DIR='{archive}'\n")
+    (scripts / ".env").write_text(f"OPEN_METEO_DATA_DIR='{archive}'\n")
 
     sample = tmp_path / "sample"
     full = tmp_path / "full"
@@ -63,10 +63,14 @@ fi
 mkdir -p -- "$OPEN_METEO_DATA_DIR"
 """,
         "docker": """
+[ "$*" != "network inspect edge" ] || exit 0
 [ "$1" = compose ]
 shift
-[ "$1" = --env-file ] && [ "$3" = --env-file ] && [ "$5" = --file ]
-shift 6
+if [ "$*" = "config --environment" ]; then
+    [ -f .env ]
+    printf 'OPEN_METEO_DATA_DIR=%s\n' "${OPEN_METEO_DATA_DIR:-$TEST_ARCHIVE}"
+    exit 0
+fi
 printf '%s\n' "$*" >> "$TEST_LOG"
 if [ "$1" = run ]; then
     [ "${TEST_FAIL_SYNC:-0}" = 0 ] || exit 12
@@ -93,6 +97,7 @@ fi
     )
     env = os.environ | {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "TEST_ARCHIVE": str(archive),
         "TEST_DATES": str(dates),
         "TEST_FULL": str(full),
         "TEST_SAMPLE": str(sample),
@@ -129,14 +134,15 @@ def test_start_bootstraps_once_and_refresh_updates_each_time(deployment) -> None
     started = run_script(deployment, "start.sh")
     assert started.returncode == 0, started.stderr
     assert (archive / "ecmwf_ifs" / "static" / "HSURF.om").is_file()
-    assert run_script(deployment, "start.sh", "--wait").returncode == 0
+    assert run_script(deployment, "start.sh").returncode == 0
     assert run_script(deployment, "refresh.sh").returncode == 0
     assert run_script(deployment, "refresh.sh", "--wait").returncode == 0
     sync = sync_call("2017-2026")
     assert calls(deployment) == [
         sync,
         RECREATE,
-        "up --detach --wait open-meteo",
+        "up --detach --build --wait explorer",
+        "up --detach --build --wait open-meteo explorer",
         sync,
         RECREATE,
         sync,

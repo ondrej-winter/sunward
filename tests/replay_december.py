@@ -11,8 +11,9 @@ from time import monotonic
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import Settings, build_app
+from sunward.bootstrap.explorer import build_app
 from sunward.features.climate.adapters.cache import ParquetCache
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_pilot_failures import run_cli
 
 STUDY = Path(".sunward-cache/discovery-europe-no-fr-es-december")
@@ -88,6 +89,8 @@ def test_cli_replay(monkeypatch, offline) -> None:
                 monkeypatch,
                 "compare-history",
                 str(STUDY / "cells.csv"),
+                "--cache-dir",
+                str(STUDY.parent),
                 "--dataset",
                 DATASET,
                 "--end-year",
@@ -117,20 +120,25 @@ def test_cli_replay(monkeypatch, offline) -> None:
 
 def test_real_status(offline) -> None:
     async def read_status() -> None:
-        app = build_app(Settings())
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+        app = build_app(AppSettings(), december_study=True)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=AppSettings().origin) as client:
             assert (await client.get("/api/status")).json() == {"sanremo": True}
 
     asyncio.run(read_status())
     assert offline == []
 
 
-def test_web_replay(offline, tmp_path) -> None:
-    raw = getenv("SUNWARD_GEONAMES")
-    app = build_app(Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path))
+@pytest.fixture
+def study_geonames() -> Path | None:
+    raw = getenv("SUNWARD_STUDY_GEONAMES")
+    return Path(raw) if raw else None
+
+
+def test_web_replay(offline, study_geonames) -> None:
+    app = build_app(AppSettings(), december_study=True, geonames=study_geonames)
 
     async def verify() -> None:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=AppSettings().origin) as client:
             start = monotonic()
             cold = await client.get("/api/results")
             elapsed = monotonic() - start
@@ -176,9 +184,8 @@ def test_web_replay(offline, tmp_path) -> None:
     assert offline == []
 
 
-def test_mandatory_december_rule(offline, tmp_path) -> None:
-    raw = getenv("SUNWARD_GEONAMES")
-    app = build_app(Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path))
+def test_mandatory_december_rule(offline, study_geonames) -> None:
+    app = build_app(AppSettings(), december_study=True, geonames=study_geonames)
     rule = {
         "metric": {"measure": {"key": "pleasant_winter_days"}, "statistic": {"method": "frequency", "target": 2}},
         "operator": ">=",
@@ -187,7 +194,7 @@ def test_mandatory_december_rule(offline, tmp_path) -> None:
     }
 
     async def verify() -> None:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=Settings().origin) as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=AppSettings().origin) as client:
             for years, passed, towns, failed in [(9, 2405, 5909, 27879), (5, 2486, 6065, 27798)]:
                 params = {"years": years, "rules": json.dumps([rule])}
                 response = await client.get("/api/results", params=params)
@@ -205,10 +212,9 @@ def test_mandatory_december_rule(offline, tmp_path) -> None:
     assert offline == []
 
 
-def test_relative_december_preferences(offline, tmp_path) -> None:
-    raw = getenv("SUNWARD_GEONAMES")
-    settings = Settings(december_study=True, geonames=Path(raw) if raw else None, workspace=tmp_path)
-    marker = ParquetCache(settings.cache, settings.dataset).directory
+def test_relative_december_preferences(offline, study_geonames) -> None:
+    settings = AppSettings()
+    marker = ParquetCache(settings.cache, DATASET).directory
     stamp = marker.stat().st_mtime_ns
 
     def preference(measure, operator, method, weight="medium"):
@@ -221,7 +227,7 @@ def test_relative_december_preferences(offline, tmp_path) -> None:
         }
 
     async def verify() -> None:
-        app = build_app(settings)
+        app = build_app(settings, december_study=True, geonames=study_geonames)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=settings.origin) as client:
             results = {}
             required = {
@@ -265,7 +271,7 @@ def test_relative_december_preferences(offline, tmp_path) -> None:
                 "/api/results", params={"years": 9, "rules": json.dumps(rules), "sort": "preference"}
             )
             assert changed.json()["total"] == PASSING_TOWNS
-        restarted = build_app(settings)
+        restarted = build_app(settings, december_study=True, geonames=study_geonames)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=restarted), base_url=settings.origin) as client:
             again = await client.get(changed.request.url)
             assert again.json()["rows"] == changed.json()["rows"]

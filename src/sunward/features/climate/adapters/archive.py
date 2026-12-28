@@ -7,7 +7,6 @@ from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from math import isfinite
-from os import getenv
 from time import perf_counter, sleep
 from typing import TYPE_CHECKING
 
@@ -30,24 +29,9 @@ _HOURS_PER_DAY = 24
 RETRY_DELAYS = (0.25, 0.5)
 
 
-def endpoint_url() -> httpx.URL:
-    """Read the required base URL and append the archive path."""
-    value = getenv("OPEN_METEO_BASE_URL", "").strip()
-    if not value:
-        msg = "Set OPEN_METEO_BASE_URL to configure the archive endpoint."
-        raise ValueError(msg)
-    try:
-        url = httpx.URL(value)
-    except httpx.InvalidURL as exc:
-        msg = "OPEN_METEO_BASE_URL is not a valid URL."
-        raise ValueError(msg) from exc
-    if url.port is not None and not 1 <= url.port <= 65535:  # noqa: PLR2004 - TCP port range
-        msg = "OPEN_METEO_BASE_URL must use a port from 1 through 65535."
-        raise ValueError(msg)
-    if url.scheme not in {"http", "https"} or not url.host or url.userinfo or url.raw_path != b"/" or url.fragment:
-        msg = "OPEN_METEO_BASE_URL must contain an HTTP(S) scheme, host and optional port."
-        raise ValueError(msg)
-    return url.copy_with(path="/v1/archive")
+def endpoint_url(base_url: str) -> httpx.URL:
+    """Append the archive path to the configured origin."""
+    return httpx.URL(base_url).copy_with(path="/v1/archive")
 
 
 def fetch_archive(

@@ -1,3 +1,4 @@
+import { saveExclusions } from './personalStorage'
 import { Globe2, Database } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -36,18 +37,12 @@ export function Area({
     country(a).localeCompare(country(b)),
   )
   const [message, setMessage] = useState('')
-  async function save() {
-    setMessage('Saving…')
+  function save() {
     try {
-      const response = await fetch('/api/defaults', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ excluded: omit }),
-      })
-      if (!response.ok) throw Error()
+      saveExclusions(omit)
       setMessage('Default exclusions saved.')
     } catch {
-      setMessage('Could not save exclusions. Try again.')
+      setMessage('Could not save exclusions. Check browser storage permissions and free space.')
     }
   }
   return (
@@ -98,7 +93,7 @@ export function Area({
           <div>
             <p>
               Leave the first list empty for Europe. Use ⌘-click to select multiple countries or clear a
-              selection. Exclusions take priority.
+              selection. Exclusions take priority. Saved defaults apply to new searches in this browser.
             </p>
             {catalogue.restricted && (
               <p>

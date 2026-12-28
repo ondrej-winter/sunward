@@ -158,9 +158,11 @@ def test_synthetic_offline_report_and_export(monkeypatch, capsys, tmp_path, inco
         return httpx.Response(200, json=reply)
 
     mock_http(monkeypatch, httpx.MockTransport(respond))
-    dates_args = ["--start", dates[0], "--end", dates[-1], "--cache-dir", str(cache)]
+    dates_args = ["--start", dates[0], "--end", dates[-1]]
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", str(cache))
     monkeypatch.setattr("sys.argv", ["sunward", "import", str(imported), *dates_args])
     assert main() == int(incomplete)
+    assert any(cache.rglob("*.parquet"))
     capsys.readouterr()
 
     def unexpected(request: httpx.Request) -> httpx.Response:

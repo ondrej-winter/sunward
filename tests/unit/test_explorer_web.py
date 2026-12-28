@@ -4,7 +4,8 @@ from http import HTTPStatus
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import Settings, build_app
+from sunward.bootstrap.explorer import build_app
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -19,7 +20,7 @@ def test_explore_launch(tmp_path, monkeypatch, capsys) -> None:
 
 def test_local_only(tmp_path) -> None:
     (tmp_path / "index.html").write_text("Sunward")
-    app = build_app(Settings(assets=tmp_path, cache=tmp_path))
+    app = build_app(AppSettings(assets=tmp_path, cache=tmp_path))
 
     async def check() -> None:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as client:
@@ -64,4 +65,4 @@ def test_bad_launch_settings_fail_before_setup(monkeypatch, tmp_path, capsys, fl
 
 
 def test_default_http_port_uses_browser_origin() -> None:
-    assert Settings(port=80).origin == "http://127.0.0.1"
+    assert AppSettings(port=80).origin == "http://127.0.0.1"

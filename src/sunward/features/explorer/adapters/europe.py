@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import csv
+import fcntl
 import json
+import os
 from collections import Counter
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from shutil import copyfile
@@ -29,14 +31,17 @@ from sunward.features.climate.adapters.geonames import (
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.domain import IFS_MODEL, Location
 from sunward.features.climate.grid import IFS_GRID, IfsCell
-from sunward.features.explorer.adapters.catalogue import EUROPE, FULL_VERSION, manifest
+from sunward.features.explorer.adapters.catalogue import FULL_VERSION, manifest
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+    from datetime import date
     from io import TextIOWrapper
 
 DATASET = "ifs-europe"
 _SOURCE = "https://download.geonames.org/export/dump/"
 _BACKUP = "catalogue-europe-cities500"
+_PREVIOUS = "catalogue-europe-previous"
 
 
 def _inputs(directory: Path, local: Path | None, archive: str) -> None:
@@ -54,7 +59,7 @@ def _inputs(directory: Path, local: Path | None, archive: str) -> None:
                         for chunk in response.iter_bytes():
                             output.write(chunk)
     except httpx.HTTPError as exc:
-        msg = f"Cannot download GeoNames inputs. Retry or use --geonames with local files. {exc}"
+        msg = f"Cannot download GeoNames inputs. Retry or use catalogue build --geonames for an offline build. {exc}"
         raise ValueError(msg) from exc
 
 
@@ -138,7 +143,7 @@ def _export(directory: Path, archive: str) -> dict[str, object]:
     return report
 
 
-def _reuse(root: Path, saved: dict[str, object], local: Path | None, vintage: str | None) -> dict[str, object]:
+def _reuse(root: Path, saved: dict[str, object], local: Path | None, catalogue_date: date | None) -> dict[str, object]:
     if local is not None:
         archive = source_archive(local)
         if archive.name != saved.get("archive", CITIES500) or (
@@ -147,7 +152,7 @@ def _reuse(root: Path, saved: dict[str, object], local: Path | None, vintage: st
         ) != (digest(archive), digest(local / "countryInfo.txt")):
             msg = "A different catalogue already exists. Use --upgrade for cities500 or choose another --cache-dir."
             raise ValueError(msg)
-    if vintage and vintage != saved["date"]:
+    if catalogue_date and catalogue_date.isoformat() != saved["date"]:
         msg = "A different catalogue date already exists. Choose a separate --cache-dir."
         raise ValueError(msg)
     if saved["max_distance_km"] == IFS_CUTOFF_KM:
@@ -155,35 +160,109 @@ def _reuse(root: Path, saved: dict[str, object], local: Path | None, vintage: st
     return _upgrade_cutoff(root, saved)
 
 
-def build(cache: Path, local: Path | None, vintage: str | None, *, upgrade: bool = False) -> dict[str, object]:
-    """Build from allCountries, preserving the previous snapshot on explicit migration."""
-    root = cache / EUROPE
+@contextmanager
+def _writer(cache: Path) -> Generator[None]:
+    """Serialize catalogue publishers without locking the weather dataset."""
+    cache.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(cache, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            msg = "A catalogue build or refresh is already running."
+            raise ValueError(msg) from exc
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def build(
+    root: Path, local: Path | None = None, catalogue_date: date | None = None, *, upgrade: bool = False
+) -> dict[str, object]:
+    """Reuse the checked snapshot unless explicitly upgrading a legacy catalogue."""
     archive = source_archive(local).name if local else ALL_COUNTRIES
     if upgrade and archive != ALL_COUNTRIES:
         msg = "Upgrading requires allCountries.zip and countryInfo.txt."
         raise ValueError(msg)
-    saved = manifest(root, for_build=True) if root.exists() else None
-    if saved and (not upgrade or saved["version"] != 1):
-        return _reuse(root, saved, local, vintage)
-    backup = cache / _BACKUP
-    if saved and backup.exists():
-        msg = f"Backup already exists at {backup}. Move it before upgrading."
-        raise ValueError(msg)
-    cache.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=cache) as stage:
-        directory = Path(stage)
+    with _writer(root.parent):
+        if root.exists():
+            saved = manifest(root, for_build=True)
+            if not upgrade or saved["version"] != 1:
+                return _reuse(root, saved, local, catalogue_date)
+        return _publish(root, archive, local, catalogue_date, backup=root.with_name(_BACKUP))
+
+
+def refresh(root: Path) -> dict[str, object]:
+    """Fetch current allCountries and countryInfo, preserving one previous snapshot."""
+    with _writer(root.parent):
+        saved = manifest(root, for_build=True) if root.exists() else None
+        backup = _BACKUP if saved and saved["version"] == 1 else _PREVIOUS
+        return _publish(root, ALL_COUNTRIES, None, None, backup=root.with_name(backup))
+
+
+def _publish(
+    root: Path, archive: str, local: Path | None, catalogue_date: date | None, *, backup: Path
+) -> dict[str, object]:
+    if root.exists() and (backup.exists() or backup.is_symlink()):
+        if backup.name == _BACKUP:
+            msg = f"Backup already exists at {backup}. Move it before upgrading."
+            raise ValueError(msg)
+        _check_previous(backup)
+    with TemporaryDirectory(dir=root.parent) as stage:
+        directory = Path(stage) / "new"
+        directory.mkdir()
         _inputs(directory, local, archive)
+        downloaded = datetime.now(UTC) if local is None else None
         report = _export(directory, archive)
-        report["date"] = (vintage or "unspecified") if local else datetime.now(UTC).date().isoformat()
+        if downloaded:
+            report["downloaded_at"] = downloaded.isoformat()
+            report["date"] = downloaded.date().isoformat()
+        else:
+            report["date"] = catalogue_date.isoformat() if catalogue_date else "unspecified"
         (directory / "scope.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        if saved:
-            root.rename(backup)
-        try:
-            directory.rename(root)
-        finally:
-            if saved and not root.exists():
-                backup.rename(root)
+        manifest(directory)
+        _install(directory, root, backup)
     return report
+
+
+def _install(directory: Path, root: Path, backup: Path) -> None:
+    """Keep both earlier snapshots recoverable until the new one is in place."""
+    if not root.exists():
+        directory.rename(root)
+        return
+    retired = directory.parent / "retired"
+    if backup.exists():
+        backup.rename(retired)
+    try:
+        root.rename(backup)
+        directory.rename(root)
+    finally:
+        if not root.exists():
+            backup.rename(root)
+        if retired.exists() and not backup.exists():
+            retired.rename(backup)
+
+
+def _check_previous(backup: Path) -> None:
+    """Only rotate a managed allCountries backup with no extra files."""
+    names = {
+        ALL_COUNTRIES,
+        "countryInfo.txt",
+        "scope.json",
+        "towns.csv",
+        "cells.csv",
+        "administrative.csv",
+        "evidence.csv",
+    }
+    if (
+        backup.is_symlink()
+        or not backup.is_dir()
+        or {p.name for p in backup.iterdir()} != names
+        or any((backup / name).is_symlink() or not (backup / name).is_file() for name in names)
+        or manifest(backup)["version"] != FULL_VERSION
+    ):
+        msg = f"Unexpected files in {backup}. Move it before refreshing."
+        raise ValueError(msg)
 
 
 def _upgrade_cutoff(root: Path, saved: dict[str, object]) -> dict[str, object]:

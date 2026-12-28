@@ -9,7 +9,7 @@ dates when a comparison needs them. A Europe-wide scan is a separate
 follow-on. Reuse the same endpoint, dataset and archive revision for
 [on-demand imports](../../README.md#import-and-compare-ecmwf-ifs-from-2017).
 If newer IFS files are needed, the operator can
-[refresh the Ubuntu archive](../../open_meteo_deployment/README.md)
+[refresh the Ubuntu archive](../../DEPLOY.md#refresh-the-archive)
 before importing the requested dates.
 
 ## Follow-on status
@@ -171,7 +171,7 @@ largest source object in the captured selection was 36.23 GB before cropping.
 The IFS refresh checks the historical files and recreates the API with a
 read-only mount of the downloaded archive. Record size on the reported
 100 GB filesystem and verify the resulting API responses on Ubuntu.
-[IFS deployment runbook](../../open_meteo_deployment/README.md) ·
+[IFS deployment runbook](../../DEPLOY.md#refresh-the-archive) ·
 [Open-Meteo public data](https://github.com/open-meteo/open-data) ·
 [Pinned regional block selection](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Helper/SyncBoundingBox.swift)
 

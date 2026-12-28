@@ -1,6 +1,7 @@
 import csv
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import duckdb
 import httpx
@@ -11,6 +12,7 @@ from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import observation
 from tests.unit.test_archive_cli import mock_http, synthetic_reply
 
+PILOT = str(Path(__file__).resolve().parents[2] / "examples/pilot.csv")
 DECEMBER_DATES = ["2025-12-29", "2025-12-30", "2025-12-31"]
 USAGE_ERROR_EXIT_CODE = 2
 
@@ -683,7 +685,15 @@ def test_bad_cache_identity_is_not_an_era5_report(monkeypatch, tmp_path, capsys,
     cache.directory.mkdir()
     (cache.directory / marker).write_text(content)
     with pytest.raises(SystemExit) as exc:
-        run_cli(monkeypatch, "compare", "examples/pilot.csv", "--year", "2025", "--cache-dir", str(tmp_path))
+        run_cli(
+            monkeypatch,
+            "compare",
+            PILOT,
+            "--year",
+            "2025",
+            "--cache-dir",
+            str(tmp_path),
+        )
     assert exc.value.code == USAGE_ERROR_EXIT_CODE
     output = capsys.readouterr()
     assert not output.out
@@ -695,7 +705,7 @@ def test_unwritable_export_reports_a_cli_error(monkeypatch, tmp_path, capsys) ->
         run_cli(
             monkeypatch,
             "compare",
-            "examples/pilot.csv",
+            PILOT,
             "--year",
             "2025",
             "--cache-dir",

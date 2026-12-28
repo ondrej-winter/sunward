@@ -8,13 +8,12 @@ from calendar import monthrange
 from dataclasses import asdict
 from datetime import date
 from functools import partial
-from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx
 
-from sunward.adapters.inbound.cli.discovery import catalogue_arguments, prefetch_arguments
+from sunward.adapters.inbound.cli.discovery import catalogue_arguments, geonames_arguments, prefetch_arguments
 from sunward.adapters.inbound.cli.report import ComparisonReport, HistoryReport, render_history_report, render_report
 from sunward.diagnostics import current, failure_stage
 from sunward.features.climate.adapters.analysis import RANKINGS, compare
@@ -31,8 +30,8 @@ from sunward.features.climate.adapters.towns import TownSelection, export_town_s
 from sunward.features.climate.application import ArchiveError, archive_summary, import_archives, import_grid
 from sunward.features.climate.domain import IFS_MODEL, IFS_START, MODEL, SANREMO, Period, Thresholds, parse_date
 from sunward.features.climate.grid import grid_cell_type
-from sunward.features.explorer.adapters.catalogue import EUROPE
-from sunward.features.explorer.adapters.europe import DATASET
+from sunward.features.runtime_configuration.adapters.inbound.env_settings_adapter import EnvSettingsAdapter
+from sunward.features.runtime_configuration.application.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
     import argparse
@@ -44,12 +43,24 @@ _GRID_PROGRESS_INTERVAL = 25
 _PERIODS = ("winter", *(f"{month:02}" for month in range(1, 13)))
 
 
+def configure_runtime(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Resolve one settings snapshot after parsing the selected command."""
+    options = {name: getattr(args, name) for name in ("cache", "assets", "port") if hasattr(args, name)}
+    fields = ["diagnostics_enabled", *options]
+    if args.command in {"diagnose", "import", "import-grid"}:
+        fields.append("open_meteo_base_url")
+    try:
+        args.settings = EnvSettingsAdapter().load(*fields, **options)
+    except ConfigurationError as exc:
+        parser.error(str(exc))
+
+
 def configure_commands(parser: argparse.ArgumentParser) -> None:
     """Install commands for archive diagnostics and the offline workflow."""
     commands = parser.add_subparsers(dest="command")
     explore = commands.add_parser("explore", help="Open the local climate explorer.")
     _explore_arguments(explore)
-    catalogue_arguments(commands.add_parser("catalogue", help="Build or inspect the European town catalogue."))
+    catalogue_arguments(commands.add_parser("catalogue", help="Build, refresh or inspect the European town catalogue."))
     prefetch = commands.add_parser(
         "prefetch", allow_abbrev=False, help="Preview missing IFS weather or explicitly start downloading."
     )
@@ -149,7 +160,7 @@ def _shortlist_arguments(parser: argparse.ArgumentParser, *, default_dataset: st
     parser.add_argument(
         "--dataset", default=default_dataset, required=default_dataset is None, help="Cache dataset ID."
     )
-    parser.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"), help="Local Parquet cache directory.")
+    parser.add_argument("--cache-dir", dest="cache", metavar="DIR", help="Local Parquet cache directory.")
 
 
 def _archive_period(args: argparse.Namespace) -> Period:
@@ -162,7 +173,7 @@ def _archive_period(args: argparse.Namespace) -> Period:
 
 def _diagnose(args: argparse.Namespace) -> int:
     period = _archive_period(args)
-    endpoint = endpoint_url()
+    endpoint = endpoint_url(args.settings.require_archive_url())
     report: dict[str, object] = {
         "endpoint": str(endpoint),
         "requested_coordinates": [SANREMO.latitude, SANREMO.longitude],
@@ -194,8 +205,8 @@ def _diagnose(args: argparse.Namespace) -> int:
 def _import(args: argparse.Namespace) -> int:
     period = _archive_period(args)
     locations = read_shortlist(args.shortlist)
-    endpoint = endpoint_url()
-    cache = ParquetCache(args.cache_dir, args.dataset)
+    endpoint = endpoint_url(args.settings.require_archive_url())
+    cache = ParquetCache(args.settings.cache, args.dataset)
     revision = (args.archive_revision or "").strip()
     with cache.lock_import(), httpx.Client(timeout=httpx.Timeout(30, connect=5), follow_redirects=False) as client:
         with failure_stage("binding"):
@@ -222,8 +233,8 @@ def _import_grid(args: argparse.Namespace) -> int:
         if not cell.matches_centre(location.latitude, location.longitude) or location.location_id != cell.cell_id:
             msg = f"{location.location_id!r}: expected native centre {cell.centre} and cell ID {cell.cell_id}."
             raise ValueError(msg)
-    cache = ParquetCache(args.cache_dir, args.dataset)
-    endpoint = endpoint_url()
+    cache = ParquetCache(args.settings.cache, args.dataset)
+    endpoint = endpoint_url(args.settings.require_archive_url())
     revision = args.archive_revision.strip()
     progress = partial(_grid_progress, period, show=args.progress) if args.progress or current() else None
     with cache.lock_import(), httpx.Client(timeout=httpx.Timeout(30, connect=5), follow_redirects=False) as client:
@@ -279,7 +290,7 @@ def _compare(args: argparse.Namespace) -> int:
         check_exports((args.shortlist,), args.csv)
     period = _comparison_period(args)
     locations = read_shortlist(args.shortlist)
-    cache = ParquetCache(args.cache_dir, args.dataset)
+    cache = ParquetCache(args.settings.cache, args.dataset)
     thresholds = _thresholds(args)
     rows = compare(cache, locations, period, thresholds, args.rank_by)
     render_report(
@@ -294,7 +305,7 @@ def _compare_history(args: argparse.Namespace) -> int:
         check_exports((args.shortlist,), args.csv)
     windows = calendar_windows(args.end_year, args.window_years)
     locations = read_shortlist(args.shortlist)
-    cache = ParquetCache(args.cache_dir, args.dataset)
+    cache = ParquetCache(args.settings.cache, args.dataset)
     model = cache.model
     if model == IFS_MODEL and any(window.start < IFS_START for window in windows):
         msg = f"ECMWF IFS comparison windows must start on or after {IFS_START}."
@@ -326,22 +337,15 @@ def _write_json(report: object) -> None:
 
 
 def _explore(args: argparse.Namespace) -> int:
-    from sunward.bootstrap.explorer import Settings, launch  # noqa: PLC0415 - keep browser imports off CLI paths
+    from sunward.bootstrap.explorer import launch  # noqa: PLC0415 - keep browser imports off CLI paths
 
-    built = not args.december_study and (args.cache_dir / EUROPE).exists()
-    dataset = args.dataset if args.dataset is not None else DATASET if built else "ifs-europe-no-fr-es-december"
     return launch(
-        Settings(
-            assets=args.assets,
-            cache=args.cache_dir,
-            dataset=dataset,
-            port=args.port,
-            geonames=args.geonames,
-            workspace=args.workspace,
-            vintage=args.catalogue_date,
-            december_study=args.december_study,
-        ),
+        args.settings,
         browser=not args.no_browser,
+        dataset=args.dataset,
+        december_study=args.december_study,
+        geonames=args.geonames,
+        catalogue_date=args.catalogue_date,
     )
 
 
@@ -349,19 +353,12 @@ def _explore_arguments(explore: argparse.ArgumentParser) -> None:
     explore.add_argument(
         "--december-study", action="store_true", help="Replay the original December catalogue and country defaults."
     )
-    explore.add_argument("--assets", type=Path, default=Path("web/dist"))
-    explore.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"))
+    explore.add_argument("--assets", metavar="DIR")
+    explore.add_argument("--cache-dir", dest="cache", metavar="DIR")
     explore.add_argument(
         "--dataset", help="Defaults to ifs-europe with a built catalogue, otherwise the December study."
     )
-    explore.add_argument("--port", type=int, default=8765)
+    explore.add_argument("--port", type=int)
     explore.add_argument("--no-browser", action="store_true")
-    explore.add_argument(
-        "--geonames",
-        type=Path,
-        default=getenv("SUNWARD_GEONAMES"),
-        help="Directory with allCountries.zip (or legacy cities500.zip) and countryInfo.txt.",
-    )
-    explore.add_argument("--catalogue-date", default="unspecified", help="GeoNames snapshot date (YYYY-MM-DD).")
-    explore.add_argument("--workspace", type=Path, default=Path.home() / "Library/Application Support/Sunward")
+    geonames_arguments(explore)
     explore.set_defaults(run=_explore)

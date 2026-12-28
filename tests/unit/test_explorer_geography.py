@@ -5,14 +5,15 @@ from zipfile import ZipFile
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import Settings, build_app
+from sunward.bootstrap.explorer import DECEMBER_DATASET, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.geonames import matches
 from sunward.features.climate.domain import IFS_MODEL
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 
 
 @pytest.fixture
-def local(tmp_path) -> Settings:
+def local(tmp_path) -> AppSettings:
     (tmp_path / "index.html").write_text("Sunward")
     (tmp_path / "countryInfo.txt").write_text("".join(c + "\t" * 8 + "EU\n" for c in ("FR", "ES", "IT", "RU")))
     points = [
@@ -28,8 +29,8 @@ def local(tmp_path) -> Settings:
             "cities500.txt",
             "".join(f"{key}\t{name}\t\t\t{lat}\t{lon}\tP\tPPL\t{country}\n" for key, name, country, lat, lon in points),
         )
-    settings = Settings(assets=tmp_path, cache=tmp_path, geonames=tmp_path, workspace=tmp_path / "personal")
-    cache = ParquetCache(tmp_path, settings.dataset)
+    settings = AppSettings(assets=tmp_path, cache=tmp_path)
+    cache = ParquetCache(tmp_path, DECEMBER_DATASET)
     with cache.lock_import():
         cache.bind_grid("https://meteo.tuks.cz/v1/archive", "tuks-ifs-observed-2026-12-17", model=IFS_MODEL)
     return settings
@@ -38,7 +39,7 @@ def local(tmp_path) -> Settings:
 def test_geography_filters_before_cells(local) -> None:
     async def verify() -> None:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin
+            transport=httpx.ASGITransport(app=build_app(local, geonames=local.cache)), base_url=local.origin
         ) as client:
             default = (await client.get("/api/results")).json()
             assert (default["total"], default["cells"]) == (5, 4)
@@ -62,40 +63,24 @@ def test_geography_filters_before_cells(local) -> None:
     asyncio.run(verify())
 
 
-def test_defaults_survive_relaunch(local) -> None:
+def test_unmatched_and_invalid_countries(local) -> None:
     async def verify() -> None:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin, headers={"origin": local.origin}
-        ) as client:
-            assert (await client.put("/api/defaults", json={"excluded": ["ES"]})).is_success
-            assert (await client.put("/api/defaults", json={"excluded": ["xx"]})).is_error
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin
-        ) as client:
-            assert (await client.get("/api/defaults")).json()["excluded"] == ["ES"]
-            assert (await client.get("/api/results?exclude=FR")).json()["excluded"] == ["FR"]
-            assert (await client.get("/api/results")).json()["excluded"] == ["ES"]
-
-    asyncio.run(verify())
-
-
-def test_unmatched_and_invalid_defaults(local) -> None:
-    async def verify() -> None:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin, headers={"origin": local.origin}
+            transport=httpx.ASGITransport(app=build_app(local, geonames=local.cache)),
+            base_url=local.origin,
+            headers={"origin": local.origin},
         ) as client:
             response = await client.get("/api/places?name=Remote")
             assert response.is_success
             assert response.json()[0]["status"] == "outside_archive"
-            assert (await client.put("/api/defaults", json={"excluded": ["ZZ"]})).is_error
-            assert (await client.get("/api/defaults")).json()["excluded"] == []
+            assert (await client.get("/api/results?exclude=ZZ")).is_error
+            assert (await client.get("/api/results")).json()["excluded"] == []
 
     asyncio.run(verify())
 
 
 def test_cutoff_and_centre_bounds(local) -> None:
-    assert local.geonames
-    archive = local.geonames / "cities500.zip"
+    archive = local.cache / "cities500.zip"
     first = next(matches(archive, {"IT"}, 9, IFS_MODEL))
     assert first.distance is not None
     assert next(matches(archive, {"IT"}, first.distance, IFS_MODEL)).status == "matched"
@@ -107,12 +92,11 @@ def test_cutoff_and_centre_bounds(local) -> None:
 
 @pytest.mark.parametrize("bad", ["zip", "countries", "missing", "town", "duplicate", "coordinate"])
 def test_unusable_catalogue_is_a_recoverable_conflict(local, bad) -> None:
-    assert local.geonames
-    archive = local.geonames / "cities500.zip"
+    archive = local.cache / "cities500.zip"
     if bad == "zip":
         archive.write_bytes(b"truncated")
     elif bad == "countries":
-        (local.geonames / "countryInfo.txt").write_text("IT\n")
+        (local.cache / "countryInfo.txt").write_text("IT\n")
     else:
         row = "1\tTown\t\t\t42\t9\tP\tPPL\tIT\n"
         with ZipFile(archive, "w") as data:
@@ -124,7 +108,7 @@ def test_unusable_catalogue_is_a_recoverable_conflict(local, bad) -> None:
 
     async def verify() -> None:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(local)), base_url=local.origin
+            transport=httpx.ASGITransport(app=build_app(local, geonames=local.cache)), base_url=local.origin
         ) as client:
             response = await client.get("/api/results")
             assert response.status_code == HTTPStatus.CONFLICT

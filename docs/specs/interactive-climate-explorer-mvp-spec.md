@@ -17,22 +17,29 @@ verification completed on December 23, 2026.
 ## Hosted operating model · 2026-12-28
 
 The primary workflow is now to open a deployed web app. This updates R1,
-R13 and the Mac-only scope below for hosted use. Revision 1 and its
+R13, R16 and the Mac-only scope below for hosted use. Revision 1 and its
 acceptance evidence describe the local launcher, which remains available.
 
-The server owns the catalogue, analysis, persistent weather, download
-checkpoint and personal workspace. A new browser needs only the address
-and access credentials. A fresh deployment prepares the catalogue without
-prefetching weather. R14 and R15 still govern retrieval and recovery.
+The server owns the catalogue, analysis, persistent weather and download
+checkpoint. Each browser stores its own favourites, named searches and
+preferences in `localStorage` for the current origin. A new browser needs
+only the address and access credentials to use shared weather. One Compose project runs the explorer and Open-Meteo
+on the same server. The explorer reaches the IFS archive over Docker DNS
+and retains the Tuks source identity for cache and checkpoint reuse.
+The first start downloads the GeoNames allCountries catalogue automatically.
+Later starts reuse it until the operator runs `sunward catalogue refresh`.
+Catalogue setup and refresh leave weather retrieval to a separate step.
+R14 and R15 still govern retrieval and recovery.
 The browser continues to fetch map tiles directly. A server outage prevents
-access to the hosted workspace. An archive or map outage alone must still
+access to the hosted app. An archive or map outage alone must still
 allow access to existing observations and personal work.
 
 To check the hosted workflow, open a town for one missing month and save
 a favourite. Replace the server container with its data volume attached.
-From a new authenticated session verify the favourite, unchanged weather
-coverage and no repeat transfer. Verify that anonymous clients cannot read
-the workspace or start a download. See the [deployment guide](../../DEPLOY.md).
+Reload in the same browser and verify the favourite, unchanged weather
+coverage and no repeat transfer. A fresh browser profile should see the
+same coverage and an empty personal list. Verify that anonymous clients
+cannot access results or start a download. See the [deployment guide](../../DEPLOY.md).
 
 ## A December search
 
@@ -313,7 +320,9 @@ bound retries, and skip completed work on restart. Refresh affected results
 without moving the user back to an earlier search.
 
 **R16 — Personal workspace.** Persist favourites by town ID, named searches
-and preferences independently of replaceable weather data. Save the applied
+and preferences in the current browser profile, independently of replaceable
+weather data. Clearing site data removes these records. A failed save must
+be visible and leave prior items usable. Save the applied
 geography and exclusions, dates, windows, thresholds, criteria, weights,
 reference and view choices. Preserve month grouping, each relative rule's
 method and frequency target, measure definitions and scoring semantics.

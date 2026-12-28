@@ -7,23 +7,23 @@ from threading import Event
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import Settings, build_app
+from sunward.bootstrap.explorer import DECEMBER_DATASET, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_MODEL, UNITS, ArchiveResult, Location
 from sunward.features.climate.grid import IfsCell
-from sunward.features.explorer.adapters.workspace import Workspace
 from sunward.features.explorer.domain.calendar import DECEMBER
 from sunward.features.explorer.domain.measures import Reading
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_archive_cli import mock_http
 from tests.unit.test_explorer_jobs import response as archive_response
 
 
 @pytest.fixture
-def study(tmp_path) -> Settings:
+def study(tmp_path) -> AppSettings:
     return two_towns(tmp_path)
 
 
-def two_towns(tmp_path) -> Settings:
+def two_towns(tmp_path) -> AppSettings:
     (tmp_path / "index.html").write_text("Sunward")
     directory = tmp_path / "discovery-europe-no-fr-es-december"
     directory.mkdir()
@@ -35,8 +35,8 @@ def two_towns(tmp_path) -> Settings:
         f"3167777,Sanremo,43.81725,7.7772,IT,PPLA3,{cell},2.032,matched\n"
         "333,Unknown,70,80,RU,PPL,,,outside_archive\n"
     )
-    settings = Settings(assets=tmp_path, cache=tmp_path, workspace=tmp_path / "personal")
-    cache = ParquetCache(tmp_path, settings.dataset)
+    settings = AppSettings(assets=tmp_path, cache=tmp_path)
+    cache = ParquetCache(tmp_path, DECEMBER_DATASET)
     with cache.lock_import():
         cache.bind_grid("https://meteo.tuks.cz/v1/archive", "tuks-ifs-observed-2026-12-17", model=IFS_MODEL)
     return settings
@@ -60,7 +60,7 @@ def test_december_paging_and_invalidation(study) -> None:
             assert page["result"] == result["result"]
             assert page["rows"][0]["id"] == "3166848"
             assert (await client.get("/api/results?limit=-1")).is_error
-            marker = ParquetCache(study.cache, study.dataset).directory / "grid-archive.json"
+            marker = ParquetCache(study.cache, DECEMBER_DATASET).directory / "grid-archive.json"
             marker.write_text(json.dumps({**json.loads(marker.read_text()), "archive_revision": "changed"}))
             assert (await client.get("/api/results?years=9")).status_code == HTTPStatus.CONFLICT
 
@@ -69,7 +69,7 @@ def test_december_paging_and_invalidation(study) -> None:
 
 def test_missing_study(tmp_path) -> None:
     (tmp_path / "index.html").write_text("Sunward")
-    settings = Settings(assets=tmp_path, cache=tmp_path, workspace=tmp_path / "personal")
+    settings = AppSettings(assets=tmp_path, cache=tmp_path)
     app = build_app(settings)
 
     async def exercise() -> None:
@@ -160,7 +160,7 @@ def test_statistics_api(study) -> None:
 
 
 def test_partial_summary_unranked(study) -> None:
-    cache = ParquetCache(study.cache, study.dataset)
+    cache = ParquetCache(study.cache, DECEMBER_DATASET)
     cell = IfsCell(656, 57)
     point = Location(cell.cell_id, "Sanremo", *cell.centre)
     rows: dict[date, dict[str, float | None]] = {
@@ -309,7 +309,7 @@ def test_best_month_ranks_and_continuous_stay(study, monkeypatch) -> None:
 
 @pytest.mark.parametrize("conflict", [True, False])
 def test_one_month_town_check_is_local(study, conflict) -> None:
-    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    cache = ParquetCache(study.cache, DECEMBER_DATASET + "-town-verification")
     source = "https://meteo.tuks.cz/v1/archive"
     town = Location("3167777", "Sanremo", 43.81725, 7.7772)
     cell = IfsCell(656, 58 if conflict else 57)
@@ -347,7 +347,7 @@ def test_one_month_town_check_is_local(study, conflict) -> None:
 
 
 def test_unrelated_town_evidence_is_ignored(study) -> None:
-    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    cache = ParquetCache(study.cache, DECEMBER_DATASET + "-town-verification")
     source = "https://meteo.tuks.cz/v1/archive"
     town = Location("3167777", "Sanremo", 43.81725, 7.7772)
     cell = IfsCell(656, 58)
@@ -448,127 +448,27 @@ def test_rain_difference_across_views(study, monkeypatch, reference, candidate, 
     asyncio.run(verify())
 
 
-def test_workspace_http_and_cache_clear(study, monkeypatch) -> None:
-    cache = ParquetCache(study.cache, study.dataset)
-    cell = IfsCell(656, 57)
-    point = Location(cell.cell_id, "Sanremo", *cell.centre)
-    rows: dict[date, dict[str, float | None]] = {date(2025, 12, day): dict.fromkeys(UNITS, 0.0) for day in range(1, 32)}
-    with cache.lock_import():
-        cache.save(
-            point,
-            "https://meteo.tuks.cz/v1/archive",
-            ArchiveResult(cell.centre, [], dict(UNITS), rows, [], [], len(rows)),
-        )
-
-    async def verify() -> None:
-        headers = {"origin": study.origin}
-        url = "/api/personal/search/trip"
-        favourite = "/api/personal/favourite/3167777"
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers=headers
-        ) as client:
-            response = (await client.get("/api/results")).json()
-            payload = {
-                "version": 1,
-                "scoring": "binary-1-2-3-4-v1",
-                "area": {"excluded": ["ES", "FR"], "countries": [], "bounds": []},
-                "dates": {
-                    "kind": "months",
-                    "months": [1, 12],
-                    "continuous": False,
-                    "season": "12,1,2",
-                    "from": "12-01",
-                    "until": "12-31",
-                    "start": "",
-                    "end": "",
-                    "first": "2017",
-                    "last": "2025",
-                },
-                "part": 1,
-                "reference": "3167777",
-                "rules": [
-                    {
-                        "metric": {"measure": {"key": "sunshine_hours"}, "statistic": {}},
-                        "comparison": "wins",
-                        "frequency": 60,
-                        "operator": ">",
-                        "target": 0,
-                        "importance": "high",
-                    }
-                ],
-                "display": {"measure": response["measure"], "statistic": response["stat"]},
-                "category": "eligible",
-                "sort": "rank",
-                "selected": "3167777",
-                "name": "",
-                "view": {"center": [14, 48], "zoom": 3, "mode": "auto", "colour": "metric", "shown": False},
-                "source": response["catalogue"],
-            }
-            assert (await client.put(url, json={"label": "Study", "payload": payload})).is_success
-            assert (await client.put(favourite, json={"label": "Sanremo", "payload": {}})).is_success
-            assert (await client.put("/api/defaults", json={"excluded": ["ES", "FR", "IT"]})).is_success
-            assert (await client.put(url, json={"label": "Unknown", "payload": {**payload, "version": 100}})).is_error
-        for entry in cache.directory.glob("*.parquet"):
-            entry.unlink()
-        (cache.directory / "grid-archive.json").unlink()
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers=headers
-        ) as client:
-            items = (await client.get("/api/personal")).json()
-            assert [i["label"] for i in items] == ["Sanremo", "Study"]
-            data = items[1]["payload"]
-            assert data["area"]["excluded"] == ["ES", "FR"]
-            assert (data["rules"][0]["frequency"], data["dates"]["months"]) == (60, [1, 12])
-            current = (await client.get("/api/results?exclude=FR&exclude=ES")).json()
-            assert current["catalogue"] != data["source"]
-            assert current["rows"][0]["value"] is None
-            assert current["rows"][0]["missing_dates"] > response["rows"][0]["missing_dates"]
-            assert (await client.put(url, json={"label": "Changed", "payload": data})).is_success
-            newer = {**data, "view": {**data["view"], "future_setting": 42}}
-            failed = await client.put(url, json={"label": "Unsupported", "payload": newer})
-            assert failed.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-            db = Workspace(study.workspace)
-            # A second explorer upgrades the item just before this request reaches SQLite.
-            put = Workspace.put
-
-            def competing_write(workspace, kind, key, label, saved, *, can_replace=None):  # noqa: PLR0913 - match Workspace.put
-                put(db, "search", "trip", "Changed", newer)
-                put(workspace, kind, key, label, saved, can_replace=can_replace)
-
-            with monkeypatch.context() as patch:
-                patch.setattr(Workspace, "put", competing_write)
-                stale = await client.put(url, json={"label": "Old", "payload": data})
-            assert stale.status_code == HTTPStatus.CONFLICT
-            assert (await client.get("/api/personal")).json()[0]["supported"] is False
-            overwrite = await client.put(url, json={"label": "Old", "payload": data})
-            assert overwrite.status_code == HTTPStatus.CONFLICT
-            assert db.items()[0]["payload"] == newer
-            assert (await client.delete(url)).is_success
-            assert (await client.delete(favourite)).json() == []
-
-    asyncio.run(verify())
-
-
-def test_preserve_unreadable_saved_versions(study) -> None:
-    db = Workspace(study.workspace)
-    db.put("search", "future", "Newer format", {"version": 42})
-    db.put("favourite", "deleted", "Missing place", {})
-
+def test_personal_data_is_not_served_or_stored(study) -> None:
     async def verify() -> None:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
+            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin, headers={"origin": study.origin}
         ) as client:
-            records = (await client.get("/api/personal")).json()
-            assert records[1]["supported"] is False
-            key = (await client.get("/api/results")).json()["result"]
-            assert (await client.get(f"/api/details/{key}/deleted")).is_error
-            assert db.items()[1]["payload"] == {"version": 42}
+            for path in ("/api/personal", "/api/defaults"):
+                assert (await client.get(path)).status_code == HTTPStatus.NOT_FOUND
+            for path in ("/api/personal/favourite/3167777", "/api/defaults"):
+                assert (await client.put(path, json={})).status_code == HTTPStatus.METHOD_NOT_ALLOWED
+            search = await client.post("/api/results", json={"exclude": ["ES", "FR", "IT"]})
+            assert search.json()["total"] == 0
+            current = (await client.get("/api/results")).json()
+            assert current["excluded"] == ["ES", "FR"]
+            assert (await client.get(f"/api/details/{current['result']}/deleted")).is_error
 
     asyncio.run(verify())
+    assert not list(study.cache.rglob("*.sqlite3"))
 
 
 def test_estimate_and_decline_leave_cache_unchanged(study) -> None:
-    cache = ParquetCache(study.cache, study.dataset)
+    cache = ParquetCache(study.cache, DECEMBER_DATASET)
     before = cache.directory.stat().st_mtime_ns
 
     async def verify() -> None:
@@ -715,24 +615,6 @@ def test_misspelled_controls_never_run_a_default_search(study) -> None:
     asyncio.run(verify())
 
 
-def test_workspace_read_failures_are_safe_conflicts(study) -> None:
-    db = Workspace(study.workspace)
-    study.workspace.mkdir()
-    db.file.write_bytes(b"not a database")
-
-    async def verify() -> None:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=build_app(study)), base_url=study.origin
-        ) as client:
-            for path in ("/api/defaults", "/api/results", "/api/personal"):
-                response = await client.get(path)
-                assert response.status_code == HTTPStatus.CONFLICT
-                assert "workspace" in response.json()["detail"].lower()
-                assert str(db.file) not in response.text
-
-    asyncio.run(verify())
-
-
 def test_catalogue_provenance_changes_expire_results(study) -> None:
     root = study.cache / "discovery-europe-no-fr-es-december"
     scope = root / "scope.json"
@@ -754,7 +636,7 @@ def test_catalogue_provenance_changes_expire_results(study) -> None:
 
 
 def test_nonfinite_independent_evidence_cannot_extend_checked_dates(study) -> None:
-    cache = ParquetCache(study.cache, study.dataset + "-town-verification")
+    cache = ParquetCache(study.cache, DECEMBER_DATASET + "-town-verification")
     source = "https://meteo.tuks.cz/v1/archive"
     town = Location("3167777", "Sanremo", 43.81725, 7.7772)
     cell = IfsCell(656, 57)

@@ -3,13 +3,14 @@ from http import HTTPStatus
 from io import BytesIO
 from pathlib import Path
 from stat import S_IMODE
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import httpx
 import pytest
 
 from sunward.adapters.inbound.web.access import BrowserAccess
-from sunward.bootstrap.hosted import hosted_app
+from sunward.bootstrap.hosted import hosted_app, hosted_settings
 from tests.unit.test_archive_cli import mock_http
 from tests.unit.test_explorer_jobs import response
 
@@ -19,9 +20,10 @@ ORIGIN = f"https://{HOST}"
 
 
 @pytest.mark.parametrize("host", ["", "http://example.org", "localhost:8765", "user@example.org", "example.org/path"])
-def test_invalid_public_host_fails_before_catalogue(tmp_path, host) -> None:
+def test_invalid_public_host_fails_before_catalogue(tmp_path, monkeypatch, host) -> None:
+    monkeypatch.setenv("SUNWARD_HOST", host)
     with pytest.raises(ValueError, match="SUNWARD_HOST"):
-        hosted_app(tmp_path, host)
+        hosted_app(hosted_settings(), tmp_path)
     assert not (tmp_path / "cache").exists()
 
 
@@ -51,25 +53,27 @@ def server(tmp_path, monkeypatch) -> tuple[Path, list[str]]:
             if request.url.path.endswith("allCountries.zip"):
                 return httpx.Response(200, content=stream.getvalue())
             return httpx.Response(200, text="IT" + "\t" * 8 + "EU\n")
-        assert request.url.host == "meteo.tuks.cz"
+        assert request.url.copy_with(query=None) == httpx.URL("http://ifs-archive:8080/v1/archive")
         return httpx.Response(200, json=response(request))
 
     mock_http(monkeypatch, httpx.MockTransport(serve))
     data = tmp_path / "data"
     data.mkdir()
+    monkeypatch.setenv("SUNWARD_HOST", HOST)
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", str(data / "weather"))
     return data, calls
 
 
 def test_hosted_access_protects_static_api_and_writes(server) -> None:
     data, calls = server
-    app = hosted_app(data, HOST)
+    app = hosted_app(hosted_settings(), data)
     password = (data / "password").read_text().strip()
     assert S_IMODE((data / "password").stat().st_mode) == PRIVATE_FILE
     assert password not in repr(BrowserAccess(ORIGIN, password))
 
     async def verify() -> None:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as client:
-            for path in ("/", "/api/personal", "/api/downloads/status"):
+            for path in ("/", "/api/results", "/api/downloads/status"):
                 denied = await client.get(path)
                 assert denied.status_code == HTTPStatus.UNAUTHORIZED
                 assert denied.headers["www-authenticate"].startswith("Basic ")
@@ -87,33 +91,43 @@ def test_hosted_access_protects_static_api_and_writes(server) -> None:
     assert calls == ["download.geonames.org"] * 2
 
 
-def test_hosted_restart_reuses_catalogue_workspace_and_weather(server) -> None:
+def test_hosted_restart_reuses_catalogue_and_weather(server) -> None:
     data, calls = server
 
     async def verify() -> None:
-        app = hosted_app(data, HOST)
+        app = hosted_app(hosted_settings(), data)
         auth = ("sunward", (data / "password").read_text().strip())
         options = {"origin": ORIGIN}
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url=ORIGIN, auth=auth, headers=options
         ) as client:
-            item = {"label": "Sanremo", "payload": {}}
-            assert (await client.put("/api/personal/favourite/3167777", json=item)).is_success
             search = await client.get("/api/results?month=12&first=2025&last=2025")
-            action = {"result": search.raise_for_status().json()["result"], "town": "3167777"}
+            assert search.raise_for_status().json()["catalogue"]["dataset"] == "ifs-europe"
+            action = {"result": search.json()["result"], "town": "3167777"}
             assert (await client.post("/api/downloads/open", json=action)).json()["automatic"]
             for _ in range(200):
                 if (await client.get("/api/downloads/status")).json()["state"] == "complete":
                     break
                 await asyncio.sleep(0.01)
             assert (await client.get("/api/downloads/status")).json()["state"] == "complete"
-        restarted = hosted_app(data, HOST)
+        restarted = hosted_app(hosted_settings(), data)
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=restarted), base_url=ORIGIN, auth=auth
         ) as client:
-            assert (await client.get("/api/personal")).json()[0]["label"] == "Sanremo"
             assert (await client.get("/api/status")).json() == {"sanremo": True}
             assert (await client.get("/api/downloads/status")).json()["state"] == "complete"
 
     asyncio.run(verify())
-    assert calls == ["download.geonames.org", "download.geonames.org", "meteo.tuks.cz"]
+    assert calls == ["download.geonames.org", "download.geonames.org", "ifs-archive"]
+    assert not list(data.rglob("*.sqlite3"))
+    assert (data / "weather/catalogue-europe/scope.json").is_file()
+
+
+def test_hosted_rejects_storage_outside_volume_before_creating_password(tmp_path, monkeypatch) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setenv("SUNWARD_HOST", HOST)
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", str(data / "../unmounted"))
+    with pytest.raises(ValueError, match="SUNWARD_CACHE_DIR"), patch("sunward.bootstrap.hosted.build"):
+        hosted_app(hosted_settings(), data)
+    assert not list(data.iterdir())

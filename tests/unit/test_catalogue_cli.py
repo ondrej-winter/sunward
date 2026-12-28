@@ -1,26 +1,28 @@
 import asyncio
 import csv
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Unpack
 from unittest.mock import Mock
 from zipfile import ZipFile
 
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import Settings, build_app
+from sunward.bootstrap.explorer import ExplorerOptions, build_app
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import IFS_MODEL
 from sunward.features.climate.grid import IfsCell
-from sunward.features.explorer.adapters.catalogue import EUROPE
 from sunward.features.explorer.adapters.europe import DATASET
 from sunward.features.explorer.domain.downloads import ENDPOINT
+from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_archive_cli import mock_http
 from tests.unit.test_explorer_jobs import response
 from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli, unexpected_request
 
+EUROPE = "catalogue-europe"
 MONTH = ("--month", "2025-12")
 LOCAL = ("catalogue", "build", "--geonames", ".", "--catalogue-date", "2025-01-01")
 
@@ -28,7 +30,6 @@ LOCAL = ("catalogue", "build", "--geonames", ".", "--catalogue-date", "2025-01-0
 @pytest.fixture
 def local(tmp_path, monkeypatch) -> Path:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("SUNWARD_GEONAMES", raising=False)
     (tmp_path / "countryInfo.txt").write_text("".join(c + "\t" * 8 + "EU\n" for c in ("FR", "ES", "IT", "RU")))
     with ZipFile(tmp_path / "cities500.zip", "w") as archive:
         archive.writestr(
@@ -190,22 +191,23 @@ def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) 
     assert ParquetCache(local, DATASET).files()
 
 
-@pytest.mark.parametrize("source", ["legacy", "raw", "built"])
+@pytest.mark.parametrize("source", ["legacy", "raw", "built", "custom"])
 def test_explorer_opens_catalogue(local, monkeypatch, source) -> None:
     if source != "legacy":
         _all_countries(local.parent)
     assert run_cli(monkeypatch, *LOCAL) == 0
     (local / "index.html").write_text("Sunward")
 
-    def launch(settings: Settings, *, browser: bool) -> int:
-        assert settings.dataset == DATASET
+    def launch(settings: AppSettings, *, browser: bool, **options: Unpack[ExplorerOptions]) -> int:
         assert not browser
 
         async def verify() -> None:
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=build_app(settings)), base_url=settings.origin
+                transport=httpx.ASGITransport(app=build_app(settings, **options)),
+                base_url=settings.origin,
             ) as client:
                 data = (await client.get("/api/results?reference=")).json()
+                assert data["catalogue"]["dataset"] == ("custom-weather" if source == "custom" else "ifs-europe")
                 assert data["excluded"] == []
                 assert (data["total"], data["cells"]) == (3 if source == "legacy" else 4, 2)
                 assert data["catalogue"]["archive"] == ("cities500.zip" if source == "legacy" else "allCountries.zip")
@@ -217,10 +219,11 @@ def test_explorer_opens_catalogue(local, monkeypatch, source) -> None:
         return 0
 
     monkeypatch.setattr("sunward.bootstrap.explorer.launch", launch)
-    inputs = ("--geonames", ".", "--catalogue-date", "2025-01-01") if source == "raw" else ()
-    assert (
-        run_cli(monkeypatch, "explore", "--assets", str(local), "--workspace", "personal", "--no-browser", *inputs) == 0
-    )
+    inputs = {
+        "raw": ("--geonames", ".", "--catalogue-date", "2025-01-01"),
+        "custom": ("--dataset", "custom-weather"),
+    }.get(source, ())
+    assert run_cli(monkeypatch, "explore", "--assets", str(local), "--no-browser", *inputs) == 0
 
 
 def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None:
@@ -228,15 +231,16 @@ def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None
     _all_countries(local.parent)
     (local / "index.html").write_text("Sunward")
 
-    def launch(settings: Settings, *, browser: bool) -> int:
-        assert settings.dataset == "ifs-europe-no-fr-es-december"
+    def launch(settings: AppSettings, *, browser: bool, **options: Unpack[ExplorerOptions]) -> int:
         assert not browser
 
         async def verify() -> None:
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=build_app(settings)), base_url=settings.origin
+                transport=httpx.ASGITransport(app=build_app(settings, **options)),
+                base_url=settings.origin,
             ) as client:
                 data = (await client.get("/api/results?reference=")).json()
+                assert data["catalogue"]["dataset"] == "ifs-europe-no-fr-es-december"
                 assert data["excluded"] == ["ES", "FR"]
                 assert data["catalogue"]["archive"] == "cities500.zip"
                 assert data["catalogue"]["cutoff"] == pytest.approx(25.0)
@@ -252,8 +256,6 @@ def test_december_replay_keeps_historical_exclusions(local, monkeypatch) -> None
             "explore",
             "--assets",
             str(local),
-            "--workspace",
-            "personal",
             "--no-browser",
             "--december-study",
             "--geonames",
@@ -390,7 +392,7 @@ def test_failed_upgrade_leaves_original_intact(local, monkeypatch, capsys) -> No
     rename = Path.rename
 
     def fail_publish(path, target):
-        if target.name == EUROPE and path.name.startswith("tmp"):
+        if target.name == EUROPE and path.name != "catalogue-europe-cities500":
             msg = "Failed to publish"
             raise OSError(msg)
         return rename(path, target)
@@ -462,3 +464,135 @@ def test_prefetch_eta_tracks_recent_saved_days_after_resume(local, monkeypatch, 
     assert lines[-3].endswith("ETA pending.")
     assert lines[-2].endswith("<1 cell-days/s, ETA 00:20:00.")
     assert lines[-1].endswith("ETA 00:00:00.")
+
+
+def test_configured_cache_shared_by_catalogue_prefetch_and_explorer(local, monkeypatch, capsys) -> None:
+    custom = local.parent / "custom cache"
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", str(custom))
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    assert (custom / EUROPE / "scope.json").is_file()
+    assert not local.exists()
+    assert run_cli(monkeypatch, "catalogue", "stats") == 0
+    capsys.readouterr()
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--dry-run") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "preview"
+    launch = Mock(return_value=0)
+    monkeypatch.setattr("sunward.bootstrap.explorer.launch", launch)
+    assert run_cli(monkeypatch, "explore") == 0
+    settings = launch.call_args.args[0]
+    assert settings.cache == custom
+    assert settings.geonames_dir == custom / EUROPE
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", " ")
+    assert run_cli(monkeypatch, "catalogue", "stats", "--cache-dir", str(custom)) == 0
+
+
+def test_refresh_redownloads_only_geonames_and_reuses_weather(local, monkeypatch, capsys) -> None:
+    _all_countries(local.parent)
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    original = json.loads(capsys.readouterr().out)
+    with monkeypatch.context() as weather:
+        mock_http(weather, httpx.MockTransport(lambda request: httpx.Response(200, json=response(request))))
+        assert run_cli(weather, "prefetch", *MONTH, "--country", "IT", "--start-download") == 0
+    capsys.readouterr()
+    requests = []
+
+    def serve(request):
+        assert request.url.host == "download.geonames.org"
+        name = request.url.path.split("/")[-1]
+        requests.append(name)
+        return httpx.Response(200, content=(local.parent / name).read_bytes())
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    monkeypatch.setenv("SUNWARD_GEONAMES", "unused")
+    monkeypatch.setenv("SUNWARD_CACHE_DIR", str(local))
+    info = local.parent / "countryInfo.txt"
+    previous = local / "catalogue-europe-previous" / "scope.json"
+    for _ in range(2):
+        info.write_text(info.read_text() + "# refreshed\n")
+        before = datetime.now(UTC)
+        assert run_cli(monkeypatch, "catalogue", "refresh") == 0
+        result = json.loads(capsys.readouterr().out)
+        retrieved = datetime.fromisoformat(result["downloaded_at"])
+        assert before <= retrieved <= datetime.now(UTC)
+        assert result["date"] == retrieved.date().isoformat()
+        assert result["country_info_sha256"] != original["country_info_sha256"]
+        assert json.loads(previous.read_text())["country_info_sha256"] == original["country_info_sha256"]
+        original = result
+        assert result["archive"] == "allCountries.zip"
+        assert run_cli(monkeypatch, "catalogue", "stats") == 0
+        assert json.loads(capsys.readouterr().out) == result
+    assert run_cli(monkeypatch, "catalogue", "build") == 0
+    assert json.loads(capsys.readouterr().out) == result
+    assert requests == ["allCountries.zip", "countryInfo.txt"] * 2
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--country", "IT") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "complete"
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        ("download", "Cannot download GeoNames"),
+        ("parse", "Expected a GeoNames allCountries.zip"),
+        ("publish", "Failed to publish"),
+    ],
+)
+def test_failed_refresh_keeps_catalogue_usable(local, monkeypatch, capsys, failure, message) -> None:
+    _all_countries(local.parent)
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    original = json.loads(capsys.readouterr().out)
+
+    def serve(request):
+        name = request.url.path.split("/")[-1]
+        if failure == "download" and name == "countryInfo.txt":
+            return httpx.Response(503)
+        if failure == "parse" and name == "allCountries.zip":
+            return httpx.Response(200, content=b"broken")
+        return httpx.Response(200, content=(local.parent / name).read_bytes())
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    previous = local / "catalogue-europe-previous" / "scope.json"
+    if failure == "publish":
+        assert run_cli(monkeypatch, "catalogue", "refresh") == 0
+        original = json.loads(capsys.readouterr().out)
+        prior = previous.read_bytes()
+    rename = Path.rename
+
+    def fail_publish(path, target):
+        if target.name == EUROPE and path.name != "catalogue-europe-previous":
+            msg = "Failed to publish"
+            raise OSError(msg)
+        return rename(path, target)
+
+    if failure == "publish":
+        monkeypatch.setattr(Path, "rename", fail_publish)
+    with pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "catalogue", "refresh")
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert message in capsys.readouterr().err
+    assert run_cli(monkeypatch, "catalogue", "stats") == 0
+    assert json.loads(capsys.readouterr().out) == original
+    if failure == "publish":
+        assert previous.read_bytes() == prior
+
+
+def test_refresh_protects_unmanaged_backup(local, monkeypatch, capsys) -> None:
+    _all_countries(local.parent)
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    previous = local / "catalogue-europe-previous"
+    previous.mkdir()
+    notes = previous / "notes"
+    notes.write_text("keep")
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, "catalogue", "refresh")
+    assert "Unexpected files" in capsys.readouterr().err
+    assert notes.read_text() == "keep"
+
+
+def test_refresh_rejects_concurrent_writer(local, monkeypatch, capsys) -> None:
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    monkeypatch.setattr("fcntl.flock", Mock(side_effect=BlockingIOError))
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, "catalogue", "refresh")
+    assert "already running" in capsys.readouterr().err
+    assert not list(local.iterdir())

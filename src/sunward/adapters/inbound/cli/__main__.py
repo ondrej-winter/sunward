@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from importlib.metadata import version
 
-from sunward.adapters.inbound.cli.commands import configure_commands
+from sunward.adapters.inbound.cli.commands import configure_commands, configure_runtime
 from sunward.diagnostics import Event, observe
 
 
@@ -22,7 +22,8 @@ def main() -> int:
     args = parser.parse_args()
     if not hasattr(args, "run"):
         return 0
-    with observe(Event("sunward.command", args.command)) as event:
+    configure_runtime(parser, args)
+    with observe(Event("sunward.command", args.command), enabled=args.settings.diagnostics_enabled) as event:
         try:
             code = args.run(args)
         except (ValueError, OSError) as exc:

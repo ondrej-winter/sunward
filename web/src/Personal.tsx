@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Bookmark, Star } from 'lucide-react'
 import type { Dates } from './Dates'
 import type { Rule } from './Rules'
-import type { Measure } from './Measures'
+import { readItems, writeItem, removeItem, type Item, type SavedSearch } from './personalStorage'
+import type { Measure, Registry } from './Measures'
 import type { Statistic } from './Statistics'
 import type { Geography } from './Area'
 
@@ -31,72 +32,63 @@ export interface Snapshot {
   view: MapView
   source: Geography['catalogue']
 }
-export interface Item {
-  id: string
-  kind: 'search' | 'favourite'
-  label: string
-  supported: boolean
-  payload: Snapshot
-}
 
 export function Personal({
+  registry,
   snapshot,
   restored,
   open,
   select,
   selected,
 }: {
+  registry?: Registry
   snapshot?: Snapshot
-  restored?: Item
-  open: (item?: Item) => void
+  restored?: SavedSearch
+  open: (item?: SavedSearch) => void
   select: (id: string) => void
   selected: string
 }) {
-  const [items, setItems] = useState<Item[]>([])
+  const [{ items, unsupported, error }, refresh] = useState(() => readItems(registry))
   const [message, setMessage] = useState('')
-  const [busy, working] = useState(false)
   const [search, setSearch] = useState(restored?.label ?? '')
   const [favourite, setFavourite] = useState('')
-  const [editing, setEditing] = useState(restored?.id)
+  const [editing, setEditing] = useState(restored)
   const saved = items.find((i) => i.kind === 'favourite' && i.id === selected)
   useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/personal', { signal: controller.signal })
-      .then(async (r) => {
-        const data = await r.json()
-        if (!r.ok) throw Error(data.detail)
-        if (!controller.signal.aborted) setItems(data)
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setMessage(String(e))
-      })
-    return () => controller.abort()
-  }, [])
+    const read = () => refresh(readItems(registry))
+    read()
+    window.addEventListener('storage', read)
+    return () => window.removeEventListener('storage', read)
+  }, [registry])
   useEffect(() => {
     setFavourite(saved?.label ?? '')
   }, [selected, saved?.label])
-  async function write(kind: Item['kind'], id: string, label: string, remove = false) {
-    working(true)
-    setMessage('')
+
+  function change(item: Item, previous?: Item, remove = false) {
     try {
-      const response = await fetch('/api/personal/' + kind + '/' + encodeURIComponent(id), {
-        method: remove ? 'DELETE' : 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: remove
-          ? undefined
-          : JSON.stringify({ label, payload: kind === 'search' ? snapshot : { source: snapshot?.source } }),
-      })
-      const data = await response.json()
-      if (!response.ok)
-        throw Error(typeof data.detail === 'string' ? data.detail : 'Check the name and settings.')
-      setItems(data)
-      if (kind === 'search' && (!remove || id === editing)) setEditing(remove ? undefined : id)
-      setMessage(remove ? 'Removed ' + label + '.' : 'Saved ' + label + '.')
+      if (remove) removeItem(item)
+      else writeItem(item, previous)
+      refresh(readItems(registry))
+      if (item.kind === 'search' && (!remove || item.id === editing?.id))
+        setEditing(remove ? undefined : item)
+      setMessage((remove ? 'Removed ' : 'Saved ') + item.label + '.')
     } catch (e) {
-      setMessage(String(e))
-    } finally {
-      working(false)
+      setMessage(
+        e instanceof Error && !(e instanceof DOMException)
+          ? e.message
+          : 'Could not ' +
+              (remove ? 'remove' : 'save') +
+              ' this item. Check browser storage permissions and free space.',
+      )
     }
+  }
+
+  function saveSearch(previous?: SavedSearch) {
+    if (snapshot)
+      change(
+        { kind: 'search', id: previous?.id ?? crypto.randomUUID(), label: search.trim(), payload: snapshot },
+        previous,
+      )
   }
   const changed =
     restored && snapshot && JSON.stringify(restored.payload.source) !== JSON.stringify(snapshot.source)
@@ -107,23 +99,18 @@ export function Personal({
           <Bookmark />
           <span>Saved searches and favourites</span>
         </summary>
+        <p>Saved in this browser only. Clearing site data removes your saved items and defaults.</p>
         <div className="inputs">
           <label>
             <Bookmark size={15} />
             Search name
             <input type="text" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <button
-            disabled={busy || !snapshot || !search.trim()}
-            onClick={() => write('search', crypto.randomUUID(), search)}
-          >
+          <button disabled={!snapshot || !search.trim()} onClick={() => saveSearch()}>
             Save new search
           </button>
           {editing && (
-            <button
-              disabled={busy || !snapshot || !search.trim()}
-              onClick={() => write('search', editing, search)}
-            >
+            <button disabled={!snapshot || !search.trim()} onClick={() => saveSearch(editing)}>
               Update search
             </button>
           )}
@@ -142,8 +129,18 @@ export function Personal({
               />
             </label>
             <button
-              disabled={busy || !favourite.trim()}
-              onClick={() => write('favourite', selected, favourite)}
+              disabled={!favourite.trim()}
+              onClick={() =>
+                change(
+                  {
+                    kind: 'favourite',
+                    id: selected,
+                    label: favourite.trim(),
+                    payload: { source: snapshot?.source },
+                  },
+                  saved,
+                )
+              }
             >
               {saved ? 'Update favourite' : 'Save favourite'} · {selected}
             </button>
@@ -151,21 +148,17 @@ export function Personal({
         )}
         {!selected && <p>Inspect a town to save it as a favourite.</p>}
         <p aria-live="polite">{message}</p>
+        {error && <p role="alert">{error}</p>}
+        {unsupported.map((label, i) => (
+          <p key={i}>{label} · Unsupported version preserved</p>
+        ))}
         {items.map((item) => (
           <div key={item.kind + item.id} className="inputs">
             {item.kind === 'search' ? 'Search' : 'Favourite'}
-            {item.supported ? (
-              <button onClick={() => (item.kind === 'search' ? open(item) : select(item.id))}>
-                {item.label}
-              </button>
-            ) : (
-              <span>{item.label} · Unsupported version preserved</span>
-            )}
-            {item.supported && (
-              <button disabled={busy} onClick={() => write(item.kind, item.id, item.label, true)}>
-                Remove {item.label}
-              </button>
-            )}
+            <button onClick={() => (item.kind === 'search' ? open(item) : select(item.id))}>
+              {item.label}
+            </button>
+            <button onClick={() => change(item, undefined, true)}>Remove {item.label}</button>
           </div>
         ))}
       </details>

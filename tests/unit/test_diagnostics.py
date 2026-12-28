@@ -2,15 +2,17 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from http import HTTPStatus
+from pathlib import Path
 from threading import Lock
 from unittest.mock import Mock
 
 import httpx
 import pytest
 
-from sunward.bootstrap.explorer import build_app
+from sunward.bootstrap.explorer import DECEMBER_DATASET, build_app
 from sunward.diagnostics import current
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.explorer.adapters.gaps import Scope, preview
@@ -20,6 +22,7 @@ from tests.unit.test_explorer_jobs import CELL, FIRST, SECOND, response
 from tests.unit.test_explorer_results import two_towns
 from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli
 
+PILOT = str(Path(__file__).resolve().parents[2] / "examples/pilot.csv")
 PRIVATE = "private-user-value"
 
 
@@ -67,7 +70,10 @@ def test_cli_preserves_output_and_bounds_volume(monkeypatch, tmp_path, capsys) -
 
 
 def test_cli_rejected_and_failed_keep_exit_codes(monkeypatch, capsys, tmp_path) -> None:
-    for path, outcome in ((tmp_path / PRIVATE, "rejected"), ("examples/pilot.csv", "failed")):
+    for path, outcome in (
+        (tmp_path / PRIVATE, "rejected"),
+        (PILOT, "failed"),
+    ):
         with pytest.raises(SystemExit) as exc:
             run_cli(
                 monkeypatch,
@@ -149,12 +155,21 @@ def test_cli_interrupted_and_unavailable_stderr(monkeypatch, capsys) -> None:
     sink = Mock()
     sink.write.side_effect = BrokenPipeError
     monkeypatch.setattr("sys.stderr", sink)
-    assert run_cli(monkeypatch, "compare", "examples/pilot.csv", "--month", "2024-12") == 0
+    assert (
+        run_cli(
+            monkeypatch,
+            "compare",
+            PILOT,
+            "--month",
+            "2024-12",
+        )
+        == 0
+    )
     sink.write.assert_called_once()
 
 
 def test_http_request_isolation_and_templates(tmp_path, capsys) -> None:
-    study = two_towns(tmp_path)
+    study = replace(two_towns(tmp_path), diagnostics_enabled=True)
 
     async def verify() -> None:
         async with httpx.AsyncClient(
@@ -169,13 +184,12 @@ def test_http_request_isolation_and_templates(tmp_path, capsys) -> None:
             requests = [
                 client.post("/api/results", json={"name": PRIVATE}),
                 client.get(f"/api/details/{PRIVATE}/{PRIVATE}"),
-                client.put(f"/api/personal/favourite/{PRIVATE}", json={"label": PRIVATE, "payload": {}}),
                 client.get("/api/map/" + PRIVATE),
                 client.post("/api/downloads/pause", headers={"origin": PRIVATE}),
                 client.post("/api/downloads/preview", json={"result": first["result"]}),
             ]
             replies = await asyncio.gather(*requests)
-            assert [r.status_code for r in replies] == [200, 409, 200, 422, 403, 200]
+            assert [r.status_code for r in replies] == [200, 409, 422, 403, 200]
             assert replies[0].json()["result"] == first["result"]
             output = capsys.readouterr().err
             assert first["result"] not in output
@@ -191,7 +205,6 @@ def test_http_request_isolation_and_templates(tmp_path, capsys) -> None:
             assert page["/api/results"]["snapshot"] == "hit"
             assert "weather_ms" not in page["/api/results"]
             assert page["/api/details/{key}/{town_id}"]["outcome"] == "conflict"
-            assert page["/api/personal/{kind}/{key}"]["method"] == "PUT"
             assert page["/api/map/{key}"]["outcome"] == "rejected"
             assert page["unmatched"]["status"] == HTTPStatus.FORBIDDEN
             assert page["/api/downloads/preview"]["missing"] == replies[-1].json()["missing"]
@@ -200,11 +213,9 @@ def test_http_request_isolation_and_templates(tmp_path, capsys) -> None:
     asyncio.run(verify())
 
 
-def test_http_degraded_coverage_and_workspace_failure(tmp_path, capsys) -> None:
-    study = two_towns(tmp_path)
-    study.workspace.mkdir()
-    (study.workspace / "workspace.sqlite3").write_text(PRIVATE)
-    marker = ParquetCache(study.cache, study.dataset).directory / "grid-archive.json"
+def test_http_degraded_coverage(tmp_path, capsys) -> None:
+    study = replace(two_towns(tmp_path), diagnostics_enabled=True)
+    marker = ParquetCache(study.cache, DECEMBER_DATASET).directory / "grid-archive.json"
 
     async def verify() -> None:
         async with httpx.AsyncClient(
@@ -213,18 +224,16 @@ def test_http_degraded_coverage_and_workspace_failure(tmp_path, capsys) -> None:
             assert (await client.get("/api/status")).json() == {"sanremo": False}
             marker.write_text(PRIVATE)
             assert (await client.get("/api/status")).json() == {"sanremo": False}
-            assert (await client.get("/api/defaults")).status_code == HTTPStatus.CONFLICT
 
     asyncio.run(verify())
-    empty, degraded, failure = events(capsys.readouterr().err)
+    empty, degraded = events(capsys.readouterr().err)
     assert empty["outcome"] == "success"
     assert (degraded["outcome"], degraded["cause"], degraded["level"]) == ("degraded", "coverage_check", "WARNING")
-    assert (failure["outcome"], failure["cause"], failure["level"]) == ("failed", "workspace", "ERROR")
 
 
 def test_start_acknowledgement_and_worker_failure(tmp_path, monkeypatch, capsys) -> None:
-    study = two_towns(tmp_path)
-    cache = ParquetCache(study.cache, study.dataset)
+    study = replace(two_towns(tmp_path), diagnostics_enabled=True)
+    cache = ParquetCache(study.cache, DECEMBER_DATASET)
     mock_http(monkeypatch, httpx.MockTransport(lambda _r: pytest.fail("unexpected traffic")))
     app = build_app(study)
 
@@ -270,10 +279,10 @@ def test_retry_partial_recovery_and_completion(tmp_path, monkeypatch, capsys) ->
 
     mock_http(monkeypatch, httpx.MockTransport(handler))
     monkeypatch.setattr("sunward.features.climate.adapters.archive.sleep", lambda _: None)
-    jobs = Jobs(cache, Lock())
+    jobs = Jobs(cache, Lock(), diagnostics_enabled=True)
     jobs.start(plan)
     jobs.wait()
-    jobs = Jobs(cache, Lock())
+    jobs = Jobs(cache, Lock(), diagnostics_enabled=True)
     phase = "partial"
     jobs.resume()
     jobs.wait()
@@ -302,7 +311,7 @@ def test_retry_partial_recovery_and_completion(tmp_path, monkeypatch, capsys) ->
 def test_paused_worker_and_untrusted_journal(tmp_path, monkeypatch, capsys) -> None:
     cache = ParquetCache(tmp_path, "test")
     plan = preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND)))
-    jobs = Jobs(cache, Lock())
+    jobs = Jobs(cache, Lock(), diagnostics_enabled=True)
 
     def handler(request):
         jobs.pause()
@@ -313,12 +322,12 @@ def test_paused_worker_and_untrusted_journal(tmp_path, monkeypatch, capsys) -> N
     jobs.wait()
     for path in (jobs.journal.plan, jobs.journal.state):
         path.write_text(json.dumps(json.loads(path.read_text()) | {"id": PRIVATE}))
-    assert Jobs(cache, Lock()).status()["state"] == "paused"
+    assert Jobs(cache, Lock(), diagnostics_enabled=True).status()["state"] == "paused"
     marker = cache.directory / "grid-archive.json"
     marker.write_text(json.dumps(json.loads(marker.read_text()) | {"archive_revision": PRIVATE}))
-    assert Jobs(cache, Lock()).status()["state"] == "invalid"
+    assert Jobs(cache, Lock(), diagnostics_enabled=True).status()["state"] == "invalid"
     jobs.journal.plan.write_text(PRIVATE)
-    assert Jobs(cache, Lock()).status()["state"] == "invalid"
+    assert Jobs(cache, Lock(), diagnostics_enabled=True).status()["state"] == "invalid"
     paused, restored, incompatible, invalid = events(capsys.readouterr().err)
     assert (paused["outcome"], paused["written"], paused["remaining"]) == ("paused", 2, 2)
     assert restored["outcome"] == "paused"
@@ -351,7 +360,7 @@ def test_transport_recovery_still_reports_command_success(tmp_path, monkeypatch,
 
 
 def test_unhandled_error_keeps_template_and_propagates(tmp_path, monkeypatch, capsys) -> None:
-    study = two_towns(tmp_path)
+    study = replace(two_towns(tmp_path), diagnostics_enabled=True)
     monkeypatch.setattr(
         "sunward.features.explorer.adapters.study.DecemberStudy.read", Mock(side_effect=RuntimeError(PRIVATE))
     )
@@ -433,7 +442,7 @@ def test_grid_resume_counts_and_preflight_conflicts(monkeypatch, tmp_path, capsy
 def test_worker_local_write_failure_after_retry(tmp_path, monkeypatch, capsys, stage) -> None:
     cache = ParquetCache(tmp_path, PRIVATE)
     plan = preview(cache, Scope(cache.dataset, (CELL.cell_id,), (FIRST,)))
-    jobs = Jobs(cache, Lock())
+    jobs = Jobs(cache, Lock(), diagnostics_enabled=True)
     replies = iter([503, 200])
 
     def handler(request):
@@ -456,8 +465,8 @@ def test_worker_local_write_failure_after_retry(tmp_path, monkeypatch, capsys, s
 
 
 def test_http_detail_timing_and_local_data_errors(tmp_path, monkeypatch, capsys) -> None:
-    study = two_towns(tmp_path)
-    marker = ParquetCache(study.cache, study.dataset).directory / "grid-archive.json"
+    study = replace(two_towns(tmp_path), diagnostics_enabled=True)
+    marker = ParquetCache(study.cache, DECEMBER_DATASET).directory / "grid-archive.json"
 
     async def verify() -> None:
         async with httpx.AsyncClient(

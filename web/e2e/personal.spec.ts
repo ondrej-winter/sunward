@@ -111,3 +111,147 @@ if (process.env.SUNWARD_STUDY) {
     await expect(page.getByLabel('Win frequency', { exact: true })).toHaveValue('65')
   })
 }
+
+if (!process.env.SUNWARD_STUDY) {
+  test('personal data stays in this browser and only new searches take new defaults', async ({
+    page,
+    browser,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    page.on('request', (r) => {
+      if (/\/api\/(defaults|personal)/.test(r.url()) || r.postData()?.includes('Private trip'))
+        errors.push(r.url())
+    })
+    await page.goto('/')
+    const personal = page.getByText('Saved searches and favourites', { exact: true })
+    const town = page.getByRole('button', { name: 'Inspect Sanremo' })
+    await town.click()
+    await personal.click()
+    await page.getByLabel('Search name').fill('Private trip')
+    await page.getByRole('button', { name: 'Save new search' }).click()
+    await expect(page.getByText('Saved Private trip.')).toBeVisible()
+    await page.getByLabel('Favourite name').fill('My coast')
+    await page.getByRole('button', { name: /Save favourite/ }).click()
+    await expect(page.getByText('Saved My coast.')).toBeVisible()
+    await page.getByText('Search area', { exact: true }).click()
+    await page.getByLabel('Countries to exclude').selectOption(['IT'])
+    await page.getByRole('button', { name: 'Save exclusions as defaults' }).click()
+    await expect(page.getByText('Default exclusions saved.')).toBeVisible()
+    await expect(town).toBeVisible()
+    await page.reload()
+    await expect(page.getByText(/Excluding .*Italy/)).toBeVisible()
+    await expect(town).toHaveCount(0)
+    await personal.click()
+    await expect(page.getByRole('button', { name: 'My coast', exact: true })).toBeVisible()
+    const other = await browser.newPage()
+    await other.goto(page.url())
+    await expect(other.getByRole('button', { name: 'Inspect Sanremo' })).toBeVisible()
+    await other.getByText('Saved searches and favourites', { exact: true }).click()
+    await expect(other.getByRole('button', { name: /Private trip|My coast/ })).toHaveCount(0)
+    await other.close()
+    await page.getByRole('button', { name: 'Private trip', exact: true }).click()
+    await expect(town).toBeVisible()
+    await personal.click()
+    await page.getByLabel('Search name').fill('New label')
+    await page.getByRole('button', { name: 'Update search' }).click()
+    await page.getByRole('button', { name: 'Remove New label' }).click()
+    await page.getByRole('button', { name: 'Remove My coast' }).click()
+    await page.reload()
+    await personal.click()
+    await expect(page.getByRole('button', { name: /Private trip|My coast|New label/ })).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('blocked storage keeps search usable on mobile and reports unsaved changes', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('blocked', 'SecurityError')
+        },
+      }),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Inspect Sanremo' })).toBeVisible()
+    await page.getByRole('button', { name: 'Search settings' }).click()
+    await page.getByText('Saved searches and favourites', { exact: true }).click()
+    await page.getByLabel('Search name').fill('Blocked')
+    await page.getByRole('button', { name: 'Save new search' }).click()
+    await expect(page.getByText(/Could not save/)).toBeVisible()
+    await expect(page.getByText('Saved Blocked.')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  })
+}
+
+if (!process.env.SUNWARD_STUDY) {
+  test('preserve unknown records and keep previous searches when storage fills up', async ({ page }) => {
+    await page.goto('/')
+    const personal = page.getByText('Saved searches and favourites', { exact: true })
+    await personal.click()
+    await page.getByText('Rules and preferences', { exact: true }).click()
+    await page.getByRole('button', { name: 'Add rule' }).click()
+    await page.getByLabel('Rule target', { exact: true }).fill('42')
+    await page.getByRole('button', { name: 'Apply rules' }).click()
+    await page.getByLabel('Search name').fill('Current')
+    await page.getByRole('button', { name: 'Save new search' }).click()
+    await expect(page.getByText('Saved Current.')).toBeVisible()
+    const before = await page.evaluate(() => {
+      localStorage.setItem('sunward.v1.item.search.broken', '{')
+      localStorage.setItem('sunward.v1.excluded', '{}')
+      const future = JSON.stringify({
+        id: 'future',
+        kind: 'search',
+        label: '<b>Future</b>',
+        payload: { version: 2 },
+      })
+      localStorage.setItem('sunward.v1.item.search.future', future)
+      return future
+    })
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Inspect Sanremo' })).toBeVisible()
+    await personal.click()
+    await expect(page.getByText('<b>Future</b> · Unsupported version preserved')).toBeVisible()
+    await expect(page.getByText('Unreadable item · Unsupported version preserved')).toBeVisible()
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+    })
+    await page.getByLabel('Search name').fill('Failed')
+    await page.getByRole('button', { name: 'Save new search' }).click()
+    await expect(page.getByText(/Could not save/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Current', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Failed', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Current', exact: true }).click()
+    await page.getByText('Rules and preferences', { exact: true }).click()
+    await expect(page.getByLabel('Rule target', { exact: true })).toHaveValue('42')
+    expect(await page.evaluate(() => localStorage.getItem('sunward.v1.item.search.future'))).toBe(before)
+  })
+
+  test('a stale search cannot overwrite edits from another tab', async ({ page, context }) => {
+    await page.goto('/')
+    const personal = page.getByText('Saved searches and favourites', { exact: true })
+    await personal.click()
+    await page.getByLabel('Search name').fill('Original')
+    await page.getByRole('button', { name: 'Save new search' }).click()
+    await expect(page.getByText('Saved Original.')).toBeVisible()
+    const other = await context.newPage()
+    await other.goto('/')
+    const panel = other.getByText('Saved searches and favourites', { exact: true })
+    await panel.click()
+    await other.getByRole('button', { name: 'Original', exact: true }).click()
+    await panel.click()
+    await other.getByLabel('Search name').fill('Updated')
+    await other.getByRole('button', { name: 'Update search' }).click()
+    await expect(page.getByRole('button', { name: 'Updated', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Update search' }).click()
+    await expect(page.getByText(/Saved item changed/)).toBeVisible()
+    await page.reload()
+    await personal.click()
+    await expect(page.getByRole('button', { name: 'Updated', exact: true })).toBeVisible()
+  })
+}

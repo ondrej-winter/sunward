@@ -12,6 +12,7 @@ dependencies = [
     "duckdb>=2.0.1",
     "fastapi>=0.168.4",
     "httpx>=0.29.0",
+    "pydantic-settings>=2.16.4",
     "uvicorn>=0.58.0",
 ]
 
@@ -70,6 +71,14 @@ exclude = [".agents/**"]
 
 [tool.importlinter]
 root_package = "sunward"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "settings-dto-is-framework-independent"
+name = "Application settings stay independent of Pydantic"
+type = "forbidden"
+source_modules = ["sunward.features.runtime_configuration.application"]
+forbidden_modules = ["pydantic", "pydantic_settings"]
 
 [[tool.importlinter.contracts]]
 id = "features-do-not-import-product-cli-or-bootstrap"

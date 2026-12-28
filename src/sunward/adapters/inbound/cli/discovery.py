@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import sys
+from argparse import ArgumentTypeError
 from collections import deque
 from math import ceil
-from os import getenv
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -16,8 +16,8 @@ import duckdb
 
 from sunward.features.climate.adapters.cache import ParquetCache
 from sunward.features.climate.domain import IFS_START, parse_date
-from sunward.features.explorer.adapters.catalogue import EUROPE, evidence_rows, manifest
-from sunward.features.explorer.adapters.europe import DATASET, build
+from sunward.features.explorer.adapters.catalogue import evidence_rows, manifest
+from sunward.features.explorer.adapters.europe import DATASET, build, refresh
 from sunward.features.explorer.adapters.gaps import preview
 from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs
 from sunward.features.explorer.domain.calendar import last_day
@@ -36,7 +36,26 @@ _RATE_SAMPLES = 1 + 60 // _PROGRESS_SECONDS
 
 
 def _cache(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--cache-dir", type=Path, default=Path(".sunward-cache"), help="Catalogue and weather root.")
+    parser.add_argument("--cache-dir", dest="cache", metavar="DIR", help="Catalogue and weather root.")
+
+
+def _raw_directory(value: str) -> Path:
+    directory = value.strip()
+    if not directory or "\x00" in directory:
+        msg = "Expected a GeoNames directory."
+        raise ArgumentTypeError(msg)
+    return Path(directory)
+
+
+def geonames_arguments(parser: argparse.ArgumentParser) -> None:
+    """Accept an explicit offline source for this command only."""
+    parser.add_argument(
+        "--geonames",
+        type=_raw_directory,
+        metavar="DIR",
+        help="Use local allCountries.zip and countryInfo.txt (legacy cities500.zip also supported).",
+    )
+    parser.add_argument("--catalogue-date", type=parse_date, help="Local snapshot date (YYYY-MM-DD).")
 
 
 def catalogue_arguments(parser: argparse.ArgumentParser) -> None:
@@ -44,33 +63,30 @@ def catalogue_arguments(parser: argparse.ArgumentParser) -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     create = sub.add_parser("build", help="Build once from GeoNames, including France and Spain. No weather requests.")
     _cache(create)
-    create.add_argument(
-        "--geonames",
-        type=Path,
-        default=getenv("SUNWARD_GEONAMES"),
-        help="Use local allCountries.zip and countryInfo.txt (legacy cities500.zip also supported).",
-    )
+    geonames_arguments(create)
     create.add_argument(
         "--upgrade", action="store_true", help="Replace a cities500 snapshot with allCountries and keep a local backup."
     )
-    create.add_argument("--catalogue-date", type=parse_date, help="Local snapshot date (YYYY-MM-DD).")
+    _cache(sub.add_parser("refresh", help="Download fresh GeoNames files and rebuild the catalogue without weather."))
     stats = sub.add_parser("stats", help="Inspect the saved snapshot and matched towns by country offline.")
     _cache(stats)
     parser.set_defaults(run=_catalogue)
 
 
 def _catalogue(args: argparse.Namespace) -> int:
-    root = args.cache_dir / EUROPE
+    root = args.settings.geonames_dir
     if args.action == "build":
         if args.catalogue_date and not args.geonames:
             msg = "Supply --geonames with --catalogue-date for local inputs."
             raise ValueError(msg)
         data = build(
-            args.cache_dir,
+            root,
             args.geonames,
-            str(args.catalogue_date) if args.catalogue_date else None,
+            args.catalogue_date,
             upgrade=args.upgrade,
         )
+    elif args.action == "refresh":
+        data = refresh(root)
     else:
         data = manifest(root)
     sys.stdout.write(json.dumps({"directory": str(root), **data}, indent=2) + "\n")
@@ -105,7 +121,7 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
     if period.start < IFS_START or period.end > latest:
         msg = f"Choose UTC dates from {IFS_START} through {latest}."
         raise ValueError(msg)
-    rows, metadata = evidence_rows(args.cache_dir / EUROPE)
+    rows, metadata = evidence_rows(args.settings.geonames_dir)
     countries = set(args.country)
     available: set[str] = set()
     selected: set[str] = set()
@@ -123,7 +139,7 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
     if not towns:
         msg = "No matching towns with usable IFS cells."
         raise ValueError(msg)
-    cache = ParquetCache(args.cache_dir, args.dataset)
+    cache = ParquetCache(args.settings.cache, args.dataset)
     scope = Scope(cache.dataset, tuple(sorted(cells)), (period,))
     try:
         plan = preview(cache, scope)
@@ -141,7 +157,7 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
         state="preview" if plan.missing else "complete",
     )
     if args.start_download and plan.missing:
-        summary.update(_download(cache, plan, args.concurrency))
+        summary.update(_download(cache, plan, args.concurrency, diagnostics_enabled=args.settings.diagnostics_enabled))
     sys.stdout.write(json.dumps(summary, indent=2) + "\n")
     return int(summary["state"] not in {"preview", "complete"})
 
@@ -167,8 +183,8 @@ def _progress_line(samples: deque[tuple[float, int]], status: dict[str, object])
     return f"{prefix}, {speed} cell-days/s, ETA {hours:02}:{minutes:02}:{seconds:02}."
 
 
-def _download(cache: ParquetCache, plan: Plan, concurrency: int) -> dict[str, object]:
-    jobs = Jobs(cache, Lock(), concurrency=concurrency)
+def _download(cache: ParquetCache, plan: Plan, concurrency: int, *, diagnostics_enabled: bool) -> dict[str, object]:
+    jobs = Jobs(cache, Lock(), concurrency=concurrency, diagnostics_enabled=diagnostics_enabled)
     sys.stderr.write(
         f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests "
         f"with up to {concurrency} in flight.\n"

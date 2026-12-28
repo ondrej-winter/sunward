@@ -10,7 +10,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime
-from os import getenv
 from time import perf_counter
 from typing import TYPE_CHECKING, Literal
 
@@ -114,9 +113,8 @@ def publication_lock(lock: Lock) -> Generator[None]:
 
 
 @contextmanager
-def observe(event: Event) -> Generator[Event]:
+def observe(event: Event, *, enabled: bool) -> Generator[Event]:
     """Record one completion, preserving cancellation and propagating errors."""
-    enabled = getenv("SUNWARD_DIAGNOSTICS") == "1"
     token = _active.set(event if enabled else None)
     started = perf_counter()
     try:
