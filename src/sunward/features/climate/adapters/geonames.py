@@ -1,14 +1,17 @@
 """Map a dated GeoNames catalogue to native climate grid centres."""
 
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from hashlib import file_digest
 from io import TextIOWrapper
-from pathlib import Path
+from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile
+lazy from pathlib import Path
 
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.grid import Era5Cell, IfsCell, grid_cell_type
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
 ALL_COUNTRIES = "allCountries.zip"
 CITIES500 = "cities500.zip"
@@ -98,7 +101,7 @@ class Feature:
     code: str
     details: tuple[str, ...]
 
-    def match(self, cell_type: type[Era5Cell] | type[IfsCell], cutoff: float) -> Match:
+    def match(self, cell_type: type[Era5Cell | IfsCell], cutoff: float) -> Match:
         """Assign a populated place to a single native centre, regardless of population."""
         _, _, latitude, longitude = self.point
         admin1, population = self.details[0], self.details[4]

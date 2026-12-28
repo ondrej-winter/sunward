@@ -1,8 +1,8 @@
 """Read the selected settings from CLI overrides, the process and UTF-8 dotenv."""
 
 import re
-from pathlib import Path
 from typing import Any
+lazy from pathlib import Path
 
 import httpx
 from pydantic import AliasChoices, Field, ValidationError, field_validator
@@ -107,7 +107,7 @@ def load_settings_from_env(fields: tuple[str, ...], overrides: dict[str, object]
         key = str(exc.errors(include_input=False, include_context=False)[0]["loc"][0])
         msg = f"Invalid {key}. Check the supplied value."
         raise ConfigurationError(msg) from None
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         raise ConfigurationError(_FILE_ERROR) from None
     if "open_meteo_base_url" in fields and settings.open_meteo_base_url is None:
         raise ConfigurationError(_ARCHIVE_ERROR)

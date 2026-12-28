@@ -70,7 +70,7 @@ class Event:
                 del values[key]
         try:
             sys.stderr.write(json.dumps(values, separators=(",", ":"), allow_nan=False) + "\n")
-        except (OSError, ValueError, AttributeError):
+        except OSError, ValueError, AttributeError:
             # A closed or unavailable stderr cannot change the operation's outcome.
             return
 
@@ -119,7 +119,7 @@ def observe(event: Event, *, enabled: bool) -> Generator[Event]:
     started = perf_counter()
     try:
         yield event
-    except (KeyboardInterrupt, CancelledError):
+    except KeyboardInterrupt, CancelledError:
         event.outcome = "cancelled"
         raise
     finally:

@@ -3,7 +3,7 @@ import json
 from calendar import monthrange
 from datetime import date
 from http import HTTPStatus
-from pathlib import Path
+lazy from pathlib import Path
 
 import httpx
 import pytest

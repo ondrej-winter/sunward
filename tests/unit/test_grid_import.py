@@ -1,6 +1,6 @@
 import csv
 import json
-from pathlib import Path
+lazy from pathlib import Path
 
 import duckdb
 import httpx

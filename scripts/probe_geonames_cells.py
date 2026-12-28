@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from math import isfinite
 from pathlib import Path
 from statistics import median, quantiles
+from typing import TYPE_CHECKING
 
 from sunward.features.climate.adapters.geonames import (
     ARCHIVE_BOUNDS,
@@ -21,7 +22,9 @@ from sunward.features.climate.adapters.geonames import (
 )
 from sunward.features.climate.adapters.shortlist import COLUMNS
 from sunward.features.climate.domain import IFS_MODEL, MODEL
-from sunward.features.climate.grid import Era5Cell, IfsCell
+
+if TYPE_CHECKING:
+    from sunward.features.climate.grid import Era5Cell, IfsCell
 
 
 def _match_towns(

@@ -1,7 +1,7 @@
 """Expose bounded views of local search results."""
 
 from dataclasses import asdict
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import Field, TypeAdapter
@@ -9,11 +9,13 @@ from pydantic import Field, TypeAdapter
 from sunward.adapters.inbound.web.calendar import DateQuery
 from sunward.adapters.inbound.web.calendar import router as calendar_router
 from sunward.adapters.inbound.web.map import map_api
-from sunward.features.explorer.application import Results, Searches
 from sunward.features.explorer.domain import Area
 from sunward.features.explorer.domain.measures import DEFINITIONS, FIELDS, OPERATORS, Measure
 from sunward.features.explorer.domain.scoring import Criteria, Rule, Status
 from sunward.features.explorer.domain.statistics import Metric, Statistic
+
+if TYPE_CHECKING:
+    from sunward.features.explorer.application import Results, Searches
 
 RULES = TypeAdapter(tuple[Rule, ...])
 STAT = TypeAdapter(Statistic)

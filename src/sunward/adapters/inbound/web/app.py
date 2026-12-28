@@ -1,11 +1,10 @@
 """Serve the browser client and guard its origin."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
-from pathlib import Path
 from typing import TYPE_CHECKING
+lazy from pathlib import Path
 
 import duckdb
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -17,6 +16,8 @@ from pydantic import ValidationError
 from sunward.diagnostics import Event, current, observe
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Awaitable, Callable
+
     from sunward.adapters.inbound.web.access import BrowserAccess
 
 
@@ -59,7 +60,7 @@ def _outcome(event: Event, status: int) -> str:
 
 def application(  # noqa: PLR0913 - inject diagnostics independently of the download worker
     assets: Path,
-    access: "BrowserAccess",
+    access: BrowserAccess,
     coverage: Callable[[], bool],
     api: APIRouter,
     stop: Callable[[], None],

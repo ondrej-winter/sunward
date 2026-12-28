@@ -123,7 +123,7 @@ class Jobs:
                 failed=failed,
             )
             self._approved = approved
-        except (ValueError, OSError, KeyError, TypeError, duckdb.Error):
+        except ValueError, OSError, KeyError, TypeError, duckdb.Error:
             self._progress = Progress(
                 state="invalid", message="Recovery unavailable. Forget the download and check coverage again."
             )

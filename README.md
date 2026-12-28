@@ -58,7 +58,7 @@ manifest pins and rerun the checks.
 ## Local setup
 
 Install [uv](https://docs.astral.sh/uv/) and run these commands from the repository
-root. The project uses Python 3.13 for development.
+root. Sunward requires Python 3.15 or newer. Development, CI and Docker use Python 3.15.
 
 ```sh
 uv sync --locked --group dev

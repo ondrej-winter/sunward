@@ -75,7 +75,7 @@ def build_app(
             return not preview(
                 cache, Scope(cache.dataset, (location.location_id,), (Period(date(2025, 12, 1), date(2025, 12, 31)),))
             ).missing
-        except (ValueError, OSError):
+        except ValueError, OSError:
             if event := current():
                 event.cause = "coverage_check"
             return False

@@ -7,7 +7,7 @@ name = "sunward"
 version = "0.1.1"
 description = "Compare European winter climates with Sunward."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 dependencies = [
     "duckdb>=2.0.1",
     "fastapi>=0.168.4",
@@ -39,7 +39,7 @@ packages = ["src/sunward"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py313" # e.g. py313 (version without the dot)
+target-version = "py315"
 src = ["src", "tests"]
 extend-exclude = [".agents"]
 

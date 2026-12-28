@@ -1,10 +1,10 @@
 import asyncio
 from http import HTTPStatus
 from io import BytesIO
-from pathlib import Path
 from stat import S_IMODE
 from unittest.mock import patch
 from zipfile import ZipFile
+lazy from pathlib import Path
 
 import httpx
 import pytest

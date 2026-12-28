@@ -54,7 +54,7 @@ class Era5Cell:
     column: int
 
     @classmethod
-    def nearest(cls, latitude: float, longitude: float) -> "Era5Cell":
+    def nearest(cls, latitude: float, longitude: float) -> Era5Cell:
         """Resolve coordinates using the pinned RegularGrid rounding rule."""
         lat, lon = _validate_point(latitude, longitude)
         return cls(_index(lat, _MIN_LATITUDE), min(_index(lon, _MIN_LONGITUDE), _LAST_COLUMN))
@@ -105,7 +105,7 @@ class IfsCell:
     column: int
 
     @classmethod
-    def from_id(cls, key: str) -> "IfsCell":
+    def from_id(cls, key: str) -> IfsCell:
         """Decode only canonical O1280 IDs within the native row and column limits."""
         if not isinstance(key, str):
             msg = "Expected an IFS cell ID."
@@ -121,7 +121,7 @@ class IfsCell:
         return cell
 
     @classmethod
-    def nearest(cls, latitude: float, longitude: float) -> "IfsCell":
+    def nearest(cls, latitude: float, longitude: float) -> IfsCell:
         """Resolve the nearest of two latitude rows using Open-Meteo's Float arithmetic."""
         lat, lon = map(_float32, _validate_point(latitude, longitude))
         offset = _float32(_float32(lat - _IFS_ROW_SPACING / 2) / _IFS_ROW_SPACING)
@@ -153,7 +153,7 @@ class IfsCell:
         return self.centre == (_float32(latitude), _float32(longitude))
 
 
-def grid_cell_type(model: str) -> type[Era5Cell] | type[IfsCell]:
+def grid_cell_type(model: str) -> type[Era5Cell | IfsCell]:
     """Select the native grid for the archive model."""
     if model == IFS_MODEL:
         return IfsCell

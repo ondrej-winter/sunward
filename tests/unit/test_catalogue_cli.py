@@ -17,10 +17,10 @@ from sunward.features.climate.domain import IFS_MODEL
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.europe import DATASET
 from sunward.features.explorer.domain.downloads import ENDPOINT
-from sunward.features.runtime_configuration.application.dtos import AppSettings
 from tests.unit.test_archive_cli import mock_http
 from tests.unit.test_explorer_jobs import response
 from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli, unexpected_request
+lazy from sunward.features.runtime_configuration.application.dtos import AppSettings
 
 EUROPE = "catalogue-europe"
 MONTH = ("--month", "2025-12")

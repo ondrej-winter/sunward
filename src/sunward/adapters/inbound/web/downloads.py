@@ -5,8 +5,8 @@ from http import HTTPStatus
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from sunward.features.explorer.adapters.downloads import Downloads
-from sunward.features.explorer.adapters.jobs import Jobs
+lazy from sunward.features.explorer.adapters.downloads import Downloads
+lazy from sunward.features.explorer.adapters.jobs import Jobs
 
 
 class Action(BaseModel):

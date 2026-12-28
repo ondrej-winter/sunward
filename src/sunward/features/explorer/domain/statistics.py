@@ -6,7 +6,7 @@ from operator import eq, ge, gt, le, lt
 from statistics import median
 from typing import Literal
 
-from sunward.features.explorer.domain.measures import Measure
+lazy from sunward.features.explorer.domain.measures import Measure
 
 Method = Literal["mean", "median", "best", "worst", "percentile", "frequency"]
 COMPARE = {">=": ge, ">": gt, "<=": le, "<": lt, "=": eq}
