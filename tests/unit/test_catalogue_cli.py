@@ -161,14 +161,26 @@ def test_reject_invalid_scope_before_weather(local, monkeypatch, capsys) -> None
     assert "modified exports" in capsys.readouterr().err
 
 
+def test_prefetch_route_is_checked_only_for_downloads(local, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("SUNWARD_PREFETCH_ROUTE", "https://other.example")
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    assert run_cli(monkeypatch, "prefetch", *MONTH, "--dry-run") == 0
+    with pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "prefetch", *MONTH, "--start-download")
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert "SUNWARD_PREFETCH_ROUTE" in capsys.readouterr().err
+    assert not ParquetCache(local, DATASET).directory.exists()
+
+
 def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) -> None:
     assert run_cli(monkeypatch, *LOCAL) == 0
     capsys.readouterr()
     calls = []
 
     def serve(request):
-        assert str(request.url.copy_with(query=None)) == ENDPOINT
-        calls.append((request.url.params["start_date"], request.url.params["end_date"]))
+        url = request.url
+        calls.append((str(url.copy_with(query=None)), url.params["start_date"], url.params["end_date"]))
         payload = response(request)
         if len(calls) == 1:
             assert isinstance(payload["daily"], dict)
@@ -182,12 +194,19 @@ def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) 
     with pytest.raises(SystemExit):
         run_cli(monkeypatch, "prefetch", *MONTH, "--country", "ES", "--start-download")
     assert "paused" in capsys.readouterr().err
+    # A hosted upgrade must reuse the old public-route checkpoint and saved day.
+    monkeypatch.setenv("SUNWARD_PREFETCH_ROUTE", "internal")
     assert run_cli(monkeypatch, *command) == 0
-    assert json.loads(capsys.readouterr().out)["state"] == "complete"
+    resumed = json.loads(capsys.readouterr().out)
+    assert (resumed["state"], resumed["source"]) == ("complete", ENDPOINT)
+    monkeypatch.delenv("SUNWARD_PREFETCH_ROUTE")
     assert run_cli(monkeypatch, *command) == 0
     data = json.loads(capsys.readouterr().out)
     assert (data["cached"], data["missing"], data["requests"]) == (2, 0, 0)
-    assert calls == [("2025-01-01", "2025-01-02"), ("2025-01-02", "2025-01-02")]
+    assert calls == [
+        (ENDPOINT, "2025-01-01", "2025-01-02"),
+        ("http://ifs-archive:8080/v1/archive", "2025-01-02", "2025-01-02"),
+    ]
     assert ParquetCache(local, DATASET).files()
 
 

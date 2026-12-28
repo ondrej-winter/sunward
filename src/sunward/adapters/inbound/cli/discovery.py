@@ -21,7 +21,7 @@ from sunward.features.explorer.adapters.europe import DATASET, build, refresh
 from sunward.features.explorer.adapters.gaps import preview
 from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs
 from sunward.features.explorer.domain.calendar import last_day
-from sunward.features.explorer.domain.downloads import Scope
+from sunward.features.explorer.domain.downloads import ENDPOINT, INTERNAL_ENDPOINT, Scope
 
 if TYPE_CHECKING:
     import argparse
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
     from sunward.features.climate.domain import Period
     from sunward.features.explorer.domain.downloads import Plan
+    from sunward.features.runtime_configuration.application.dtos import AppSettings
 
 _DEFAULT_CONCURRENCY = 8
 _PROGRESS_SECONDS = 5
@@ -157,7 +158,7 @@ def _prefetch(args: argparse.Namespace, period: Period) -> int:
         state="preview" if plan.missing else "complete",
     )
     if args.start_download and plan.missing:
-        summary.update(_download(cache, plan, args.concurrency, diagnostics_enabled=args.settings.diagnostics_enabled))
+        summary.update(_download(cache, plan, args.concurrency, args.settings))
     sys.stdout.write(json.dumps(summary, indent=2) + "\n")
     return int(summary["state"] not in {"preview", "complete"})
 
@@ -183,8 +184,14 @@ def _progress_line(samples: deque[tuple[float, int]], status: dict[str, object])
     return f"{prefix}, {speed} cell-days/s, ETA {hours:02}:{minutes:02}:{seconds:02}."
 
 
-def _download(cache: ParquetCache, plan: Plan, concurrency: int, *, diagnostics_enabled: bool) -> dict[str, object]:
-    jobs = Jobs(cache, Lock(), concurrency=concurrency, diagnostics_enabled=diagnostics_enabled)
+def _download(cache: ParquetCache, plan: Plan, concurrency: int, settings: AppSettings) -> dict[str, object]:
+    jobs = Jobs(
+        cache,
+        Lock(),
+        concurrency=concurrency,
+        diagnostics_enabled=settings.diagnostics_enabled,
+        archive_endpoint=INTERNAL_ENDPOINT if settings.prefetch_route == "internal" else ENDPOINT,
+    )
     sys.stderr.write(
         f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests "
         f"with up to {concurrency} in flight.\n"

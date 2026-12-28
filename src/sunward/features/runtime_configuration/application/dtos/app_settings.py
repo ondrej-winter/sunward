@@ -2,13 +2,14 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 from sunward.features.runtime_configuration.application.exceptions import ConfigurationError
 
 LOOPBACK = "127.0.0.1"
 DATA_ROOT = Path("/data")
 CATALOGUE_DIR_NAME = "catalogue-europe"
+type PrefetchRoute = Literal["public", "internal"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -16,6 +17,7 @@ class AppSettings:
     """Runtime inputs for commands and both explorer launchers."""
 
     diagnostics_enabled: bool = False
+    prefetch_route: PrefetchRoute = "public"
     open_meteo_base_url: str | None = field(default=None, repr=False)
     hosted_hostname: str | None = field(default=None, repr=False)
     cache: Path = field(default=Path(".sunward-cache"), repr=False)

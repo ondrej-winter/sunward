@@ -10,9 +10,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from sunward.features.runtime_configuration.application.exceptions import ConfigurationError
 from sunward.features.runtime_configuration.application.hostname import is_hosted_hostname
+lazy from sunward.features.runtime_configuration.application.dtos.app_settings import PrefetchRoute
 
 ALIASES = {
     "diagnostics_enabled": "SUNWARD_DIAGNOSTICS",
+    "prefetch_route": "SUNWARD_PREFETCH_ROUTE",
     "open_meteo_base_url": "OPEN_METEO_BASE_URL",
     "hosted_hostname": "SUNWARD_HOST",
     "cache": "SUNWARD_CACHE_DIR",
@@ -41,6 +43,7 @@ class EnvSettings(BaseSettings):
     )
 
     diagnostics_enabled: bool | None = Field(None, validation_alias=_names("diagnostics_enabled"))
+    prefetch_route: PrefetchRoute | None = Field(None, validation_alias=_names("prefetch_route"))
     open_meteo_base_url: str | None = Field(None, validation_alias=_names("open_meteo_base_url"), repr=False)
     hosted_hostname: str | None = Field(None, validation_alias=_names("hosted_hostname"), repr=False)
     cache: Path | None = Field(None, validation_alias=_names("cache"), repr=False)

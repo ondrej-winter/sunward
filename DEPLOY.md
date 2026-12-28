@@ -54,7 +54,7 @@ and validates the explorer settings on startup.
   on the archive disk. Check the disk is mounted. A missing or incomplete
   archive triggers a large regional sync on startup.
 - To continue serving the public Tuks API for the local explorer and
-  `prefetch`, set `OPEN_METEO_PUBLIC=true` and keep
+  local `prefetch`, set `OPEN_METEO_PUBLIC=true` and keep
   `OPEN_METEO_PUBLIC_HOST=meteo.tuks.cz`. This exposes only
   `/v1/archive` through Traefik. Leave it
   disabled for hosted-only use. The hosted app always uses Docker DNS.
@@ -138,6 +138,22 @@ download** to continue. [Weather controls](README.md#map-and-weather-access)
 Unsaved view changes stay in the current tab. The browser requests map tiles directly.
 If the archive is unavailable, previously downloaded weather remains usable
 while Sunward is reachable. Watch server disk usage as coverage grows.
+
+## Prefetch weather
+
+The explorer image sets `SUNWARD_PREFETCH_ROUTE=internal`. The CLI uses
+the same Docker address as the hosted explorer even when the public
+Open-Meteo route is disabled. Preview the missing weather before starting.
+
+```sh
+docker compose exec explorer sunward prefetch --year 2025 --dry-run
+docker compose exec explorer sunward prefetch --year 2025 --start-download
+```
+
+In the explorer container console, omit `docker compose exec explorer`.
+To resume after an interruption or image upgrade, wait for the previous
+writer to exit and repeat the same selection. The JSON `source` remains
+the public Tuks URL so existing checkpoints and cached days stay valid.
 
 ## Refresh the town catalogue
 

@@ -10,6 +10,7 @@ import uvicorn
 from sunward.adapters.inbound.web.access import BrowserAccess
 from sunward.bootstrap.explorer import build_app
 from sunward.features.explorer.adapters.europe import build
+from sunward.features.explorer.domain.downloads import INTERNAL_ENDPOINT
 from sunward.features.runtime_configuration.adapters.inbound.env_settings_adapter import EnvSettingsAdapter
 from sunward.features.runtime_configuration.application.dtos import AppSettings
 from sunward.features.runtime_configuration.application.dtos.app_settings import DATA_ROOT
@@ -37,7 +38,7 @@ def hosted_app(settings: AppSettings, data: Path = DATA_ROOT) -> FastAPI:
     access = BrowserAccess(f"https://{settings.hosted_hostname}")
     sys.stderr.write("Preparing the European town catalogue…\n")
     build(settings.geonames_dir)
-    return build_app(settings, access=access, archive_endpoint="http://ifs-archive:8080/v1/archive")
+    return build_app(settings, access=access, archive_endpoint=INTERNAL_ENDPOINT)
 
 
 def main() -> None:

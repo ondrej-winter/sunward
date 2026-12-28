@@ -191,7 +191,7 @@ first preview, download that Italian month with
 uv run sunward prefetch --month 2025-12 --country IT --concurrency 8 --start-download
 ```
 
-This uses the [explorer's Tuks endpoint and revision](#map-and-weather-access)
+This uses the [explorer's Tuks archive and revision](#map-and-weather-access)
 and defaults to dataset `ifs-europe`. Each request covers up to 20 cells and
 366 days. The CLI allows up to eight simultaneous HTTP requests by default.
 Set `--concurrency N` from 1 to 32 to adjust the limit. Use 1 for sequential
@@ -278,8 +278,9 @@ provider, edit the HTTPS raster template, zoom limit and attribution links
 in [map.json](web/public/map.json) and rebuild. If tiles fail, continue
 with the list and use **Retry map** when connected.
 
-The hosted explorer reaches Open-Meteo on its private Compose network.
-The local explorer and `prefetch` use `https://meteo.tuks.cz/v1/archive`
+The hosted explorer and [prefetch inside its container](DEPLOY.md#prefetch-weather)
+reach Open-Meteo on the private Compose network.
+Local `explore` and `prefetch` use `https://meteo.tuks.cz/v1/archive`
 and need the public Tuks route for new downloads. Both routes share the
 same cache identity (the Tuks URL, ECMWF IFS O1280 and revision
 `tuks-ifs-observed-2026-12-17`). The CLI import setting

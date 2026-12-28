@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 MONTH_DAYS = 31
 REVISION = "tuks-ifs-observed-2026-12-17"
 ENDPOINT = "https://meteo.tuks.cz/v1/archive"
+INTERNAL_ENDPOINT = "http://ifs-archive:8080/v1/archive"
 
 
 @dataclass(frozen=True)

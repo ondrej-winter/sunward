@@ -49,6 +49,8 @@ def configure_runtime(parser: argparse.ArgumentParser, args: argparse.Namespace)
     fields = ["diagnostics_enabled", *options]
     if args.command in {"diagnose", "import", "import-grid"}:
         fields.append("open_meteo_base_url")
+    if args.command == "prefetch" and args.start_download:
+        fields.append("prefetch_route")
     try:
         args.settings = EnvSettingsAdapter().load(*fields, **options)
     except ConfigurationError as exc:

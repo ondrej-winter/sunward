@@ -20,6 +20,7 @@ RUN uv sync --locked --no-dev --no-editable
 FROM python-base
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 HOME=/data
+ENV SUNWARD_PREFETCH_ROUTE=internal
 RUN mkdir /data && chown 10001:10001 /data
 COPY --from=backend /app/.venv /app/.venv
 COPY --from=browser /web/dist web/dist

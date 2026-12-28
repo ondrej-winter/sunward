@@ -14,6 +14,7 @@ relevant lines from [`.env.example`](../.env.example) to `.env`.
 | `SUNWARD_DIAGNOSTICS` | `diagnostics_enabled` | `1` enables JSON summaries | Off. All other nonblank strings leave it off. | CLI, request and worker diagnostics on stderr |
 | `OPEN_METEO_BASE_URL` | `open_meteo_base_url` | HTTP(S) origin, `http://127.0.0.1:8080` | Required for archive commands | `diagnose`, `import`, `import-grid` and the Ligurian probe |
 | `SUNWARD_HOST` | `hosted_hostname` | Lowercase DNS name, `sunward.example.com` | Required for hosted startup | HTTPS origin, proxy routing and health check |
+| `SUNWARD_PREFETCH_ROUTE` | `prefetch_route` | `public` or `internal` | `public` locally, `internal` in the explorer image | `prefetch --start-download` only |
 
 None of these settings is a secret. Paths and hostnames can still be
 private. Keep them out of logs and avoid serializing the settings object.
@@ -30,9 +31,12 @@ A path change does not move files. Stop all writers before copying a cache. Keep
 Sunward appends `/v1/archive` to the CLI archive origin. A trailing slash and
 a port from 1 through 65535 are allowed. Omit credentials, paths, query
 strings and fragments. The endpoint appears in reports and cache metadata.
-The local explorer and `prefetch` use the [Tuks archive](../README.md#map-and-weather-access).
-Hosted requests go to `http://ifs-archive:8080/v1/archive` over Docker DNS.
-The same Tuks archive identity is used for storage and resume checks.
+The local explorer and the `public` prefetch route use the
+[Tuks archive](../README.md#map-and-weather-access) over HTTPS.
+The hosted explorer and the `internal` prefetch route use
+`http://ifs-archive:8080/v1/archive` over Docker DNS. Both routes use
+the public Tuks URL for storage and resume checks. Changing the route
+only changes how the CLI reaches that archive.
 
 Favourites, saved searches and default exclusions use browser `localStorage`.
 The explorer no longer takes `--workspace` or reads `SUNWARD_WORKSPACE_DIR`.
