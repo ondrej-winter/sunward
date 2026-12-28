@@ -3,7 +3,7 @@ import { Database } from 'lucide-react'
 export function Coverage({ complete }: { complete?: boolean }) {
   const message =
     complete === undefined
-      ? 'Checking local data…'
+      ? 'Checking weather coverage…'
       : complete
         ? '31 of 31 days cached'
         : 'December data missing or incomplete'

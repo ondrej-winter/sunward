@@ -29,8 +29,9 @@ recover the reasoning as well as the destination.
 
 ## Continuity with B
 
-**R1 — Preserve the working search.** Retain B's local Mac application,
-external online map, Tuks IFS archive, local analysis, reusable cache,
+**R1 — Preserve the working search.** Follow B's [hosted operating
+model](interactive-climate-explorer-mvp-spec.md#hosted-operating-model--2026-12-28).
+Retain its external online map, Tuks IFS archive, server analysis, reusable cache,
 download controls, coverage rules and separate personal storage. Carry B
 searches, preferences and favourites forward with stable identities and
 original scoring semantics. Additional sources and filters start inactive

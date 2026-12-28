@@ -1,9 +1,14 @@
 # Sunward
 
-Sunward compares historical weather across European towns. Use the
-[interactive explorer](#run-the-local-explorer) to rank towns and inspect
-the evidence on a map, or the CLI for imports and offline reports. Both
-use the same cached ECMWF IFS observations from 2017 onwards.
+Sunward compares historical weather across European towns. [Deploy the
+private web app](DEPLOY.md) once and open its HTTPS address from any
+browser. The server builds the European catalogue, fetches and reuses
+weather, and keeps saved searches and favourites across devices. The
+browser needs no Sunward installation or weather files.
+
+The [local explorer](#run-the-local-explorer) and CLI remain available for
+development, imports and offline reports. Both use the same ECMWF IFS
+data format as the hosted app. Each installation has its own storage.
 
 See the [interactive MVP](docs/specs/interactive-climate-explorer-mvp-spec.md),
 [acceptance record](docs/specs/interactive-climate-explorer-mvp-spec.md#acceptance-record)
@@ -11,7 +16,18 @@ and [earlier ERA5 pilot](docs/specs/european-climate-explorer-spec.md).
 The [full product](docs/specs/interactive-climate-explorer-full-spec.md)
 is a separate proposal.
 
+## Deploy the web app
+
+Run `make web-bundle` to prepare `.tmp/sunward-web.tar.gz` for the server.
+The [deployment guide](DEPLOY.md) covers Docker Compose, HTTPS, login,
+optional one-time migration and backups. On a fresh deployment the server
+downloads GeoNames once. Use [the browser controls](#map-and-weather-access)
+to inspect coverage and approve larger weather downloads.
+
 ## Open-Meteo IFS deployment
+
+The web app uses the existing Tuks archive. This separate service is
+needed only to operate the weather source.
 
 The [deployment runbook](open_meteo_deployment/README.md) covers fetching
 the European IFS archive from 2017 and restarting the Ubuntu service with
@@ -579,7 +595,7 @@ dependencies.
 ## Architecture
 
 `src/sunward/adapters/inbound/cli` owns the command-line entry point.
-`src/sunward/adapters/inbound/web` serves the browser and local API.
+`src/sunward/adapters/inbound/web` serves the browser and same-origin API.
 `src/sunward/features` holds feature slices, each with its own domain,
 application use cases and ports, and adapters. Shared domain concepts and
 dependency wiring belong in `shared_kernel` and `bootstrap`, respectively.

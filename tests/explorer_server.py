@@ -37,7 +37,13 @@ def main() -> int:
                 return httpx.Response(503)
             return httpx.Response(200, json=response(request))
 
-        with patch.object(httpx.HTTPTransport, "handle_request", controlled):
+        async def controlled_async(transport, request):
+            return controlled(transport, request)
+
+        with (
+            patch.object(httpx.HTTPTransport, "handle_request", controlled),
+            patch.object(httpx.AsyncHTTPTransport, "handle_async_request", controlled_async),
+        ):
             code = launch(replace(settings, port=18765), browser=False)
         if study and attempts:
             msg = "Unexpected weather request during offline replay."

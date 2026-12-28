@@ -1,4 +1,4 @@
-"""Serve the local browser client and guard its origin."""
+"""Serve the browser client and guard its origin."""
 
 import asyncio
 import sqlite3
@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -15,6 +16,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from sunward.diagnostics import Event, current, observe
+
+if TYPE_CHECKING:
+    from sunward.adapters.inbound.web.access import BrowserAccess
 
 
 async def _failure(_request: Request, error: Exception) -> JSONResponse:
@@ -32,7 +36,7 @@ async def _failure(_request: Request, error: Exception) -> JSONResponse:
         detail = "Cannot read the weather cache. Check the dataset and retry."
     elif isinstance(error, OSError):
         cause = "filesystem"
-        detail = "Cannot access local data. Check the configured directories and permissions."
+        detail = "Cannot access stored data. Check the configured directories and permissions."
     else:
         detail = str(error)
     if cause and (event := current()):
@@ -58,7 +62,11 @@ def _outcome(event: Event, status: int) -> str:
 
 
 def application(
-    assets: Path, origin: str, coverage: Callable[[], bool], api: APIRouter, stop: Callable[[], None]
+    assets: Path,
+    access: "BrowserAccess",
+    coverage: Callable[[], bool],
+    api: APIRouter,
+    stop: Callable[[], None],
 ) -> FastAPI:
     """Serve the built application and its same-origin API."""
     if not (assets / "index.html").is_file():
@@ -77,12 +85,9 @@ def application(
     for error in (ValueError, OSError, sqlite3.Error, duckdb.Error):
         app.add_exception_handler(error, _failure)
 
-    async def local_only(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        host = request.headers.get("host")
-        if f"http://{host}" != origin or (
-            request.method not in {"GET", "HEAD"} and request.headers.get("origin") != origin
-        ):
-            return Response(status_code=HTTPStatus.FORBIDDEN)
+    async def guarded(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        if rejection := access.rejection(request):
+            return rejection
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "frame-ancestors 'none'; script-src 'self'; worker-src 'self' blob:"
@@ -95,11 +100,11 @@ def application(
     @app.middleware("http")
     async def dispatch(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not request.url.path.startswith("/api/"):
-            return await local_only(request, call_next)
+            return await guarded(request, call_next)
         with observe(Event("sunward.http", "unmatched")) as event:
             event.method = request.method if request.method in {"GET", "POST", "PUT", "DELETE", "HEAD"} else "other"
             try:
-                response = await local_only(request, call_next)
+                response = await guarded(request, call_next)
             finally:
                 event.operation = _template(request)
             event.status = response.status_code

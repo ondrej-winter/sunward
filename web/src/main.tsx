@@ -34,7 +34,7 @@ function Explorer() {
         </span>
         {error ? (
           <div role="alert">
-            Cannot check local data. <button onClick={() => retry(attempt + 1)}>Retry</button>
+            Cannot check weather coverage. <button onClick={() => retry(attempt + 1)}>Retry</button>
           </div>
         ) : (
           <Coverage complete={complete} />

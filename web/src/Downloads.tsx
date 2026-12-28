@@ -28,7 +28,7 @@ async function request(path: string, method: string, body?: object, signal?: Abo
   })
   const data = await response.json()
   if (!response.ok)
-    throw Error(typeof data.detail === 'string' ? data.detail : 'Cannot check the local weather cache.')
+    throw Error(typeof data.detail === 'string' ? data.detail : 'Cannot check weather coverage.')
   return data
 }
 
@@ -255,7 +255,7 @@ export function WeatherDownloads({
         />
       )}
       {error && <p role="alert">{error}</p>}
-      {offline && <p role="alert">Cannot read local download progress. Retrying…</p>}
+      {offline && <p role="alert">Cannot read download progress. Retrying…</p>}
       {job && job.state !== 'idle' && (
         <section aria-label="Weather transfer" className="downloads transfer">
           <div className="progress">

@@ -1,0 +1,44 @@
+name: sunward-web
+
+services:
+  explorer:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 2m
+    environment:
+      SUNWARD_HOST: ${SUNWARD_HOST:?Set SUNWARD_HOST in .env to the public DNS name}
+    volumes:
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: edge
+      traefik.http.routers.sunward-web.entrypoints: websecure
+      traefik.http.routers.sunward-web.rule: Host(`${SUNWARD_HOST:?}`)
+      traefik.http.routers.sunward-web.service: sunward-web
+      traefik.http.routers.sunward-web.tls.certresolver: letsencrypt
+      traefik.http.services.sunward-web.loadbalancer.server.port: "8765"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client, os, sys
+          conn = http.client.HTTPConnection("127.0.0.1", 8765, timeout=4)
+          conn.request("GET", "/", headers={"Host": os.environ["SUNWARD_HOST"]})
+          sys.exit(conn.getresponse().status != 401)
+      interval: 30s
+      timeout: 5s
+      start_period: 10m
+      retries: 3
+
+volumes:
+  data:
+
+networks:
+  edge:
+    external: true
+    name: edge

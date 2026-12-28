@@ -172,7 +172,7 @@ export function Personal({
       {saved?.payload.source &&
         snapshot &&
         JSON.stringify(saved.payload.source) !== JSON.stringify(snapshot.source) && (
-          <p>Local inputs changed since this favourite was saved. Showing current evidence.</p>
+          <p>The data changed since this favourite was saved. Showing current evidence.</p>
         )}
       {restored && (
         <p>

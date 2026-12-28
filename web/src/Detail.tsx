@@ -62,7 +62,7 @@ export function Detail({
         <button onClick={() => select('')}>Close</button>
       </p>
     )
-  if (!detail) return <p>Reading local town evidence…</p>
+  if (!detail) return <p>Reading town evidence…</p>
   const { town, centre, check, result, weather } = detail
   const assessment = result?.choice ?? result?.assessment
   return (

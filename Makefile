@@ -1,7 +1,8 @@
-.PHONY: help web format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
+.PHONY: help web web-bundle format lint type import-lint test quality pre-commit deps-tree deps-outdated deps-audit
 
 help:
 	@echo "Available targets:"
+	@echo "  make web-bundle    Prepare the web deployment archive in .tmp/"
 	@echo "  make web           Build and launch the local explorer (WEB_ARGS for options)"
 	@echo "  make format        Format Python code with Ruff"
 	@echo "  make lint          Run Ruff lint checks with safe fixes"
@@ -13,6 +14,12 @@ help:
 	@echo "  make deps-tree     Show the full dependency tree"
 	@echo "  make deps-outdated Show outdated top-level dependencies"
 	@echo "  make deps-audit    Audit dependencies for known vulnerabilities"
+
+web-bundle:
+	mkdir -p .tmp
+	COPYFILE_DISABLE=1 tar -czf .tmp/sunward-web.tar.gz --exclude='__pycache__' \
+		Dockerfile .dockerignore compose.yaml .env.example DEPLOY.md README.md pyproject.toml uv.lock \
+		src/sunward web/package.json web/package-lock.json web/index.html web/tsconfig.json web/src web/public
 
 web: web/node_modules/.sunward-install
 	npm --prefix web run build

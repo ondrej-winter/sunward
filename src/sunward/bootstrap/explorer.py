@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import uvicorn
 
+from sunward.adapters.inbound.web.access import BrowserAccess
 from sunward.adapters.inbound.web.app import application
 from sunward.adapters.inbound.web.downloads import downloads_api
 from sunward.adapters.inbound.web.results import results_api
@@ -63,8 +64,8 @@ class Settings:
         return f"http://{HOST}" if self.port == 80 else f"http://{HOST}:{self.port}"  # noqa: PLR2004
 
 
-def build_app(settings: Settings) -> FastAPI:
-    """Connect the local cache to the HTTP adapter."""
+def build_app(settings: Settings, *, access: BrowserAccess | None = None) -> FastAPI:
+    """Connect the persistent cache to the HTTP adapter."""
     cache = ParquetCache(settings.cache, settings.dataset)
 
     def coverage() -> bool:
@@ -90,7 +91,7 @@ def build_app(settings: Settings) -> FastAPI:
     api = results_api(searches, Workspace(settings.workspace, exclusions))
     jobs = Jobs(cache, searches.publication)
     api.include_router(downloads_api(Downloads(study, searches), jobs))
-    return application(settings.assets, settings.origin, coverage, api, jobs.close)
+    return application(settings.assets, access or BrowserAccess(settings.origin), coverage, api, jobs.close)
 
 
 def launch(settings: Settings, *, browser: bool) -> int:

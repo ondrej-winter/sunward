@@ -14,6 +14,26 @@ best month, compare years with a reference and handle incomplete evidence.
 The [acceptance record](#acceptance-record) documents browser and offline
 verification completed on December 23, 2026.
 
+## Hosted operating model · 2026-12-28
+
+The primary workflow is now to open a deployed web app. This updates R1,
+R13 and the Mac-only scope below for hosted use. Revision 1 and its
+acceptance evidence describe the local launcher, which remains available.
+
+The server owns the catalogue, analysis, persistent weather, download
+checkpoint and personal workspace. A new browser needs only the address
+and access credentials. A fresh deployment prepares the catalogue without
+prefetching weather. R14 and R15 still govern retrieval and recovery.
+The browser continues to fetch map tiles directly. A server outage prevents
+access to the hosted workspace. An archive or map outage alone must still
+allow access to existing observations and personal work.
+
+To check the hosted workflow, open a town for one missing month and save
+a favourite. Replace the server container with its data volume attached.
+From a new authenticated session verify the favourite, unchanged weather
+coverage and no repeat transfer. Verify that anonymous clients cannot read
+the workspace or start a download. See the [deployment guide](../../DEPLOY.md).
+
 ## A December search
 
 > In Europe excluding France and Spain, where did December have at least
