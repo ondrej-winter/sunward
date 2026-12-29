@@ -147,10 +147,12 @@ Open-Meteo route is disabled. Preview the missing weather before starting.
 
 ```sh
 docker compose exec explorer sunward prefetch --year 2025 --dry-run
-docker compose exec explorer sunward prefetch --year 2025 --start-download
+docker compose exec explorer sunward prefetch --year 2025 --concurrency auto --start-download
 ```
 
 In the explorer container console, omit `docker compose exec explorer`.
+The optional [auto setting](README.md#fetch-weather-later) adjusts between
+1 and 32 requests. Omit `--concurrency` to keep the fixed default of 8.
 To resume after an interruption or image upgrade, wait for the previous
 writer to exit and repeat the same selection. The JSON `source` remains
 the public Tuks URL so existing checkpoints and cached days stay valid.

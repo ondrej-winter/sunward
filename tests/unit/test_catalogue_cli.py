@@ -145,6 +145,7 @@ def test_reject_invalid_scope_before_weather(local, monkeypatch, capsys) -> None
         (*MONTH, "--concurrency", "0"),
         (*MONTH, "--concurrency", "33"),
         (*MONTH, "--concurrency", "1.5"),
+        (*MONTH, "--concurrency", "adaptive"),
         ("--year", "2016"),
         ("--year", "9999"),
         (*MONTH, "--country", "xx"),
@@ -279,6 +280,7 @@ def test_cancel_empty_dataset_is_a_no_op(local, monkeypatch, capsys) -> None:
         ("--end", "2025-01-01"),
         ("--country", "IT"),
         ("--concurrency", "8"),
+        ("--concurrency", "auto"),
         ("--dry-run",),
         ("--start-download",),
     ],
@@ -298,7 +300,8 @@ def test_cancel_does_not_interfere_with_unrelated_writer(local, monkeypatch, cap
     assert "already writing" in capsys.readouterr().err
 
 
-def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) -> None:
+@pytest.mark.parametrize("resume_args", [(), ("--concurrency", "auto")])
+def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys, resume_args) -> None:
     assert run_cli(monkeypatch, *LOCAL) == 0
     capsys.readouterr()
     calls = []
@@ -321,7 +324,7 @@ def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) 
     assert "paused" in capsys.readouterr().err
     # A hosted upgrade must reuse the old public-route checkpoint and saved day.
     monkeypatch.setenv("SUNWARD_PREFETCH_ROUTE", "internal")
-    assert run_cli(monkeypatch, *command) == 0
+    assert run_cli(monkeypatch, *command, *resume_args) == 0
     resumed = json.loads(capsys.readouterr().out)
     assert (resumed["state"], resumed["source"]) == ("complete", ENDPOINT)
     monkeypatch.delenv("SUNWARD_PREFETCH_ROUTE")
@@ -740,3 +743,56 @@ def test_refresh_rejects_concurrent_writer(local, monkeypatch, capsys) -> None:
         run_cli(monkeypatch, "catalogue", "refresh")
     assert "already running" in capsys.readouterr().err
     assert not list(local.iterdir())
+
+
+def test_auto_prefetch_is_offline_until_started_and_backs_off_on_retry(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    capsys.readouterr()
+    calls = []
+
+    def serve(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(429)
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    command = ("prefetch", *MONTH, "--country", "IT", "--concurrency", "auto")
+    assert run_cli(monkeypatch, *command, "--dry-run") == 0
+    assert json.loads(capsys.readouterr().out)["concurrency"] == "auto"
+    assert not ParquetCache(local, DATASET).directory.exists()
+    assert not calls
+    monkeypatch.setattr("sunward.adapters.inbound.cli.discovery._PROGRESS_SECONDS", 0.02)
+    assert run_cli(monkeypatch, *command, "--start-download") == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert (result["concurrency"], result["concurrency_limit"], result["retries"]) == ("auto", 4, 1)
+    assert (result["state"], result["written"], len(calls)) == ("complete", 31, 2)
+    assert "auto limit 4" in output.err
+    assert run_cli(monkeypatch, *command, "--start-download") == 0
+    assert json.loads(capsys.readouterr().out)["cached"] == result["written"]
+    assert len(calls) == result["attempts"]
+
+
+def test_auto_increases_window_for_slow_fetches_without_duplicate_days(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    capsys.readouterr()
+    monkeypatch.setattr("sunward.features.explorer.adapters.gaps._TILE_LENGTH", timedelta(days=1))
+    # Advance a synthetic clock only while the worker is awaiting archive responses.
+    now = 0
+    calls = []
+
+    async def serve(request):
+        nonlocal now
+        calls.append(request.url.params["start_date"])
+        now += 1
+        return httpx.Response(200, json=response(request))
+
+    monkeypatch.setattr("sunward.features.explorer.adapters.jobs.perf_counter", lambda: now)
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    command = ("prefetch", *MONTH, "--country", "IT", "--concurrency", "auto", "--start-download")
+    assert run_cli(monkeypatch, *command) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert (result["concurrency_limit"], result["written"], result["attempts"]) == (16, 31, 31)
+    assert sorted(calls) == [f"2025-12-{day:02d}" for day in range(1, 32)]
+    assert len(ParquetCache(local, DATASET).files()) == 1

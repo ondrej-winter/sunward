@@ -19,8 +19,9 @@ from sunward.features.climate.domain import IFS_START, parse_date
 from sunward.features.explorer.adapters.catalogue import evidence_rows, manifest
 from sunward.features.explorer.adapters.europe import DATASET, build, refresh
 from sunward.features.explorer.adapters.gaps import preview
-from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs, cancel_download
+from sunward.features.explorer.adapters.jobs import Jobs, cancel_download
 from sunward.features.explorer.domain.calendar import last_day
+from sunward.features.explorer.domain.concurrency import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, Concurrency
 from sunward.features.explorer.domain.downloads import ENDPOINT, INTERNAL_ENDPOINT, Scope
 
 if TYPE_CHECKING:
@@ -31,7 +32,6 @@ if TYPE_CHECKING:
     from sunward.features.explorer.domain.downloads import Plan
     from sunward.features.runtime_configuration.application.dtos import AppSettings
 
-_DEFAULT_CONCURRENCY = 8
 _PROGRESS_SECONDS = 5
 _RATE_SAMPLES = 1 + 60 // _PROGRESS_SECONDS
 
@@ -94,16 +94,24 @@ def _catalogue(args: argparse.Namespace) -> int:
     return 0
 
 
+def _concurrency(value: str) -> Concurrency:
+    if value == "auto":
+        return "auto"
+    if value.isdecimal() and 1 <= (limit := int(value)) <= MAX_CONCURRENCY:
+        return limit
+    msg = f"Choose auto or an integer from 1 to {MAX_CONCURRENCY}."
+    raise ArgumentTypeError(msg)
+
+
 def prefetch_arguments(parser: argparse.ArgumentParser, period: Callable[[argparse.Namespace], Period]) -> None:
     """Use the same inclusive UTC range selection as compare."""
     _cache(parser)
     parser.add_argument("--dataset", default=DATASET, help="Weather dataset (default ifs-europe).")
     parser.add_argument(
         "--concurrency",
-        type=int,
-        choices=range(1, MAX_CONCURRENCY + 1),
-        metavar="N",
-        help=f"Maximum simultaneous weather requests (1-{MAX_CONCURRENCY}, default {_DEFAULT_CONCURRENCY}).",
+        type=_concurrency,
+        metavar="N|auto",
+        help=f"Use 1-{MAX_CONCURRENCY} simultaneous requests (default {DEFAULT_CONCURRENCY}) or tune with auto.",
     )
     parser.add_argument(
         "--country", action="append", default=[], type=str.upper, help="Repeat a country code to narrow Europe."
@@ -124,7 +132,7 @@ def _prefetch(args: argparse.Namespace, resolve_period: Callable[[argparse.Names
         state = cancel_download(ParquetCache(args.settings.cache, args.dataset))
         sys.stdout.write(json.dumps({"dataset": args.dataset, "state": state}) + "\n")
         return 0
-    args.concurrency = args.concurrency or _DEFAULT_CONCURRENCY
+    args.concurrency = args.concurrency or DEFAULT_CONCURRENCY
     return _selection(args, resolve_period(args))
 
 
@@ -184,6 +192,8 @@ def _progress_line(samples: deque[tuple[float, int]], status: dict[str, object])
     elapsed = now - start
     done = previous - remaining
     prefix = f"{remaining:,} cell-days remaining, {attempts:,} attempts"
+    if "concurrency_limit" in status:
+        prefix += f", auto limit {status['concurrency_limit']}"
     if not remaining:
         return f"{prefix}, ETA 00:00:00."
     if done <= 0 or elapsed <= 0:
@@ -195,7 +205,7 @@ def _progress_line(samples: deque[tuple[float, int]], status: dict[str, object])
     return f"{prefix}, {speed} cell-days/s, ETA {hours:02}:{minutes:02}:{seconds:02}."
 
 
-def _download(cache: ParquetCache, plan: Plan, concurrency: int, settings: AppSettings) -> dict[str, object]:
+def _download(cache: ParquetCache, plan: Plan, concurrency: Concurrency, settings: AppSettings) -> dict[str, object]:
     jobs = Jobs(
         cache,
         Lock(),
@@ -203,9 +213,13 @@ def _download(cache: ParquetCache, plan: Plan, concurrency: int, settings: AppSe
         diagnostics_enabled=settings.diagnostics_enabled,
         archive_endpoint=INTERNAL_ENDPOINT if settings.prefetch_route == "internal" else ENDPOINT,
     )
+    limit = (
+        f"auto concurrency (starting at {DEFAULT_CONCURRENCY}, maximum {MAX_CONCURRENCY})"
+        if concurrency == "auto"
+        else f"up to {concurrency} in flight"
+    )
     sys.stderr.write(
-        f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests "
-        f"with up to {concurrency} in flight.\n"
+        f"Prefetching {plan.missing:,} missing cell-days in {len(plan.batches):,} requests with {limit}.\n"
     )
     samples = deque([(monotonic(), plan.missing)], maxlen=_RATE_SAMPLES)
     jobs.start_or_resume(plan)
@@ -217,4 +231,7 @@ def _download(cache: ParquetCache, plan: Plan, concurrency: int, settings: AppSe
     result = jobs.status()
     if result["state"] in {"active", "queued"}:
         result.update(state="failed", message="Weather worker exited unexpectedly. Check coverage and retry.")
-    return {key: result[key] for key in ("state", "written", "remaining", "attempts", "retries", "message")}
+    keys = ("state", "written", "remaining", "attempts", "retries", "message")
+    if concurrency == "auto":
+        keys += ("concurrency_limit",)
+    return {key: result[key] for key in keys}

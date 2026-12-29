@@ -6,6 +6,7 @@ import asyncio
 from collections import deque
 from dataclasses import asdict, replace
 from threading import Event, Lock, Thread
+from time import perf_counter
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -20,13 +21,13 @@ from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
 from sunward.features.explorer.adapters.gaps import point, preview
 from sunward.features.explorer.adapters.journal import Journal, JournalChangedError, Progress
+from sunward.features.explorer.domain.concurrency import MAX_CONCURRENCY, AdaptiveWindow, Concurrency
 from sunward.features.explorer.domain.downloads import ENDPOINT, REVISION, Batch, Plan, Scope, contained
 
 if TYPE_CHECKING:
     from sunward.features.climate.adapters.cache import ParquetCache
 
 
-MAX_CONCURRENCY = 32
 _PERIODS_PER_WRITE = 9
 type Tile = dict[tuple[float, float], ArchiveResult]
 
@@ -79,17 +80,17 @@ class Jobs:
         cache: ParquetCache,
         publication: Lock,
         *,
-        concurrency: int = 1,
+        concurrency: Concurrency = 1,
         diagnostics_enabled: bool = False,
         archive_endpoint: str = ENDPOINT,
     ) -> None:
-        if not 1 <= concurrency <= MAX_CONCURRENCY:
-            msg = f"Concurrency must be between 1 and {MAX_CONCURRENCY}."
+        if concurrency != "auto" and not 1 <= concurrency <= MAX_CONCURRENCY:
+            msg = f"Concurrency must be auto or between 1 and {MAX_CONCURRENCY}."
             raise ValueError(msg)
         self.diagnostics_enabled = diagnostics_enabled
         # Docker reaches the same Tuks archive privately. Keep ENDPOINT for cache and journal identity.
         self._archive_endpoint = httpx.URL(archive_endpoint)
-        self.concurrency = concurrency
+        self._window = AdaptiveWindow() if concurrency == "auto" else concurrency
         self.cache = cache
         self.publication = publication
         self._lock = Lock()
@@ -107,6 +108,11 @@ class Jobs:
                 event.outcome = "skip"
             else:
                 _record(event, self._progress)
+
+    @property
+    def concurrency(self) -> int:
+        """Current scheduling limit. Already scheduled requests drain after a reduction."""
+        return self._window.limit if isinstance(self._window, AdaptiveWindow) else self._window
 
     def _restore(self) -> None:
         try:
@@ -166,6 +172,8 @@ class Jobs:
                 self._progress = Progress()
                 self._approved = None
             status = asdict(self._progress)
+            if isinstance(self._window, AdaptiveWindow):
+                status["concurrency_limit"] = self.concurrency
             approved = self._approved
         if approved:
             scope = approved.scope
@@ -222,6 +230,8 @@ class Jobs:
             )
 
     def _launch(self, operation: str, progress: Progress) -> None:
+        if isinstance(self._window, AdaptiveWindow):
+            self._window = AdaptiveWindow()
         self._pause.clear()
         self._progress = progress
         if event := diagnostics.current():
@@ -321,33 +331,48 @@ class Jobs:
             try:
                 fill()
                 while window:
+                    started = perf_counter()
+                    waiting = 0.0
+                    count = 0
                     cells = window[0][0].cells
                     pending: dict[Location, ArchiveResult] = {}
                     periods: list[Period] = []
                     days = 0
                     while window and window[0][0].cells == cells and len(periods) < _PERIODS_PER_WRITE:
                         batch, task = window.popleft()
+                        before = perf_counter()
                         received = await task
+                        waiting += perf_counter() - before
+                        count += 1
                         days += batch.days
                         if received:
                             periods.append(batch.period)
                             _merge(pending, batch, received)
                         fill()
-                    await self._commit(pending, tuple(periods), days)
+                    written = await self._commit(pending, tuple(periods), days)
+                    if isinstance(self._window, AdaptiveWindow):
+                        self._window.published(
+                            batches=count, days=written, elapsed=perf_counter() - started, waiting=waiting
+                        )
+                        fill()
             finally:
                 for _, task in window:
                     task.cancel()
                 await asyncio.gather(*(task for _, task in window), return_exceptions=True)
 
+    async def _retry(self, delay: float) -> bool:
+        await asyncio.sleep(delay)
+        if self._stopping():
+            return False
+        if event := diagnostics.current():
+            event.retries += 1
+        return True
+
     async def _fetch(self, client: AsyncClient, batch: Batch) -> Tile:
         locations = tuple(point(key) for key in batch.cells)
         for attempt in range(len(RETRY_DELAYS) + 1):
-            if attempt:
-                await asyncio.sleep(RETRY_DELAYS[attempt - 1])
-                if self._stopping():
-                    return {}
-                if event := diagnostics.current():
-                    event.retries += 1
+            if attempt and not await self._retry(RETRY_DELAYS[attempt - 1]):
+                return {}
             old = self._progress
             self._progress = replace(old, attempts=old.attempts + 1, retries=old.retries + int(attempt > 0))
             try:
@@ -355,6 +380,8 @@ class Jobs:
                     client, self._archive_endpoint, locations, batch.period, model=IFS_MODEL
                 )
             except ArchiveError as exc:
+                if isinstance(self._window, AdaptiveWindow) and exc.retryable:
+                    self._window.throttled()
                 if exc.retryable and attempt < len(RETRY_DELAYS):
                     continue
                 if event := diagnostics.current():
@@ -368,7 +395,7 @@ class Jobs:
             return result
         return {}
 
-    async def _commit(self, pending: dict[Location, ArchiveResult], periods: tuple[Period, ...], days: int) -> None:
+    async def _commit(self, pending: dict[Location, ArchiveResult], periods: tuple[Period, ...], days: int) -> int:
         self._stage = "publish"
         written = await asyncio.to_thread(self._publish, pending, periods) if pending else 0
         old = self._progress
@@ -382,6 +409,7 @@ class Jobs:
         self._stage = "checkpoint"
         await asyncio.to_thread(self.journal.save, self._progress)
         self._stage = "transfer"
+        return written
 
     def _publish(self, received: dict[Location, ArchiveResult], periods: tuple[Period, ...]) -> int:
         with diagnostics.publication_lock(self.publication):

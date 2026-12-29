@@ -198,6 +198,21 @@ Set `--concurrency N` from 1 to 32 to adjust the limit. Use 1 for sequential
 requests. A single writer publishes validated results and checkpoints.
 The explorer keeps its existing limit of one request at a time.
 
+For long downloads, let Sunward adjust the request limit as it runs.
+
+```sh
+uv run sunward prefetch --year 2025 --concurrency auto --start-download
+```
+
+Auto starts at 8 and adjusts between 1 and 32. When the writer spends
+time waiting for weather, Sunward tries a higher limit. It reverts that
+increase if saved cell-days per second improve by less than 5%. It also
+reduces the limit when the writer rarely waits or the archive returns
+retryable errors. Requests already in flight finish normally. Tuning
+uses only the selected work and starts fresh on resume. The progress
+line shows the current limit and the final download JSON includes
+`concurrency_limit`.
+
 Every five seconds, stderr shows the remaining cell-days, cumulative
 attempts, recent speed and estimated time left (`HH:MM:SS`). The estimate
 uses the last minute of saved cell-days, starting fresh on resume. It shows
