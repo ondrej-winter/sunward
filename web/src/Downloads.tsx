@@ -302,7 +302,9 @@ export function WeatherDownloads({
             )}
             {!['queued', 'active'].includes(job.state) && (
               <button disabled={busy} onClick={() => act('discard')}>
-                {job.state === 'complete' ? 'Dismiss progress' : 'Forget download and keep cached days'}
+                {['complete', 'cancelled'].includes(job.state)
+                  ? 'Dismiss progress'
+                  : 'Forget download and keep cached days'}
               </button>
             )}
           </details>

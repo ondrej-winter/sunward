@@ -30,7 +30,11 @@ def downloads_api(downloads: Downloads, jobs: Jobs) -> APIRouter:
         if not action.town:
             raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "Open one town.")
         proposal = estimate(action)
-        automatic = bool(proposal["eligible_for_automatic"]) and jobs.status()["state"] in {"idle", "complete"}
+        automatic = bool(proposal["eligible_for_automatic"]) and jobs.status()["state"] in {
+            "idle",
+            "complete",
+            "cancelled",
+        }
         if automatic:
             start(str(proposal["token"]))
         return proposal | {"automatic": automatic}

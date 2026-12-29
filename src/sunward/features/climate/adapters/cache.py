@@ -65,6 +65,10 @@ HAVING count(DISTINCT date) = ?
 _COMPLETE_LOCATION_BATCH = 512
 
 
+class ImportBusyError(ValueError):
+    """Another process holds the dataset writer lock."""
+
+
 class ParquetCache:
     """Store a dataset as one independently replaceable file per location."""
 
@@ -88,7 +92,7 @@ class ParquetCache:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
                 msg = f"An import is already writing dataset {self.dataset!r}."
-                raise ValueError(msg) from exc
+                raise ImportBusyError(msg) from exc
             yield
 
     def _identity(self) -> tuple[str, str]:

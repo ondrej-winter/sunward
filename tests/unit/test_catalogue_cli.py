@@ -3,6 +3,7 @@ import csv
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Event, Lock
 from typing import Unpack
 from unittest.mock import Mock
 from zipfile import ZipFile
@@ -16,9 +17,11 @@ from sunward.features.climate.adapters.shortlist import read_shortlist
 from sunward.features.climate.domain import IFS_MODEL
 from sunward.features.climate.grid import IfsCell
 from sunward.features.explorer.adapters.europe import DATASET
-from sunward.features.explorer.domain.downloads import ENDPOINT
+from sunward.features.explorer.adapters.gaps import preview
+from sunward.features.explorer.adapters.jobs import Jobs
+from sunward.features.explorer.domain.downloads import ENDPOINT, Scope
 from tests.unit.test_archive_cli import mock_http
-from tests.unit.test_explorer_jobs import response
+from tests.unit.test_explorer_jobs import CELL, FIRST, SECOND, response
 from tests.unit.test_pilot_failures import USAGE_ERROR_EXIT_CODE, run_cli, unexpected_request
 lazy from sunward.features.runtime_configuration.application.dtos import AppSettings
 
@@ -171,6 +174,128 @@ def test_prefetch_route_is_checked_only_for_downloads(local, monkeypatch, capsys
     assert exc.value.code == USAGE_ERROR_EXIT_CODE
     assert "SUNWARD_PREFETCH_ROUTE" in capsys.readouterr().err
     assert not ParquetCache(local, DATASET).directory.exists()
+
+
+def test_cancel_active_download_drains_inflight_and_forgets_approval(tmp_path, monkeypatch, capsys) -> None:
+    cache = ParquetCache(tmp_path, "custom")
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST, SECOND))
+    started, release = Event(), Event()
+    calls = []
+
+    def serve(request):
+        calls.append(request.url.params["start_date"])
+        started.set()
+        release.wait(5)
+        return httpx.Response(200, json=response(request))
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    jobs = Jobs(cache, Lock())
+    jobs.start(preview(cache, scope))
+    try:
+        assert started.wait(5)
+        command = ("prefetch", "--cancel", "--cache-dir", str(tmp_path), "--dataset", "custom")
+        for _ in range(2):
+            assert run_cli(monkeypatch, *command) == 0
+            assert json.loads(capsys.readouterr().out) == {"dataset": "custom", "state": "cancelling"}
+    finally:
+        release.set()
+        jobs.wait()
+    assert calls == ["2025-01-01"]
+    assert jobs.status()["state"] == "cancelled"
+    assert preview(cache, scope).cached == FIRST.days
+    assert Jobs(cache, Lock()).status()["state"] == "idle"
+    jobs.start(preview(cache, scope))
+    jobs.wait()
+    assert jobs.status()["state"] == "complete"
+    assert calls == ["2025-01-01", "2025-02-01"]
+
+
+def test_cancel_during_coverage_recheck_never_starts_transfer(local, monkeypatch, capsys) -> None:
+    cache = ParquetCache(local, DATASET)
+    scope = Scope(cache.dataset, (CELL.cell_id,), (FIRST,))
+    started, release = Event(), Event()
+
+    def recheck(cache, scope):
+        started.set()
+        release.wait(5)
+        return preview(cache, scope)
+
+    mock_http(monkeypatch, httpx.MockTransport(unexpected_request))
+    monkeypatch.setattr("sunward.features.explorer.adapters.jobs.preview", recheck)
+    jobs = Jobs(cache, Lock())
+    jobs.start(preview(cache, scope))
+    try:
+        assert started.wait(5)
+        assert run_cli(monkeypatch, "prefetch", "--cancel") == 0
+        assert json.loads(capsys.readouterr().out)["state"] == "cancelling"
+    finally:
+        release.set()
+        jobs.wait()
+    assert jobs.status()["state"] == "cancelled"
+    assert jobs.status()["attempts"] == 0
+    assert not cache.files()
+
+
+def test_cancel_stopped_download_without_catalogue_keeps_weather(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, *LOCAL) == 0
+    tile = timedelta(days=3)
+    monkeypatch.setattr("sunward.features.explorer.adapters.gaps._TILE_LENGTH", tile)
+
+    def serve(request):
+        if request.url.params["start_date"] == "2025-12-01":
+            return httpx.Response(200, json=response(request))
+        return httpx.Response(403)
+
+    mock_http(monkeypatch, httpx.MockTransport(serve))
+    command = ("prefetch", *MONTH, "--country", "IT", "--concurrency", "1")
+    assert run_cli(monkeypatch, *command, "--start-download") == 1
+    capsys.readouterr()
+    cache = ParquetCache(local, DATASET)
+    explorer = Jobs(cache, Lock())
+    assert explorer.status()["state"] == "paused"
+    (local / EUROPE).rename(local / "offline")
+    for state in ("cancelled", "idle"):
+        assert run_cli(monkeypatch, "prefetch", "--cancel") == 0
+        assert json.loads(capsys.readouterr().out) == {"dataset": DATASET, "state": state}
+    assert Jobs(cache, Lock()).status()["state"] == "idle"
+    assert explorer.status()["state"] == "idle"
+    (local / "offline").rename(local / EUROPE)
+    assert run_cli(monkeypatch, *command) == 0
+    assert json.loads(capsys.readouterr().out)["cached"] == tile.days
+
+
+def test_cancel_empty_dataset_is_a_no_op(local, monkeypatch, capsys) -> None:
+    assert run_cli(monkeypatch, "prefetch", "--cancel") == 0
+    assert json.loads(capsys.readouterr().out) == {"dataset": DATASET, "state": "idle"}
+    assert not local.exists()
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        MONTH,
+        ("--year", "2025"),
+        ("--start", "2025-01-01"),
+        ("--end", "2025-01-01"),
+        ("--country", "IT"),
+        ("--concurrency", "8"),
+        ("--dry-run",),
+        ("--start-download",),
+    ],
+)
+def test_cancel_rejects_selection_and_transfer_flags(local, monkeypatch, flags) -> None:
+    with pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "prefetch", "--cancel", *flags)
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert not local.exists()
+
+
+def test_cancel_does_not_interfere_with_unrelated_writer(local, monkeypatch, capsys) -> None:
+    cache = ParquetCache(local, DATASET)
+    with cache.lock_import(), pytest.raises(SystemExit) as exc:
+        run_cli(monkeypatch, "prefetch", "--cancel")
+    assert exc.value.code == USAGE_ERROR_EXIT_CODE
+    assert "already writing" in capsys.readouterr().err
 
 
 def test_partial_download_resumes_only_missing_days(local, monkeypatch, capsys) -> None:

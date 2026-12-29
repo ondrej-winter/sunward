@@ -210,9 +210,20 @@ and 2 indicates a command or input error.
 Use Control-C to stop scheduling new requests. Wait for in-flight requests
 and cache writes to finish, then repeat the command to resume. You can
 change `--concurrency` when resuming the same selection.
-The CLI and explorer share a download checkpoint and writer lock per
-dataset. Finish a paused selection or forget it in the explorer before
-starting a different one. Published observations survive interruptions.
+To stop a download and forget its selection, run this in another terminal.
+
+```sh
+uv run sunward prefetch --cancel
+```
+
+The CLI and explorer share one download per dataset. Use the same
+`--cache-dir` and `--dataset` if you changed them. Omit dates and countries.
+Cancellation keeps published weather and needs no catalogue or network.
+`cancelling` means the worker will finish in-flight requests and cache writes
+before clearing its checkpoint. Wait for it to exit before starting another
+selection. A stopped checkpoint is cleared immediately (`cancelled`).
+`idle` means there was nothing to cancel. All three responses exit with
+code 0. The original prefetch exits with code 1 when cancelled.
 Rechecking coverage skips complete cell-days, including shared cells.
 
 ## Run the local explorer

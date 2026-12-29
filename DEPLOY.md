@@ -155,6 +155,17 @@ To resume after an interruption or image upgrade, wait for the previous
 writer to exit and repeat the same selection. The JSON `source` remains
 the public Tuks URL so existing checkpoints and cached days stay valid.
 
+To cancel the current CLI or explorer download and keep cached days, run
+this from a second terminal in `deploy/`.
+
+```sh
+docker compose exec explorer sunward prefetch --cancel
+```
+
+If the response says `cancelling`, wait for in-flight work to finish before
+starting another download. A paused checkpoint is cleared immediately.
+This command leaves the Open-Meteo archive sync alone.
+
 ## Refresh the town catalogue
 
 After the first download, GeoNames updates are manual. Let active downloads

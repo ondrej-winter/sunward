@@ -19,7 +19,7 @@ from sunward.features.climate.domain import IFS_START, parse_date
 from sunward.features.explorer.adapters.catalogue import evidence_rows, manifest
 from sunward.features.explorer.adapters.europe import DATASET, build, refresh
 from sunward.features.explorer.adapters.gaps import preview
-from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs
+from sunward.features.explorer.adapters.jobs import MAX_CONCURRENCY, Jobs, cancel_download
 from sunward.features.explorer.domain.calendar import last_day
 from sunward.features.explorer.domain.downloads import ENDPOINT, INTERNAL_ENDPOINT, Scope
 
@@ -103,8 +103,7 @@ def prefetch_arguments(parser: argparse.ArgumentParser, period: Callable[[argpar
         type=int,
         choices=range(1, MAX_CONCURRENCY + 1),
         metavar="N",
-        default=_DEFAULT_CONCURRENCY,
-        help=f"Maximum simultaneous weather requests (1-{MAX_CONCURRENCY}, default %(default)s).",
+        help=f"Maximum simultaneous weather requests (1-{MAX_CONCURRENCY}, default {_DEFAULT_CONCURRENCY}).",
     )
     parser.add_argument(
         "--country", action="append", default=[], type=str.upper, help="Repeat a country code to narrow Europe."
@@ -114,10 +113,22 @@ def prefetch_arguments(parser: argparse.ArgumentParser, period: Callable[[argpar
     mode.add_argument(
         "--start-download", action="store_true", help="Fetch missing days from Tuks or resume this selection."
     )
-    parser.set_defaults(run=lambda args: _prefetch(args, period(args)))
+    parser.set_defaults(run=lambda args: _prefetch(args, period))
 
 
-def _prefetch(args: argparse.Namespace, period: Period) -> int:
+def _prefetch(args: argparse.Namespace, resolve_period: Callable[[argparse.Namespace], Period]) -> int:
+    if args.cancel:
+        if args.end or args.country or args.concurrency or args.dry_run or args.start_download:
+            msg = "Use --cancel only with --cache-dir and --dataset."
+            raise ValueError(msg)
+        state = cancel_download(ParquetCache(args.settings.cache, args.dataset))
+        sys.stdout.write(json.dumps({"dataset": args.dataset, "state": state}) + "\n")
+        return 0
+    args.concurrency = args.concurrency or _DEFAULT_CONCURRENCY
+    return _selection(args, resolve_period(args))
+
+
+def _selection(args: argparse.Namespace, period: Period) -> int:
     latest = last_day()
     if period.start < IFS_START or period.end > latest:
         msg = f"Choose UTC dates from {IFS_START} through {latest}."

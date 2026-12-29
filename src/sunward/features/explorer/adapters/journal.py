@@ -78,6 +78,8 @@ class Journal:
         self.directory = root / ".explorer-job"
         self.state = self.directory / "progress.json"
         self.plan = self.directory / "approval.json"
+        self._running = self.directory / "running"
+        self._cancelling = self.directory / "cancelling"
         self._observed: bytes | None = None
 
     def _checkpoint(self) -> bytes | None:
@@ -91,6 +93,13 @@ class Journal:
         if self._checkpoint() != self._observed:
             msg = "Download progress changed in another explorer. Restart to read the current job."
             raise JournalChangedError(msg)
+
+    def was_cleared(self) -> bool:
+        """Notice a removed checkpoint without adopting another writer's approval."""
+        if self._observed is not None and not self.state.exists():
+            self._observed = None
+            return True
+        return False
 
     def begin(self, plan: Plan, progress: Progress) -> None:
         """Under the dataset lock, reject stale ownership before replacing the approval."""
@@ -123,6 +132,42 @@ class Journal:
         self.state.unlink(missing_ok=True)
         self._observed = None
         self.plan.unlink(missing_ok=True)
+
+    def forget_current(self) -> bool:
+        """Under the dataset lock, forget even an unreadable approval without scanning weather."""
+        self._observed = self._checkpoint()
+        found = self._observed is not None or self.plan.exists()
+        self.clear()
+        self._running.unlink(missing_ok=True)
+        self._cancelling.unlink(missing_ok=True)
+        return found
+
+    def register_worker(self) -> None:
+        """Only the writer can register. Ignore any request left over after a crash."""
+        self.directory.mkdir(exist_ok=True)
+        self._cancelling.unlink(missing_ok=True)
+        self._running.touch()
+
+    def request_cancel(self) -> bool:
+        """Race the worker's final unlink atomically without editing its checkpoint."""
+        try:
+            self._running.replace(self._cancelling)
+        except FileNotFoundError:
+            return self.cancelling()
+        return True
+
+    def cancelling(self) -> bool:
+        """Check for a cancellation while the transfer is running."""
+        return self._cancelling.exists()
+
+    def unregister_worker(self) -> bool:
+        """Close the cancellation window and report whether a request won the race."""
+        try:
+            self._running.unlink()
+        except FileNotFoundError:
+            self._cancelling.unlink()
+            return True
+        return False
 
     def load(self) -> tuple[Progress, Plan] | None:
         """Reject unknown formats and torn job identities before resumption."""

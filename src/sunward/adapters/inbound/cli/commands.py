@@ -64,9 +64,9 @@ def configure_commands(parser: argparse.ArgumentParser) -> None:
     _explore_arguments(explore)
     catalogue_arguments(commands.add_parser("catalogue", help="Build, refresh or inspect the European town catalogue."))
     prefetch = commands.add_parser(
-        "prefetch", allow_abbrev=False, help="Preview missing IFS weather or explicitly start downloading."
+        "prefetch", allow_abbrev=False, help="Preview missing IFS weather, start a download or cancel it."
     )
-    _period_arguments(prefetch)
+    _period_arguments(prefetch, allow_cancel=True)
     prefetch_arguments(prefetch, _comparison_period)
 
     diagnostic = commands.add_parser("diagnose", help="Check the Sanremo daily archive response.")
@@ -267,11 +267,15 @@ def _grid_progress(period: Period, progress: GridImportProgress, *, show: bool) 
         )
 
 
-def _period_arguments(comparison: argparse.ArgumentParser) -> None:
+def _period_arguments(comparison: argparse.ArgumentParser, *, allow_cancel: bool = False) -> None:
     period = comparison.add_mutually_exclusive_group(required=True)
     period.add_argument("--year", type=int)
     period.add_argument("--month", metavar="YYYY-MM")
     period.add_argument("--start", type=parse_date)
+    if allow_cancel:
+        period.add_argument(
+            "--cancel", action="store_true", help="Stop the download and forget its checkpoint. Keep cached weather."
+        )
     comparison.add_argument("--end", type=parse_date)
 
 

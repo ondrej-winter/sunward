@@ -15,6 +15,7 @@ from httpx import AsyncClient
 
 from sunward import diagnostics
 from sunward.features.climate.adapters.archive import RETRY_DELAYS, fetch_grid_tile_async
+from sunward.features.climate.adapters.cache import ImportBusyError
 from sunward.features.climate.application import ArchiveError
 from sunward.features.climate.domain import IFS_MODEL, ArchiveResult, Location, Period
 from sunward.features.explorer.adapters.gaps import point, preview
@@ -54,6 +55,20 @@ def _record(event: diagnostics.Event, progress: Progress) -> None:
         event.job_id = progress.id
         event.written = progress.written
         event.remaining = progress.remaining
+
+
+def cancel_download(cache: ParquetCache) -> str:
+    """Request a graceful stop or forget stopped work under the shared writer lock."""
+    journal = Journal(cache.directory)
+    if not cache.directory.exists():
+        return "idle"
+    try:
+        with cache.lock_import():
+            return "cancelled" if journal.forget_current() else "idle"
+    except ImportBusyError:
+        if journal.request_cancel():
+            return "cancelling"
+        raise
 
 
 class Jobs:
@@ -134,7 +149,7 @@ class Jobs:
             if self._progress.state in {"active", "queued"}:
                 msg = "Pause the download first."
                 raise ValueError(msg)
-            if self.journal.state.exists():
+            if not self.journal.was_cleared() and self.journal.state.exists():
                 with self.cache.lock_import():
                     self.journal.clear()
             self._progress = Progress()
@@ -147,6 +162,9 @@ class Jobs:
         A failed local write can leave more data on disk than this snapshot shows.
         """
         with self._lock:
+            if self._progress.state not in {"queued", "active"} and self.journal.was_cleared():
+                self._progress = Progress()
+                self._approved = None
             status = asdict(self._progress)
             approved = self._approved
         if approved:
@@ -167,7 +185,7 @@ class Jobs:
             raise ValueError(self._progress.message)
         if self._progress.state == "paused":
             if self._approved is None or self._approved.scope != plan.scope:
-                msg = "Another download is paused. Resume its original selection or forget it in the explorer."
+                msg = "Another download is paused. Resume its original selection or use prefetch --cancel."
                 raise ValueError(msg)
             self.resume()
         else:
@@ -238,21 +256,15 @@ class Jobs:
         self._stage = "lock"
         try:
             with self.cache.lock_import():
-                self._stage = "coverage"
-                current = self._checked(approved)
-                self._progress = replace(
-                    self._progress,
-                    remaining=current.missing,
-                    queued=current.missing,
-                    written=self._progress.total - current.missing,
-                )
                 self._stage = "checkpoint"
-                self.journal.begin(approved, self._progress)
-                if current.missing:
-                    self._stage = "binding"
-                    self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
-                    self._stage = "transfer"
-                    asyncio.run(self._transfer(current))
+                self.journal.register_worker()
+                try:
+                    self._run_transfer(approved)
+                finally:
+                    cancelled = self.journal.unregister_worker()
+                if cancelled:
+                    self.journal.clear()
+                    return replace(self._progress, state="cancelled", active=0, queued=0)
                 phase = "complete" if not self._progress.remaining else "paused" if self._pause.is_set() else "failed"
                 finished = replace(self._progress, state=phase, active=0)
                 self._stage = "checkpoint"
@@ -265,6 +277,29 @@ class Jobs:
             )
         return finished
 
+    def _run_transfer(self, approved: Plan) -> None:
+        self._stage = "coverage"
+        current = self._checked(approved)
+        self._progress = replace(
+            self._progress,
+            remaining=current.missing,
+            queued=current.missing,
+            written=self._progress.total - current.missing,
+        )
+        self._stage = "checkpoint"
+        if self.journal.cancelling():
+            return
+        self.journal.begin(approved, self._progress)
+        if current.missing:
+            self._stage = "binding"
+            self.cache.bind_grid(ENDPOINT, REVISION, model=IFS_MODEL)
+            self._stage = "transfer"
+            asyncio.run(self._transfer(current))
+            self._stage = "checkpoint"
+
+    def _stopping(self) -> bool:
+        return self._pause.is_set() or bool(self._progress.message) or self.journal.cancelling()
+
     async def _transfer(self, plan: Plan) -> None:
         # Keep a bounded window even when the first response or the disk is slow.
         # Consume in cell order to merge successive years into a single cache write.
@@ -273,7 +308,7 @@ class Jobs:
         async with AsyncClient(timeout=60, follow_redirects=False) as client:
 
             def fill() -> None:
-                while len(window) < self.concurrency and not self._pause.is_set() and not self._progress.message:
+                while len(window) < self.concurrency and not self._stopping():
                     batch = next(batches, None)
                     if batch is None:
                         return
@@ -309,7 +344,7 @@ class Jobs:
         for attempt in range(len(RETRY_DELAYS) + 1):
             if attempt:
                 await asyncio.sleep(RETRY_DELAYS[attempt - 1])
-                if self._pause.is_set() or self._progress.message:
+                if self._stopping():
                     return {}
                 if event := diagnostics.current():
                     event.retries += 1
