@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sunward"
-version = "0.1.5"
+version = "0.1.6"
 description = "Compare European winter climates with Sunward."
 readme = "README.md"
 requires-python = ">=3.15"
