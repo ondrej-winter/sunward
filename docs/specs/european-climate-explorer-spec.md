@@ -5,58 +5,50 @@
 | Specification ID | SUNWARD-SPEC-001 |
 | Revision | 3 · 2026-12-15 |
 | Status | Pilot behavior accepted by the user on 2026-12-15. Live CLI diagnostic, import and offline comparison verified on 2026-12-16. |
-| Basis | [European Climate Explorer brief](../ideas/european-climate-explorer.md) and the user's follow-up to deploy Compose and connect using `OPEN_METEO_BASE_URL`. |
+| Basis | Original European Climate Explorer brief (`34e90bc`) and the user's request to deploy Compose and connect using `OPEN_METEO_BASE_URL`. |
 
 ## Objective and scope
 
-A person considering a winter stay can compare a shortlist of European places with
-Sanremo by counting sunny, dry and mild days. After importing the data, they can
-change the dates and thresholds and repeat the comparison offline on macOS.
+The ERA5 pilot tests whether someone planning a winter stay can compare
+sunny, dry and mild days against Sanremo. Import Nice, Sanremo and Genoa
+for January 1 through December 31, 2025 inclusive. Compare December on
+macOS, then change dates or thresholds offline.
 
-The pilot covers Nice, Sanremo and Genoa from January 1 through December 31,
-2025, inclusive. The December 2025 comparison exercises the cached pilot. The
-pilot validates the workflow and data contract. Climate conclusions, Europe-wide
-grid scanning and town matching, the 2006–2025 analysis, and comparable five-
-and ten-year windows are follow-on work. Prague as a reference, gloomy streaks,
-year-to-year reliability, SARAH-3, station checks and an interactive map are also
-outside the pilot scope.
+This pilot validates the workflow and data contract. Defer climate
+conclusions, Europe-wide grid scans and town matching, the 2006–2025
+analysis, comparable five- and ten-year windows, Prague as a reference,
+gloomy streaks, year-to-year reliability, SARAH-3, station checks and an
+interactive map. See [pilot closeout](#pilot-closeout-evidence) for local
+checks and the [follow-on proposal](european-climate-explorer-follow-on.md)
+for later IFS work and historical comparisons.
 
-See the [pilot closeout](#pilot-closeout-evidence) for the local checks and
-the [follow-on proposal](european-climate-explorer-follow-on.md) for the
-subsequent IFS workflow and historical comparisons.
-
-The repository will contain the Compose configuration and Python CLI. The
-operator handles Ubuntu provisioning, deployment and archive synchronization.
-The CLI stores data and performs all analysis on macOS. Python 3.13, uv, httpx,
-pytest and Ruff are preferred tooling from the brief.
+Keep Compose configuration and the Python CLI in the repository. The
+operator provisions Ubuntu, deploys and syncs the archive. The CLI stores
+and analyses data on macOS. The original brief proposed direct private
+access or an SSH tunnel and preferred Python 3.13, uv, httpx, pytest and Ruff.
 
 ## Requirements
 
 ### Serve and retrieve
 
-- **R1 — Deployment.** Supply a Docker Compose configuration for Open-Meteo on
-  Ubuntu and document the required archive data mounts. The operator deploys
-  the service and makes it reachable from the Mac.
-- **R2 — Endpoint URL.** Supply an example environment file with
-  `OPEN_METEO_BASE_URL` and document setting it to the deployed service's base
-  URL. Require it for diagnostics and import. Cached comparison and export
-  work with the variable unset.
-- **R3 — Shortlist and archive contract.** Accept a CSV with columns
-  `location_id`, `name`, `latitude` and `longitude`, plus an inclusive start and
-  end date supplied to the CLI. Use the same `location_id` and requested
-  coordinates for a place across imports and comparisons in a dataset.
-  Reject blank IDs or names, duplicate IDs, coordinates outside
-  latitude ±90° or longitude ±180°, non-finite coordinates, and invalid or
-  reversed dates before retrieval. Query only the configured
-  `/v1/archive` endpoint with
-  `models=era5`, `timezone=UTC` and `elevation=nan`. Request all six daily
-  variables in the units below.
-- **R4 — Sanremo diagnostic.** Provide a small Sanremo request that reports
-  connectivity and checks the archive contract before the pilot import. Report
-  endpoint reachability, any HTTP or archive contract failure, and returned
-  coordinates, dates, units and field coverage when available. Distinguish an
-  unreachable endpoint from a successful response with gaps and from a complete,
-  usable response.
+- **R1 — Deployment.** Supply Open-Meteo Docker Compose for Ubuntu and
+  document archive mounts. The operator deploys it for access from the Mac.
+- **R2 — Endpoint URL.** Supply an example environment file and document
+  how to set `OPEN_METEO_BASE_URL` to the deployed service's base URL.
+  Require it for diagnostics and import. Cached comparison and export
+  must work with it unset.
+- **R3 — Shortlist and archive contract.** Accept a CSV with `location_id`,
+  `name`, `latitude` and `longitude` plus inclusive CLI start and end dates.
+  Keep each place's ID and requested coordinates stable across imports and
+  comparisons in a dataset. Before retrieval reject blank IDs or names,
+  duplicate IDs, non-finite coordinates, latitude outside ±90°, longitude
+  outside ±180° and invalid or reversed dates. Query only the configured
+  `/v1/archive` with `models=era5`, `timezone=UTC` and `elevation=nan`.
+  Request all six daily variables in the units below.
+- **R4 — Sanremo diagnostic.** Before import, use a small Sanremo request
+  to distinguish an unreachable endpoint, a response with gaps and a
+  complete usable response. Report reachability, HTTP or contract failures
+  and available coordinates, dates, units and field coverage.
 
 | Daily variable | Canonical unit |
 | --- | --- |
@@ -69,57 +61,51 @@ pytest and Ruff are preferred tooling from the brief.
 
 ### Store
 
-- **R5 — Local cache and provenance.** Keep retrieval, storage and analysis
-  separate. Store validated UTC daily rows in local Parquet keyed by dataset,
-  location ID and date. Preserve the source, model, requested and returned
-  coordinates, units and UTC day basis. Associate each usable observation with
-  its returned date. Preserve nulls for missing observations on usable rows
-  and report missing dates. Validate source units against the table above.
-  Flag observations whose units or dates cannot be validated and treat them as
-  unavailable for comparisons. Preserve other observations that pass validation.
-- **R6 — Recoverable imports.** Bound retries. After partial failure or
-  interruption, keep successfully persisted data queryable. An equivalent rerun
-  produces one row per key and the same analytical results. Report gaps,
-  elapsed time, rows and disk usage.
-- **R7 — Repository hygiene.** Keep downloaded archive data, local caches and
-  secrets out of Git.
+- **R5 — Local cache and provenance.** Separate retrieval, storage and
+  analysis. Store validated UTC daily rows in local Parquet by dataset,
+  location ID and returned date. Keep source, model, requested and returned
+  coordinates, units and UTC day basis. Preserve nulls on usable rows.
+  Report missing dates. Validate source units against the table. Flag and
+  exclude observations with unverifiable dates or units from comparison.
+  Retain other valid observations.
+- **R6 — Recoverable imports.** Bound retries. Keep saved data queryable
+  after partial failure or interruption. Equivalent reruns must yield one
+  row per key and identical analytical results. Report gaps, elapsed time,
+  rows and disk usage.
+- **R7 — Repository hygiene.** Exclude downloaded archives, local caches
+  and secrets from Git.
 
 ### Compare
 
-- **R8 — Offline periods and output.** Use DuckDB to compare cached data for a
-  UTC calendar year, a UTC calendar month or a custom inclusive UTC date range.
-  Show a readable table and offer CSV export of the same comparison. Identify
-  the selected period, thresholds and ranking metric in the comparison. Include
-  the locations in the shortlist and mark Sanremo as the reference when included.
-- **R9 — Metric values.** Report total sunshine hours, average daily mean
-  temperature, average daily high and average daily low. Show the six day
-  counts in the table below individually. Apply supported threshold overrides
-  to the existing cache and make the applied values visible in the output.
-- **R10 — Missing data and coverage.** Show valid and expected days per metric
-  and location. Expected days include every UTC date in the selected period.
-  A day is valid for a metric when all its required inputs are usable. Keep
-  missing input distinct from a measured zero. Compute the sunshine fraction
-  only when daylight is positive and sunshine duration is usable. A day with
-  zero daylight can still contribute to total sunshine hours and the gloomy
-  count if its sunshine duration is usable. Flag zero daylight and missing
-  inputs separately. Mark results based on a subset of days as partial and show
-  an unavailable value when a metric has zero valid days.
-- **R11 — Rankings.** Support ranking by sunny-day count, total sunshine hours
-  or pleasant winter-day count, highest value first. By default, exclude a
-  location from a ranking when the selected metric has fewer valid days than
-  expected. Keep its values, coverage and reason for exclusion visible.
+- **R8 — Offline periods and output.** Use DuckDB for cached UTC calendar
+  years, months or custom inclusive ranges. Show the same comparison in
+  a readable table and optional CSV. Identify the period, thresholds and
+  ranking metric. Include the shortlist and mark Sanremo as reference
+  when present.
+- **R9 — Metric values.** Report total sunshine hours, average daily means,
+  highs and lows, and each of the six day counts below. Apply supported
+  threshold overrides to cached data and show the values used.
+- **R10 — Missing data and coverage.** Show valid and expected days per
+  metric and location. Expect every UTC date in the period. Count a day
+  only when all required inputs are usable. Mark subsets partial and zero
+  valid days unavailable. Distinguish missing inputs from measured zeros.
+  Flag missing inputs and zero daylight separately. Sunshine fractions
+  require positive daylight and usable sunshine duration. With usable
+  sunshine, zero-daylight days still contribute to sunshine hours and
+  gloomy-day counts.
+- **R11 — Rankings.** Rank descending by sunny days, total sunshine hours
+  or pleasant winter days. By default, withhold rank for incomplete coverage
+  of the selected metric. Keep values, coverage and exclusion reason visible.
 - **R12 — Model and shared grid cells.** Label sunshine as an ERA5 model
-  estimate. Flag locations that share a returned ERA5 grid coordinate in the
-  same dataset, while retaining both location identities and their comparison
-  rows.
+  estimate. Flag locations sharing a returned ERA5 grid coordinate in the
+  dataset. Retain each identity and comparison row.
 
 ### Metric definitions
 
-Sunshine fraction is sunshine duration divided by daylight duration. Evaluate
-thresholds on the underlying values before display rounding. Evaluate counts
-independently. With the default thresholds, every sunny day also counts as
-mostly sunny. Sum valid sunshine seconds and divide by 3,600 for total sunshine
-hours. Average each temperature field independently over its valid dates.
+Divide sunshine duration by daylight duration for the sunshine fraction.
+Apply thresholds before rounding. Count days independently. At defaults,
+sunny days also count as mostly sunny. Divide total valid sunshine seconds
+by 3,600 for hours. Average each temperature field over its own valid dates.
 
 | Day count | Default condition |
 | --- | --- |
@@ -145,50 +131,41 @@ hours. Average each temperature field independently over its valid dates.
 
 ## Acceptance checks
 
-- **AC1 (R1).** Validate Compose and inspect the documented archive data mounts.
-  The configuration validates and the documentation identifies the host
-  directories the operator must populate and where Compose mounts them.
-- **AC2 (R2, R3).** With a controlled endpoint, import a valid CSV and date
-  range. Inspect requests for the configured host, archive path, exact query
-  settings, inclusive dates, requested coordinates and all six variables.
-  Repeat with a blank name or ID, invalid coordinates, a duplicate ID and
-  reversed or invalid dates. Each invalid input fails before any request. With
-  the endpoint unset, a network command reports the missing setting and a
-  cached comparison succeeds.
-- **AC3 (R4, R5).** Exercise the Sanremo diagnostic with an unreachable
-  service, an HTTP failure, a response with missing days or fields, a response
-  with an unexpected unit and a complete response. Check that the output
-  distinguishes these cases and reports available contract details. Check
-  that values with unvalidated units are unavailable for comparisons and other
-  valid observations from the same response remain usable.
-- **AC4 (R5, R6).** Interrupt a fixture import after data have been persisted.
-  Inspect the Parquet cache and verify that the persisted rows remain queryable
-  and carry the recorded provenance. Resume and repeat the equivalent import.
-  Verify that keys are unique and the completed results match an uninterrupted
-  import. Exercise a persistent retrieval failure and verify retries stop and
-  the summary reports gaps, elapsed time, rows and disk usage.
-- **AC5 (R7).** Check Git ignore behavior and tracked files using example
-  paths for downloaded archives, cached Parquet and local credentials files.
-  The generated files are ignored and the example environment file is tracked
-  without credentials.
-- **AC6 (R8, R9).** Disable endpoint access, unset `OPEN_METEO_BASE_URL` and
-  run annual, monthly and custom comparisons. Include February 29, 2024 in
-  the fixture and use December 31 through January 1 as one custom range.
-  Verify inclusive dates, expected-day counts of 366 for 2024, 29 for
-  February 2024 and two for the cross-year range. Verify the table and CSV
-  agree on locations, values, coverage and ranking. Verify that the shortlist
-  determines which locations appear, that the comparison identifies its settings
-  and that it marks Sanremo as the reference when included.
-- **AC7 (R9, R10, R14).** Use synthetic daily rows at the boundaries of 50%
-  and 70% sunshine, 3,600 seconds, 1 mm, and 15, 18 and 27 °C. Test equality
-  and values on either side. Check every count and temperature average against
-  the fixture values, including days that count as both sunny and mostly sunny.
-  Verify that 5,400 valid sunshine seconds contribute 1.5 hours. Include missing
-  dates, null fields and zero daylight with measured zero sunshine. Verify
-  coverage, partial and unavailable values, and distinct flags. Verify that the
-  zero-daylight row is valid for total sunshine hours, adds one gloomy day and
-  is excluded from fraction-based metrics. Change a threshold offline and verify
-  that the relevant counts change without a new import.
+- **AC1 (R1).** Validate Compose. Check the documentation identifies
+  which host directories to populate and where Compose mounts them.
+- **AC2 (R2, R3).** Import a valid CSV and date range against a controlled
+  endpoint. Check host, archive path, exact settings, inclusive dates,
+  requested coordinates and all six variables. Blank names or IDs,
+  invalid coordinates, duplicate IDs and reversed or invalid dates must
+  fail before any request. With the endpoint unset, expect a missing-setting
+  error for network commands and a successful cached comparison.
+- **AC3 (R4, R5).** Verify Sanremo diagnostics distinguish an unreachable
+  service, HTTP failure, missing dates or fields, unexpected units and
+  complete responses. Check available contract details. Exclude values
+  with unvalidated units while keeping other valid observations usable.
+- **AC4 (R5, R6).** Interrupt a fixture import after a write. Query saved
+  Parquet rows and check provenance. Resume, then repeat. Expect unique
+  keys and the same results as an uninterrupted import. Force persistent
+  failure. Verify retries stop and the summary shows gaps, elapsed time,
+  rows and disk usage.
+- **AC5 (R7).** Check ignore rules and tracked files for downloaded archives,
+  cached Parquet and local credentials. Git must ignore generated files
+  and track the credential-free example environment file.
+- **AC6 (R8, R9).** Block endpoint access and unset `OPEN_METEO_BASE_URL`.
+  Include February 29, 2024. Expect 366 days for 2024, 29 for February
+  2024 and two for December 31 through January 1 inclusive. Check table
+  and CSV agree on shortlisted locations, values, coverage and rank.
+  Verify settings and the reference marker when Sanremo is present.
+- **AC7 (R9, R10, R14).** Test synthetic values at and on both sides of
+  50% and 70% sunshine, 3,600 seconds, 1 mm and 15, 18 and 27 °C. Check
+  every count and temperature average, including overlapping sunny and
+  mostly sunny days. Expect 1.5 hours for 5,400 valid sunshine seconds.
+  Include missing dates, null fields and zero daylight with measured zero
+  sunshine. Check coverage, partial and unavailable results and distinct
+  flags. The zero-daylight row contributes to sunshine hours and adds one
+  gloomy day but cannot support fractions. Change a threshold offline and
+  verify the affected counts change without reimport.
+
 - **AC8 (R10, R11, R14).** For a two-day period with 10 hours of daylight daily,
   use synthetic locations A, B and C. Give A 7 and 7 sunshine hours, B 10 and
   5, and C 9 and 6. Give all days 0 mm precipitation and daily maxima of

@@ -3,20 +3,16 @@
 **SUNWARD-SPEC-002 · Draft · 2026-12-16**
 
 Extend the [accepted pilot](european-climate-explorer-spec.md) to historical
-shortlist comparisons against Sanremo and discovery for selected areas.
-Use the existing Tuks archive and add town observations, native cells, or
-dates when a comparison needs them. A Europe-wide scan is a separate
-follow-on. Reuse the same endpoint, dataset and archive revision for
-[on-demand imports](../../README.md#import-and-compare-ecmwf-ifs-from-2017).
-If newer IFS files are needed, the operator can
-[refresh the Ubuntu archive](../../DEPLOY.md#refresh-the-archive)
-before importing the requested dates.
+comparisons against Sanremo and discovery in selected areas. Add towns,
+native cells and dates [on demand](../../README.md#import-and-compare-ecmwf-ifs-from-2017)
+using the same Tuks endpoint, dataset and archive revision. For newer IFS
+files, the operator can [refresh the Ubuntu archive](../../DEPLOY.md#refresh-the-archive)
+first. Defer a Europe-wide weather scan.
 
 ## Follow-on status
 
-As of 2026-12-24 the active workflow uses IFS. The earlier ERA5 archive
-and full-grid checks are [historical work](#era5-verification-limits).
-They do not gate on-demand IFS comparisons.
+As of 2026-12-24, comparisons use IFS. The [earlier ERA5 and full-grid
+checks](#era5-verification-limits) are historical and impose no prerequisites.
 
 - **X1 · Prague.** The [sample](../../examples/ifs-europe-sample.csv)
   includes Prague (GeoNames `3067696`) and Sanremo (`3167777`).
@@ -36,110 +32,102 @@ They do not gate on-demand IFS comparisons.
 
 ## Historical comparison
 
-Use only the ECMWF IFS 9 km operational archive from January 1, 2017, for
-European historical comparisons. Use Nice, Sanremo and Genoa for the
-baseline and add towns on demand. Keep the UTC days and metric thresholds.
-With December 31, 2025 as the comparison end, use 2017–2025 and
-2021–2025. The first possible 10-year
-window ends December 31, 2026 after the full year is available.
+Use only the ECMWF IFS 9 km operational archive from January 1, 2017
+for European historical comparisons. Start with Nice, Sanremo and Genoa.
+Add towns on demand. Retain UTC days and existing thresholds.
 
-Show January through December separately, and show December–February as
-the winter season. Label each winter by its January year and include it
-only when its entire interval lies in the window. The initial windows
-contain eight and four possible winters. December 2025 still contributes
-to the December monthly summary. ECMWF changes the operational model
-between cycles, so comparisons describe the archived estimates over each
-period. [ECMWF model changes](https://www.ecmwf.int/en/forecasts/documentation-and-support/changes-ecmwf-model) ·
-[Open-Meteo IFS archive](https://open-meteo.com/en/docs/historical-weather-api#data_sources)
+- **Windows.** Compare 2017–2025 and 2021–2025 through December 31, 2025.
+  The first possible 10-year window ends December 31, 2026, once the full
+  year is available.
+- **Periods.** Report January through December separately. Include a
+  December–February winter only if it fits entirely inside the window.
+  Label it by January year. The initial windows allow eight and four
+  winters. December 2025 still counts in the monthly summary.
+- **Interpretation.** ECMWF changes the operational model between cycles.
+  Results describe archived estimates for each period. See [ECMWF model changes](https://www.ecmwf.int/en/forecasts/documentation-and-support/changes-ecmwf-model)
+  and the [Open-Meteo IFS archive](https://open-meteo.com/en/docs/historical-weather-api#data_sources).
 
-Apply the existing predicates to individual days. Within each window, weight
-complete months or winters equally for each metric. Average
-period totals for day counts and sunshine hours. Average the period's daily
-temperature averages for temperature. For example, each complete February
-contributes one February sunny-day total, including February 29 when present.
-Show the underlying valid and expected days and eligible and expected periods
-per metric. Display partial estimates when at least one period qualifies,
-withhold the rank when any expected period is ineligible for the selected
-metric, and report unavailable when none qualifies. Compare Sanremo using
-the same rules and show its coverage alongside the comparison.
+Apply predicates daily. Per metric and window, weight complete months or
+winters equally. Average period totals for day counts and sunshine hours,
+and period means for daily temperatures. Each complete February contributes
+one sunny-day total, including February 29 when present.
 
-For IFS, compute each temperature minimum and maximum from the 24 hourly
-temperature values on that UTC date. Apply that method throughout the
-study. A day with a missing or ambiguous hour has unavailable extrema.
-Preserve extrema for other days with 24 verifiable observations. Keep the IFS
-daily mean temperature, sunshine duration, daylight duration and
+Show valid and expected days and eligible and expected periods per metric,
+including Sanremo on the same basis. Show a partial estimate if at least
+one period qualifies and mark the metric unavailable if none do. Rank only
+when every expected period qualifies for the selected metric.
+
+Derive IFS temperature extrema from 24 verifiable hourly readings per UTC
+day throughout the study. A missing or ambiguous hour invalidates only that
+day's extrema. Keep daily mean temperature, sunshine, daylight and
 precipitation from the same API response.
 
 ### Command and export
 
-Import with `sunward import SHORTLIST --model ecmwf_ifs` into a separate
-dataset. Each IFS town dataset binds its source endpoint and any supplied
-`--archive-revision` value. Resume on the same endpoint and revision.
-An earlier IFS cache with one recorded endpoint can resume from that endpoint.
-An archive revision is recorded at import time for a fresh dataset. Use
-the same endpoint and revision when adding towns or dates to that dataset.
-Use `sunward compare-history SHORTLIST --end-year 2025 --window-years 9
---window-years 5 --dataset ifs-europe-2017-2025 --csv PATH`. Reuse the
-existing cache, ranking and threshold flags. The console shows the selected
-ranking metric for each month and for winter, with Sanremo marked when
-included in the shortlist. The CSV has one row per location, window, month
-or season type, and metric. It includes the value, valid and expected days
-across all candidate periods, eligible and expected periods, and coverage
-status. Rank and exclusion fields identify the outcome for the selected
-ranking metric within each window and period type. Include the model, source
-URLs, archive revision, returned grid cells, shortlist coordinates, thresholds and reference
-identity. A one-year window has no complete cross-year winter and reports its
-winter result as unavailable. Preserve the existing single-period command.
+Use `sunward import SHORTLIST --model ecmwf_ifs` with a separate dataset.
+A fresh IFS town dataset records its endpoint and any supplied
+`--archive-revision`. Keep both when resuming or adding towns or dates.
+Legacy caches with one recorded endpoint can resume from that endpoint.
 
-For each window and period type, report missing dates, returned dates with
-missing inputs, and dates with measured zero daylight. Count these across
-all expected periods. Zero daylight leaves sunshine fraction undefined
-and can exclude a period from fraction-based rankings. Those days still
-contribute usable observations to sunshine hours and gloomy days.
+Run `sunward compare-history SHORTLIST --end-year 2025 --window-years 9
+--window-years 5 --dataset ifs-europe-2017-2025 --csv PATH`. Reuse the
+cache, ranking and threshold flags. Keep the single-period command.
+
+- **Console.** Show the ranking metric for each month and winter. Mark
+  Sanremo when shortlisted.
+- **CSV.** Write one row per location, window, month or season type and
+  metric. Include value, valid and expected days across all candidate
+  periods, eligible and expected periods, coverage status, model, source
+  URLs, archive revision, returned cells, shortlist coordinates, thresholds
+  and reference identity. Give rank or exclusion for the selected metric
+  within each window and period type. A one-year window has no complete
+  cross-year winter. Report winter unavailable.
+- **Coverage.** For each window and period type, count missing dates,
+  returned dates with missing inputs and measured zero-daylight dates
+  across all expected periods. Zero daylight leaves sunshine fraction
+  undefined and can exclude a period from fraction-based rankings.
+  Usable sunshine still counts toward hours and gloomy days.
 
 ### Year-to-year reliability
 
 The December 2026 follow-up requests X2 for the cached December study.
-The following reporting choices apply to the offline comparison.
 
-- **X2-R1** For a selected calendar month or winter, show the selected
-  ranking metric's complete period totals by year, minimum and all years
-  attaining it, median and population standard deviation. Keep the existing
-  mean, coverage and rank rules. Label winters by their January year.
-- **X2-R2** Report each complete sunshine period's longest run of consecutive
-  UTC days below the gloomy threshold (default one hour of sunshine) and
-  the maximum across those periods. Reset at each period boundary. A run
-  may cross New Year within one winter. An absent date or missing sunshine
-  excludes that period from streak statistics. Zero daylight still permits
-  a streak measurement when sunshine is present.
-- **X2-R3** Show both sample sizes and leave unavailable statistics blank
-  in CSV. One complete period has zero observed spread. Include the
-  reference, thresholds and archive metadata for offline reuse.
+- **X2-R1** For one month or winter, show complete annual period totals
+  for the ranking metric, minimum and all tied years, median and population
+  standard deviation. Keep mean, coverage and rank rules. Label winters
+  by January year.
+- **X2-R2** Report the longest run of consecutive UTC days below the gloomy
+  threshold (default one sunshine hour) per complete sunshine period and
+  the maximum across periods. Reset at period boundaries. Runs can cross
+  New Year within a winter. A missing date or sunshine value excludes the
+  period. Zero daylight with recorded sunshine still permits measurement.
+- **X2-R3** Show both sample sizes. One complete period gives zero spread.
+  Leave unavailable statistics blank in CSV. Include reference, thresholds
+  and archive metadata for offline reuse.
 
 **X2-AC1** Check known totals, tied worst years, even and odd medians,
-single-period spread, and a fully missing location. Check the same results
-in the console and CSV. **X2-AC2** Exercise a date gap, missing inputs,
-zero daylight, an exact threshold, and a gloomy run across December and
-January. Confirm the month and winter boundaries and independent coverage.
-**X2-AC3** Replay the filtered European December cache offline, reconcile
-the means with the historical export and compare both windows to Sanremo.
+single-period spread and a fully missing location in both console and CSV.
+
+**X2-AC2** Test a date gap, missing inputs, zero daylight, exact threshold
+and a December–January gloomy run. Check month and winter boundaries and
+independent coverage.
+
+**X2-AC3** Replay the filtered European December cache offline. Reconcile
+means with the historical export and compare both windows to Sanremo.
 
 ### December reliability (X2)
 
-The December study excludes towns in France and Spain, including their
-islands, before selecting cells. It retains cross-border cells reached
-by eligible towns. The study covers 77,099 towns in 30,401 IFS cells.
-The 2017–2025 cache holds 8,481,879 daily observations. Run the
-[offline comparison](../../README.md#compare-year-to-year-reliability-offline)
-to compare the two windows using the
-[X2 rules](#year-to-year-reliability).
+Exclude France and Spain, including islands, before selecting cells.
+Keep cross-border cells used by eligible towns. The study covers 77,099
+towns in 30,401 IFS cells and 8,481,879 daily observations for 2017–2025.
+Run the [offline comparison](../../README.md#compare-year-to-year-reliability-offline)
+using the [X2 rules](#year-to-year-reliability).
 
-On 2026-12-22 both windows reproduced the earlier pleasant-day means and
-coverage across 60,802 results. An independent pass over the daily rows
-confirmed each yearly count and longest gloomy spell. In each window
-30,284 cells qualified for a pleasant-day rank. The other 117 had days
-with zero daylight. All 30,401 cells had complete sunshine observations
-for measuring gloomy spells.
+On 2026-12-22 both windows reproduced pleasant-day means and coverage
+across 60,802 results. An independent daily recount confirmed annual counts
+and longest gloomy spells. Each window ranked 30,284 cells by pleasant
+days. Zero daylight excluded 117. All 30,401 had complete sunshine data
+for gloomy spells.
 
 ## Archive feasibility
 
@@ -177,39 +165,33 @@ read-only mount of the downloaded archive. Record size on the reported
 
 ### Self-hosted IFS acceptance
 
-On 2026-12-17, Tuks returned all six fields with the expected units and
-UTC dates on January 1–2, 2017, December 31, 2017 through January 1,
-2018, January 15, 2019, February 29, 2020, December 31, 2025 and
-December 15, 2026. The three-town 2017–2025 import returned 9,861 unique,
-complete daily rows. Two offline runs produced identical console and
-CSV exports with 780 report rows. The revision label
-`tuks-ifs-observed-2026-12-17` identifies this endpoint observation.
-Host mount and disk checks are available in the deployment runbook for
-operational troubleshooting.
+On 2026-12-17, Tuks returned all six fields with expected units and UTC
+dates for January 1–2, 2017, December 31, 2017 through January 1, 2018,
+January 15, 2019, February 29, 2020, December 31, 2025 and December 15,
+2026. Revision `tuks-ifs-observed-2026-12-17` identifies this observation.
+See the deployment runbook for host mount and disk checks.
 
-The deployed crop was also checked at each of its four sides. Santa Cruz
-das Flores, Perm, Longyearbyen and Las Palmas de Gran Canaria had all
-six fields on January 1, 2017, February 29, 2024 and December 15, 2026.
-Four native centres well outside the western, eastern, northern and
-southern bounds returned only calculated daylight on those same dates.
-This samples the regional crop on Tuks across historical and recent files.
-
-The hosted and Tuks shortlists returned the same cells and identical
-daylight, temperature and precipitation values throughout. Sunshine
-duration differed on 8,999 of 9,861 days, changing the sunny-day threshold
-outcome on 57 days. Eight of the 78 monthly and winter sunny-day ranking
-rows changed rank. On Genoa's largest-difference day, December 22, 2023,
-hourly direct radiation matched, and derived direct normal irradiance
-and sunshine duration differed. This spot check establishes a difference
-in the derived values. Use the same endpoint and revision throughout
-each comparison and town verification.
-
-Controlled IFS tests rejected a second source even for disjoint dates,
-recovered transient failures and retried exhausted tiles on resume.
-The CLI reported progress on stderr while preserving the JSON summary
-on stdout. A local rehearsal with stored daily values and synthetic
-hourly temperatures reproduced the 780 rows. The live checks above
-used observations from Tuks.
+- **Shortlist.** The three-town 2017–2025 import yielded 9,861 complete,
+  unique daily rows. Two offline runs produced identical console and CSV
+  exports with 780 report rows.
+- **Regional bounds.** Santa Cruz das Flores, Perm, Longyearbyen and Las
+  Palmas de Gran Canaria sampled all four sides. Each returned six fields
+  on January 1, 2017, February 29, 2024 and December 15, 2026. Four native
+  centres well beyond the western, eastern, northern and southern bounds
+  returned only calculated daylight on those dates.
+- **Source differences.** Hosted and Tuks shortlists agreed throughout on
+  cells, daylight, temperature and precipitation. Sunshine differed on
+  8,999 of 9,861 days, changing 57 sunny-day classifications and eight of
+  78 monthly and winter ranks. On Genoa's largest-difference day, December
+  22, 2023, hourly direct radiation matched. Derived direct normal irradiance
+  and sunshine duration differed. This spot check establishes a difference
+  in derived values. Keep endpoint and revision fixed throughout each
+  comparison and town verification.
+- **Controlled checks.** IFS tests rejected a second source even for
+  disjoint dates, recovered transient failures and retried exhausted tiles
+  on resume. The CLI kept progress on stderr and JSON on stdout. A local
+  rehearsal with stored daily values and synthetic hourly temperatures
+  reproduced the 780 rows. The live checks used Tuks observations.
 
 ## Earlier ERA5 feasibility evidence
 
@@ -254,28 +236,29 @@ endpoint and archive with the other windows.
 | 2016–2025 | 111,794,432,907 | 104.12 GiB | 114.75 GiB | 218.87 GiB |
 | 2021–2025 | 58,589,004,099 | 54.57 GiB | 65.20 GiB | 119.77 GiB |
 
-Totals include the boundary temperature objects and ancillary static
-files. They exclude container layers, filesystem overhead and transient
-work files. If the historical stage is promoted by rename on the same
-filesystem, budget one historical copy plus the retained 2025 archive
-(about 10.64 GiB). Copying the stage to a separate serving path uses a full
-copy on each filesystem concurrently. A separate refresh of an already
-published historical archive also uses two historical copies. For whole
-files, a sync limited to one concurrent whole-file download can still need
-space for one in-progress object while an older copy of that object exists.
-Keep the current 2025 config and archive together for rollback.
+Totals include boundary temperature objects and static files. Allow extra
+space for container layers, filesystem overhead and transient files.
 
-**Initial archive** · The operator reported 100 GB available and chose to
-start with ten years in Europe. Use a separate staging directory and the
-regional box `27,-32,82,60` for the first sample and full run. Promote the
-directory by serving it through a read-only mount in a separate Compose
-project. Regional sync retains the original grid and copies
-whole compressed blocks for selected cells. It can fall back to a whole
-object for an unsupported layout. Measure transfer bytes and peak staging
-space for both annual and chunk files before estimating the regional full run.
-Use whole global files if measured regional results fail the grid, coverage
-or reproducibility checks and the operator can fit the chosen window. A
-compatible operator-supplied archive can use the same diagnostic checks.
+- Same-filesystem promotion by rename needs one historical copy plus the
+  retained 2025 archive (about 10.64 GiB).
+- Copying to another serving filesystem needs a full copy on each during
+  transfer. A separate refresh also needs two historical copies.
+- Even serial whole-file sync may need space for one incoming object
+  alongside its old copy. Keep the 2025 configuration and archive together
+  for rollback.
+
+**Initial archive** · The operator reported 100 GB free and chose ten
+years of European data. The plan called for a separate staging
+directory, regional box `27,-32,82,60` for sample and full run, and a
+read-only serving mount in a separate Compose project.
+
+Regional sync keeps the original grid and copies whole compressed blocks
+for selected cells. Unsupported layouts can require whole objects. Measure
+transfer and peak staging space for annual and chunk files before estimating
+the regional run. If grid, coverage or reproducibility checks fail and the
+window fits, use global files. A compatible operator-supplied archive can use
+the same diagnostics.
+
 [Pinned sync options and fallback](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Commands/SyncCommand.swift) ·
 [Pinned regional block selection](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Helper/SyncBoundingBox.swift)
 
@@ -326,16 +309,18 @@ The 2025 pilot replay matched all 30 December metrics, coverage counts
 and sunny-day ranks. Controlled comparisons included a partial season,
 a cross-year winter and tied ranks.
 
-The verified 2016–2025 cache produced byte-identical console and CSV
-output on two offline runs. The CSV had 780 data rows for both windows.
-An independent count from the daily Parquet values agreed with all 78
-sunny-day averages. Every applicable monthly metric had 10 or 5 complete
-months. Winter metrics used 9 or 4 complete winters under the agreed
-January-year convention. The 10-year winter means were 74 sunny days
-in Sanremo, 73 in Nice and 56.67 in Genoa. The 5-year means were 74.5
-in Sanremo, 75.25 in Nice and 57.5 in Genoa. A subsequent replay matched
-all 780 rows on the original columns after the report added missing-date,
-missing-input and zero-daylight counts. The expanded CSV SHA-256 was
+Two offline runs on the verified 2016–2025 cache produced byte-identical
+console and CSV output. An independent daily Parquet count confirmed all
+78 sunny-day averages across 780 data rows. Each applicable monthly metric
+had 10 or 5 complete months. Winters follow the January-year convention.
+
+| Window | Complete winters | Sanremo mean sunny days | Nice mean sunny days | Genoa mean sunny days |
+| --- | ---: | ---: | ---: | ---: |
+| 10-year | 9 | 74 | 73 | 56.67 |
+| 5-year | 4 | 74.5 | 75.25 | 57.5 |
+
+After adding missing-date, missing-input and zero-daylight counts, replay
+matched all 780 rows on the original columns. Expanded CSV SHA-256
 `77409e004634a2155662bb5e4ae9056caf5562f18047d7fc802f09595f9b79c5`.
 
 ### ERA5 verification limits
@@ -395,65 +380,52 @@ and `569295`. In each case the town lies west of 60° E and the nearest
 IFS centre lies exactly on the excluded eastern edge of the archive.
 
 The [bounded IFS workflow](../../README.md#import-a-bounded-ifs-tile)
-uses the same 24-hour temperature method for town and cell requests.
-The grid dataset records the IFS revision used for resume. Offline
-fixtures verify that an unexpected cell is rejected, a complete batch
-is skipped on rerun, and town verification keeps distinct towns that
-share a cell. The IFS verification comparison records the actual source
-for the selected dates and uses the same revision label as the grid.
-The town evidence records source and revision mismatches before holding
-the affected towns out. A local replay of captured hourly IFS temperatures for
-the three pilot towns reproduced all six stored fields on January 1–2,
-2017, February 29, 2020 and December 31, 2025.
+uses the same 24-hour temperature method for towns and cells. Grid resume
+uses the stored revision. Verification records the actual source for the
+selected dates and uses the grid revision label. Record source or revision
+mismatches in evidence before withholding affected towns.
 
-The [Ligurian probe](../../scripts/probe_ligurian_tile.py) measures
-one 20-cell IFS request using O1280 rows 655–658 and columns 55–59. It
-checks matching daily values and units for three individual native
-centres and towns whose returned centres lie within the tile. The
-predicted matches put Sanremo and Seborga in one cell and Ospedaletti
-in a neighboring cell. Genoa lies outside the tile. The probe records
-both predicted and returned IDs, the compressed response-body size
-when HTTP compression is active, the decoded JSON and CSV sizes,
-batch elapsed time and client peak memory.
+Offline fixtures rejected unexpected cells, skipped complete batches on
+rerun and preserved distinct towns sharing a cell. Replaying captured
+hourly temperatures for the three pilot towns reproduced all six stored
+fields on January 1–2, 2017, February 29, 2020 and December 31, 2025.
 
-The [representative IFS shortlist](../../examples/ifs-europe-sample.csv)
-uses 20 towns from the dated [GeoNames snapshot](#candidate-town-coverage).
-Its 19 predicted cells span the Atlantic islands, northern and inland
-Europe, and the Mediterranean. Sanremo and Seborga share a predicted
-cell. Run the same probe with `--towns` to check the town matches on the
-live archive. This also produces a native-centre shortlist for an
-import and ranking replay. The full-year sample expects 6,935 cell-days.
-Local fixtures verify that an unexpected town cell produces a failing
-exit status and that the report identifies the affected town.
+The [Ligurian probe](../../scripts/probe_ligurian_tile.py) tests one
+20-cell IFS request (O1280 rows 655–658, columns 55–59). It compares
+daily values and units with three individual centres and towns resolving
+inside the tile. Predictions place Sanremo and Seborga together,
+Ospedaletti in a neighbouring cell and Genoa outside. It records predicted and returned
+IDs, compressed body size when applicable, decoded JSON and CSV sizes,
+batch time and peak client memory.
 
-On 2026-12-16, the hosted Open-Meteo IFS archive returned all 38
-cell-days for January 1–2, 2017. All 20 towns resolved to their predicted
-cells. The six fields and their units agreed with the batch for each
-town and for the three individually queried centres. Longyearbyen and
-Tromsø returned zero daylight and zero sunshine on both days. The batch
-transferred 3,573 response bytes in 2.69 s. Replaying the captured batch
-through `import-grid` wrote all 38 daily rows, skipped all 19 cells on
-resume and produced identical reports on two offline runs.
+For the [representative IFS shortlist](../../examples/ifs-europe-sample.csv),
+run the probe with `--towns` to verify live matches and export native
+centres for import and ranking replay. The 20 towns from the dated
+[GeoNames snapshot](#candidate-town-coverage) span Atlantic islands,
+northern and inland Europe and the Mediterranean. Sanremo and Seborga
+share one of 19 predicted cells. A full 2017 sample expects 6,935 cell-days.
+Fixtures verify that an unexpected cell names the town and fails the command.
 
-The full 2017 hosted probe returned all 6,935 cell-days and the same
-20 town matches. Its batch transferred 679,245 bytes in 2.92 s and
-decoded to 4,245,323 JSON bytes. The entire probe took 9.21 s with
-about 83 MiB peak client memory. Replaying the captured batch wrote
-281,550 Parquet bytes and skipped all 19 cells on resume. The two
-offline ranking CSVs and console reports matched across 2,470 rows.
-All 130 Sanremo metric rows matched the existing hosted shortlist
-on values, coverage and native cell identity. Measure the same annual
-sample on Tuks before estimating its production load.
+**Hosted Open-Meteo IFS results**
 
-Extending the same hosted sample through 2025 produced 62,453 unique
-cell-days with all six fields present. Two offline runs produced
-identical reports with 4,940 rows. All 260 Sanremo metric rows agreed
-with the separate hosted shortlist. The nine- and five-year results
-included eight and four complete winters, covering 722 and 361
-days per cell. The hosted API returned HTTP 429 during the initial run.
-Pausing between annual requests allowed the import to resume with the
-same cache and finish. The hosted limits apply to these trials.
-[Open-Meteo request limits](https://open-meteo.com/en/pricing)
+| Sample | Coverage and matches | Transfer and time |
+| --- | --- | --- |
+| January 1–2, 2017, tested 2026-12-16 | All 38 cell-days and 20 predictions. Six fields and units matched for every town and three individual centres. Longyearbyen and Tromsø had zero daylight and sunshine both days. | 3,573 response bytes in 2.69 s |
+| Full 2017 | All 6,935 cell-days and the same 20 matches. | 679,245 bytes in 2.92 s, 4,245,323 decoded JSON bytes. Full probe 9.21 s at about 83 MiB peak client memory. |
+
+Replaying the short capture through `import-grid` wrote 38 rows. Annual
+replay wrote 281,550 Parquet bytes. Both skipped all 19 cells on resume
+and reproduced identical offline reports twice. The annual console and
+ranking CSV covered 2,470 rows. All 130 Sanremo metrics matched the
+hosted shortlist on value, coverage and native cell. Measure the same
+annual sample on Tuks before estimating production load.
+
+Through 2025 the sample yielded 62,453 unique cell-days with all six
+fields. Two offline runs produced identical 4,940-row reports. All 260
+Sanremo metrics matched the separate hosted shortlist. Nine- and five-year
+windows contained eight and four complete winters (722 and 361 days per
+cell). After HTTP 429 on the initial run, pauses between annual requests
+allowed completion in the same cache. These trials were subject to [Open-Meteo request limits](https://open-meteo.com/en/pricing).
 
 ### Self-hosted IFS discovery
 
@@ -467,36 +439,30 @@ batch results on all six fields.
 | 20 Ligurian cells | 7,300 | 705,422 | 1.21 s | 2.19 s |
 | 19 representative European cells | 6,935 | 677,934 | 1.94 s | 5.54 s |
 
-Both captures imported and resumed locally with every cell complete.
-Each gave identical offline ranking reports on rerun, and its 130
-Sanremo metric rows matched the Tuks town shortlist. In the European
-sample Athens and Valletta tied at rank 1 with 27 sunny days in
-December 2017. The rank-6 trial kept seven verified towns and all 217
-individual daily observations. Sanremo and Seborga shared a native
-cell, rank 6 and 23 sunny days. The two offline shortlist and evidence
-exports matched byte-for-byte.
+Both captures imported and resumed locally with complete coverage.
+Reruns reproduced identical offline rankings. All 130 Sanremo metrics per
+sample matched the Tuks town shortlist.
 
-Extending the same 19 Tuks cells through 2025 produced 62,453 unique
-cell-days with all six fields. Two offline runs produced identical
-4,940-row reports, and all 260 Sanremo metric rows matched the
-separately imported Tuks shortlist. The nine- and five-year sunshine-hour
-reports used 722 and 361 winter days per cell, respectively. A cached
-2025 rerun skipped all 19 cells without writing rows or sending requests.
+- **December 2017, European sample.** Athens and Valletta tied first with
+  27 sunny days. A rank-6 cutoff kept seven verified towns and all 217
+  daily observations. Sanremo and Seborga shared a cell, rank 6 and 23
+  sunny days. Offline shortlist and evidence exports repeated byte-for-byte.
+- **Through 2025.** The same 19 cells yielded 62,453 unique cell-days with
+  all six fields. Two offline runs produced identical 4,940-row reports.
+  All 260 Sanremo metrics matched the separate Tuks shortlist. Nine- and
+  five-year sunshine-hour reports covered 722 and 361 winter days per cell.
+  A cached 2025 rerun skipped all 19 cells without writes or requests.
+- **December, rank 5 cutoff.** Seven towns were verified over nine
+  years and six over five. Athens tied the shared Sanremo and Seborga cell at
+  rank 5 over nine years and ranked sixth over five. All 217 December 2025
+  town-days matched native cells on all six fields. Both windows reproduced
+  shortlist and evidence exports byte-for-byte.
 
-For the December comparison at a cutoff of rank 5, the nine-year ranking
-produced seven verified towns and the five-year ranking produced six.
-Athens tied with the shared Sanremo and Seborga cell at rank 5 in the
-nine-year window and placed sixth in the five-year window. All 217
-individual December 2025 town-days matched their native cells on all six
-fields. Both shortlist and evidence exports replayed byte-for-byte for
-each window.
-
-At the European sample's rate, 17,631 serial batches would transfer
-about 12 GB of HTTP responses and take about 9.5 hours in the batch
-requests. The eight further one-tile annual imports took 2.85–4.17 s
-each, averaging 3.51 s including client processing and writes. Applying
-that mean to the full batch count gives about 17 hours. Both figures
-scale a single tile and do not measure full-run time or Ubuntu load.
+At the European sample rate, 17,631 serial batches would transfer about
+12 GB and spend about 9.5 hours in HTTP requests. Eight further annual
+imports of one tile took 2.85–4.17 s each (mean 3.51 s including client
+processing and writes). Scaling that mean gives about 17 hours. Neither
+extrapolation measures full-run time or Ubuntu load.
 
 ### Discovery traffic estimate
 
@@ -522,48 +488,41 @@ responses to December and recompressing them locally gives a rough
 
 ### Local discovery capacity
 
-A local synthetic run covered GeoNames Europe within the archive bounds
-before the French and Spanish exclusions. The
-39,161-cell cache held 128,722,207 daily rows in 3.12 GB of Parquet.
-The resume scan found all completed 2025 cells in 3.46 s. Ranking
-the nine- and five-year windows took 157 s, used 3.15 GiB peak
-process memory and wrote 10,181,860 rows in a 4.09 GB CSV. The
-offline December town join took 35 s, used 270 MiB peak process memory
-and wrote one evidence row per town. The file sizes and timings apply
-to the synthetic Mac run. With up to 20 cells per request, the request
-counts in the table cover nine calendar years before any retries.
-These measurements describe the earlier Europe-scale feasibility work.
+These earlier Mac trials used GeoNames Europe within archive bounds before
+French and Spanish exclusions. Nine-year request counts assume up to 20
+cells per request before retries.
 
-On the same 39,161-file cache, the resume scan for 2025 found all
-completed cells in each of three runs. Limiting the scan to 512 files
-at a time reduced peak process memory from 1,949 MiB to 194 MiB.
-Median elapsed time rose from 2.87 s to 4.14 s. A separate CLI replay
-confirmed all 39,161 cached cells for each of the nine years in 45.24 s
-with 220 MiB peak process memory, no HTTP requests and no writes.
+**Synthetic cache.** The 39,161 cells held 128,722,207 daily rows in
+3.12 GB of Parquet. A 2025 resume scan found all completed cells in 3.46 s.
 
-A separate local write trial ran the normal `import-grid` command for
-500 candidate cells. It replayed captured IFS weather through a local
-HTTP fixture, substituting coordinates and dates. Writing the first
-year took 8.90 s, appending a second took 9.79 s and the cached rerun
-took 0.05 s with zero requests and writes. The final cache contained
-365,000 complete unique cell-days in 12.05 MB. Peak client memory across
-the three stages was 375 MiB. This isolates the client code and storage
-from network and Ubuntu service work.
+| Operation | Elapsed | Peak process memory | Output |
+| --- | ---: | ---: | --- |
+| Rank nine- and five-year windows | 157 s | 3.15 GiB | 10,181,860 rows in a 4.09 GB CSV |
+| Join December towns offline | 35 s | 270 MiB | One evidence row per town |
 
-A full-size local replay used the same fixture method for the 39,161
-GeoNames Europe cells in 2017. The normal importer processed 1,959
-tiles and wrote 14,293,765 unique complete cell-days in 712 s. The
-cache occupied 585 MB, and the final JSON summary was 34.7 MB.
-The fixture process reached 564 MiB peak memory. A separate resume
-found every cell already complete in 3.61 s with zero requests or
-writes. This measures a cold annual import and a cached resume on the Mac.
+On that 39,161-file cache, three 2025 resume scans each found every
+completed cell. Scanning 512 files at a time cut peak memory from 1,949
+to 194 MiB and raised median time from 2.87 to 4.14 s. A separate CLI
+replay confirmed all 39,161 cells for each of nine years in 45.24 s at
+220 MiB peak, without HTTP requests or writes.
 
-A paired 500-cell 2025 replay wrote 182,500 rows in 8.98 s to a fresh cache
-and in 10.82 s when appending to eight cached years. The latter held
-1,643,500 unique cell-days. Comparing the stored rows confirmed that
-the earlier years stayed intact and the new year matched the cold import.
-Measure self-hosted request time and load before setting the full-run
-budget.
+**Local imports.** A local HTTP fixture replayed captured IFS weather
+with substituted coordinates and dates. These trials isolate the client
+and storage from network and Ubuntu service work.
+
+- **500 cells.** `import-grid` wrote year one in 8.90 s and appended year
+  two in 9.79 s. Cached rerun took 0.05 s without requests or writes.
+  The cache held 365,000 unique complete cell-days in 12.05 MB. Peak client
+  memory across stages was 375 MiB.
+- **39,161 cells, 2017.** The importer processed 1,959 tiles and wrote
+  14,293,765 unique complete cell-days in 712 s. Cache size was 585 MB,
+  final JSON 34.7 MB and fixture peak memory 564 MiB. Resume confirmed
+  complete coverage in 3.61 s without requests or writes.
+- **500 cells, 2025.** Writing 182,500 rows took 8.98 s cold and 10.82 s
+  after eight cached years. The latter cache held 1,643,500 unique cell-days.
+  Row comparison confirmed intact earlier years and identical new rows.
+
+Measure self-hosted request time and load before setting a full-run budget.
 
 ### Earlier ERA5 approach
 
@@ -742,15 +701,14 @@ outcomes.
 
 ### Candidate town coverage
 
-The [GeoNames probe](../../scripts/probe_geonames_cells.py)
-used the 2026-12-16 `cities500.zip` and `countryInfo.txt` snapshots. It
-selects populated places, clips them to the European archive envelope,
-and matches them to native ERA5 centres. The cell ID includes the domain,
-row and column. The rule uses the same quarter-degree rounding as
-Open-Meteo. Exact half-cell ties go north or east. Distances are great-circle
-kilometres to the returned native centre. The initial proposed cutoff is
-25 km. A verified API result with a different cell still needs review
-before the town is included in a shortlist.
+For this ERA5 study the [GeoNames probe](../../scripts/probe_geonames_cells.py)
+used `cities500.zip` and `countryInfo.txt` from 2026-12-16. It clipped
+populated places to the European archive and matched native centres by
+Open-Meteo quarter-degree rounding. Exact half-cell ties go north or east.
+Cell IDs encode domain, row and column. Measure great-circle kilometres
+to the returned centre. The initial proposed cutoff was 25 km. Review
+any conflicting API match before shortlisting.
+
 [GeoNames extract specification and license](https://download.geonames.org/export/dump/readme.txt) ·
 [GeoNames country definitions](https://download.geonames.org/export/dump/countryInfo.txt) ·
 [Pinned native-grid rounding](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Domains/RegularGrid.swift#L59-L84)
@@ -799,23 +757,24 @@ before importing the full list.
 
 ### Matching rules for a selected shortlist
 
-Use a dated GeoNames `cities500.zip` snapshot for populated places and
-retain each `geonameid`, name, country, feature code and point. Attribute
-GeoNames under CC BY 4.0 and record the archive hash and download date. Join
-on the verified native IFS grid ID, preserve multiple towns per cell and
-record great-circle distance from the town to the cell centre. The pilot's
-nearest-cell behavior can place a land town in a coastal cell with model
-elevation zero. The hosted IFS probe observed this for Santa Cruz das
-Flores and Tórshavn, both with complete 2017 coverage. Consider including
-cells reached by eligible coastal or island towns and flag those cases
-for review. A town outside the agreed
-distance, outside the selected area, or without a matching result should
-have an explicit unmatched reason. If the town import resolves to another
-cell, report both IDs and hold the town out of the verified shortlist until
-the discrepancy is resolved.
+For this IFS shortlist, use a dated GeoNames `cities500.zip` snapshot.
+Keep each `geonameid`, name, country, feature code and point. Attribute
+GeoNames under CC BY 4.0. Record archive hash and download date.
 
-For each request, select the area, ranking window, metric, rank limit and
-distance cutoff. Include cells tied at the rank limit.
+Join on verified native IFS grid ID. Keep all towns sharing a cell and
+record each great-circle distance to centre. Nearest-cell matching can
+place a land town in a coastal cell at zero model elevation. The hosted
+IFS probe observed this for Santa Cruz das Flores and Tórshavn, both
+complete in 2017. Consider including cells reached by eligible coastal
+or island towns and flag those cases for review.
+
+Give an explicit reason for unmatched towns outside the distance or area
+or lacking a result. If import returns another cell, report both IDs and
+withhold the town from the verified shortlist until resolved.
+
+Select area, ranking window, metric, rank limit and distance cutoff per
+request. Include ties at the limit.
+
 [GeoNames extract specification and license](https://download.geonames.org/export/dump/readme.txt)
 
 ### Bounded shortlist verification

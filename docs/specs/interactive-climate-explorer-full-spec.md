@@ -2,17 +2,13 @@
 
 **SUNWARD-SPEC-004 · Draft 1 · 2026-12-22**
 
-Sunward is a personal climate research and destination discovery application.
-It helps me find places matching my preferred weather, understand their
-historical reliability and decide where and when to stay.
+Sunward helps me find destinations that suit my weather preferences,
+check their historical reliability and decide where and when to stay.
 
-The owner agreed to this direction in the December 22 interview. C includes
+The owner agreed to this direction in the December 22 interview. C extends
 the [B MVP](interactive-climate-explorer-mvp-spec.md) (SUNWARD-SPEC-003,
-accepted revision 1) and the requirements below. The
-[MVP acceptance record](interactive-climate-explorer-mvp-spec.md#acceptance-record)
-provides the baseline for AC1.
-This document defines the full product target. Candidate data sources and
-the proposals at the end remain subject to review.
+accepted revision 1). Its [acceptance record](interactive-climate-explorer-mvp-spec.md#acceptance-record)
+sets the AC1 baseline. Candidate sources and the closing proposals await review.
 
 ## Four ways to start
 
@@ -23,42 +19,38 @@ the proposals at the end remain subject to review.
 | Comparison | Does this destination improve on Sanremo and Prague in the ways I care about? | Separate differences against both places and the trade-offs across years |
 | Investigation | Was a poor winter typical, or did a single long gloomy spell drive the result? | A path from a score to annual results, daily evidence and source coverage |
 
-Each route can lead to the others without rebuilding the search. A town
-can belong to several shortlists with personal notes. Returning later should
-recover the reasoning as well as the destination.
+Switch routes without rebuilding the search. Keep personal notes and
+allow a town on several shortlists so I can recover my reasoning later.
 
 ## Continuity with B
 
 **R1 — Preserve the working search.** Follow B's [hosted operating
 model](interactive-climate-explorer-mvp-spec.md#hosted-operating-model--2026-12-28).
-Retain its external online map, Tuks IFS archive, server analysis, reusable cache,
-download controls, coverage rules and separate personal storage. Carry B
-searches, preferences and favourites forward with stable identities and
-original scoring semantics. Additional sources and filters start inactive
-for an existing search. Report unavailable dependencies before recalculation.
+Keep the external map, Tuks IFS archive, server analysis, reusable cache,
+download controls, coverage rules and separate personal storage. Preserve
+identities and scoring for B searches, preferences and favourites. Start
+new sources and filters inactive on existing searches. Report unavailable
+dependencies before recalculating.
 
-**AC1 → R1.** Run the B acceptance checks in C's basic mode. Open a B
-workspace with the same December data. Compare eligibility, order, scores,
-reference differences and favourite IDs before and after upgrade. Expect
-identical results and zero additional weather requests. Remove a referenced
-dataset and check the search definition survives with a visible gap.
+**AC1 → R1.** Run B's acceptance checks in basic mode. Upgrade a B workspace
+with unchanged December data. Expect identical eligibility, order, scores,
+reference differences and favourite IDs, with zero new weather requests.
+Remove a referenced dataset. The search must survive with a visible gap.
 
 ## Personal definitions of good weather
 
 **R2 — Preference curves.** Keep B's simple importance choices. Allow
-weights from 1 to 10 and a custom curve for an individual preference.
-Edit values in the measure's own units and satisfaction from 0% to 100%.
-Support a preferred range, gradual penalties and asymmetric trade-offs.
-Preview the curve, the observed input and the resulting contribution.
-Mandatory conditions remain independent of score.
+weights of 1–10 and custom curves per preference. Edit inputs in native
+units and satisfaction from 0% to 100%. Support preferred ranges, gradual
+penalties and asymmetric trade-offs. Preview curve, observation and score
+contribution. Keep mandatory conditions independent of score.
 
-**R3 — Explain changes.** When editing weights, curves, periods or
-references, show how each contributes to a town's result. Save the exact
-definitions with a named search. Identify invalid or unavailable rules
-without silently replacing them or changing their relative importance.
+**R3 — Explain changes.** Show how each weight, curve, period or reference
+edit affects a town's result. Save exact definitions with named searches.
+Flag invalid or unavailable rules. Never silently replace or reweight them.
 
-**AC2 → R2, R3.** Use this illustrative temperature preference, with P1
-below. It is an example for testing, independent of the user's defaults.
+**AC2 → R2, R3.** Test P1 with this illustrative temperature preference,
+independent of user defaults.
 
 | Daily high (°C) | 10 | 15 | 18 | 23 | 27 | 32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -72,37 +64,34 @@ verify an actionable error preserves the previous curve.
 
 ## Geography beyond country borders
 
-**R4 — Areas and exclusions.** Support administrative regions and user-drawn
-rectangles and polygons. Show, edit, name and reuse the selected geography.
-Combine it with country, region and individual town exclusions. Show why a
-town was included or excluded. Preserve personal exclusions across sessions
-with explicit per-search overrides. Apply geography to towns before grouping
-by weather cell.
+**R4 — Areas and exclusions.** Let users view, edit, name and reuse
+administrative regions and drawn rectangles or polygons. Combine areas
+with country, region and town exclusions. Explain each town's inclusion
+or exclusion. Persist personal exclusions with explicit search overrides.
+Filter towns before grouping by weather cell.
 
-**R5 — Place characteristics.** Filter or express preferences by elevation,
-distance to the sea, island status, population and proximity to a chosen
-city. Show units, definition, source and vintage. Keep unknown values visible.
-Distinguish town geography from model-cell characteristics, especially for
-coastal and mountain towns. When place preferences change the order, show
-town ranks separately from B's climate-only cell ranks. On the cell layer,
-show how many towns qualify and the range of their scores.
+**R5 — Place characteristics.** Offer filters and preferences for elevation,
+distance to sea, island status, population and proximity to a chosen city.
+Show units, definition, source, vintage and unknowns. Distinguish towns
+from model cells, especially on coasts and in mountains. When place
+preferences change order, separate town ranks from B's climate-only cell
+ranks. Show qualifying town counts and score ranges per cell.
 
-**AC3 → R4, R5.** Draw a polygon within a region, then replace it with a
-rectangle covering two towns that share a cell. Check the boundary rule in
-P2. Give the towns different elevations and distances to sea. Verify their
-weather agrees while their eligibility and scores can differ. Check the
-cell count and score range against the town list. Exclude one town and
-retain the other. Remove an island classification and verify an
-island requirement becomes unknown. Restore the named area after relaunch.
+**AC3 → R4, R5.** Replace a polygon drawn within a region with a rectangle
+covering two towns in one cell. Check P2 boundaries. Vary elevation and
+distance to sea. Expect identical weather but potentially different
+eligibility and scores. Reconcile the cell count and score range with
+the list. Exclude one town and keep the other. Remove island status and
+expect an unknown island requirement. Restore the named area after relaunch.
 
 ## Broader evidence
 
-**R6 — Expand the measures.** Offer supported measures throughout search,
-reliability, comparison, map and details. Make the following families
-discoverable with their actual geographic and historical availability.
-For each enabled measure document units, day basis, aggregation, required
-inputs, interpretation and limitations. Identify unsupported combinations
-before retrieval. A placeholder alone does not deliver a measure.
+**R6 — Expand the measures.** Offer supported measures in search,
+reliability, comparison, map and details. Show actual geographic and
+historical availability for each family below. Document units, day basis,
+aggregation, inputs, interpretation and limitations per enabled measure.
+Flag unsupported combinations before retrieval. Placeholders alone do
+not qualify.
 
 | Target family | Examples to investigate |
 | --- | --- |
@@ -113,39 +102,35 @@ before retrieval. A placeholder alone does not deliver a measure.
 | Sea and swimming | Sea temperature and days within a chosen swimming range |
 | Air | Air quality and dust |
 
-**R7 — Additional sources.** Preserve source identity, revision, spatial
-support, time resolution and quality flags for every value. Show where
-series overlap, where they disagree and which data informed a score. Use
-compatible units, dates and locations for comparisons. Require an explicit
-choice before changing the source behind a saved criterion. Never silently
-splice series to fill gaps. Apply B's estimates, consent and recovery rules
-to additional downloads and respect source-specific usage and retention terms.
+**R7 — Additional sources.** Preserve source, revision, spatial support,
+time resolution and quality flags per value. Show overlaps, disagreements
+and which data contributed to each score. Compare compatible units, dates
+and locations. Require explicit choice before changing a saved criterion's
+source. Never silently splice series to fill gaps. Apply B's estimates,
+consent and recovery rules to new downloads. Respect each source's usage
+and retention terms.
 
-**AC4 → R6, R7.** For each enabled family trace a displayed measure back
-to source observations and independently recompute a period statistic.
-Try a coastal and an inland town with sea data available only at the coast.
-Expect a documented spatial match at the coast and unavailable evidence
-inland. Compare two sources with different date coverage. Check overlap,
+**AC4 → R6, R7.** Trace one displayed measure per enabled family to source
+observations and independently recompute a period statistic. With sea data
+only at the coast, expect a documented coastal match and unavailable inland
+evidence. Compare sources with different date coverage. Check overlaps,
 gaps, provenance, download estimate and an unchanged saved IFS search.
 
 ## Compare and investigate
 
-**R8 — Simultaneous references.** Allow multiple named reference towns
-at once. Let a relative condition identify its reference. Show absolute
-values, signed differences, favourable direction and coverage for each
-pair. Select which reference drives map colours without changing rules
-bound to another. Support aligned annual charts and side-by-side comparison
-of destinations and observation windows.
+**R8 — Simultaneous references.** Allow several named reference towns.
+Bind each relative condition to its reference. Show absolute values,
+signed differences, favourable direction and coverage per pair. Switch
+the map reference independently. Align annual charts and compare
+destinations and observation windows side by side.
 
-**AC5 → R8.** Compare a town with 12 pleasant days against references with
-9 and 15. Expect +3 and −3. Switch the map between them while keeping a
-requirement of at least two more days than the first. Verify the rule still
-passes. Remove a year from the second reference. Only comparisons requiring
-its missing evidence lose complete status.
+**AC5 → R8.** Compare 12 pleasant days with 9 and 15. Expect +3 and −3.
+Switch map references. A requirement of at least two more days than the
+first must still pass. Remove a year from the second. Only comparisons
+requiring that year lose complete status.
 
-**R9 — Nine sections for a town.** Retain the selected town and search
-context when moving among these sections. Make missing evidence and
-unavailable external resources explicit.
+**R9 — Nine sections for a town.** Keep town and search context across
+sections. Flag missing evidence and unavailable external resources.
 
 | Section | What I can inspect or do |
 | --- | --- |
@@ -159,38 +144,37 @@ unavailable external resources explicit.
 | 8. Personal | Favourite, annotate, tag and add the town to named shortlists. |
 | 9. External resources | Open the correct location in OpenStreetMap or Google Maps and a matched Wikipedia article where available. |
 
-**R10 — Trace a result to the day.** From a statistic, open its contributing
-years and dates. Distinguish an individual historical observation from a
-calendar-day summary across years. Show the sample behind each summary.
-Retain leap days, period boundaries, measured zeros and missing days.
-Provide readable values alongside colour and charts.
+**R10 — Trace a result to the day.** Open contributing years and dates
+from a statistic. Distinguish observations from calendar-day summaries
+across years. Show each summary's sample. Keep leap days, period boundaries,
+measured zeros and missing days. Pair colours and charts with readable values.
 
-**AC6 → R9, R10.** Open a town from a comparison and inspect all nine
-sections. Follow a tied worst winter into a gloomy spell spanning New Year.
-Recount its days and reconcile the annual totals with the overview. Check
-February 29 and a missing day in both calendar modes. Follow a map link for
-a town with a namesake, verify its coordinates and return to the same view.
-An ambiguous article must not open another town's page.
+**AC6 → R9, R10.** Open a town from a comparison. Inspect all nine sections.
+Trace a tied worst winter to a gloomy spell crossing New Year. Recount
+days and reconcile annual totals with the overview. Check February 29 and
+a missing day in both calendar modes. Follow a map link for a town with a namesake,
+check coordinates and return to the same view. An ambiguous article must
+never open another town's page.
 
 ## A durable personal workspace
 
-**R11 — Profiles and sessions.** Support named sets of defaults such as
-winter stays, summer holidays and relocation. Apply search overrides
-without rewriting profile defaults. Restore the last session's profile,
-filters, map position, zoom, layer, selected town and comparison context.
-Handle unavailable data or retired IDs without silently selecting a namesake.
+**R11 — Profiles and sessions.** Name default sets for winter stays,
+summer holidays or relocation. Keep search overrides separate. Restore
+profile, filters, map position, zoom, layer, town and comparison context
+from the last session. Never silently substitute namesakes for unavailable
+data or retired IDs.
 
-**R12 — Collections.** Maintain named shortlists, tags and notes alongside
-favourites and saved searches. Add a town to several lists, find it by tag
-and compare a list. Removing one membership preserves the town's other
-memberships, notes and favourite status.
+**R12 — Collections.** Keep named shortlists, tags and notes alongside
+favourites and saved searches. Support multiple lists per town, tag lookup and list
+comparison. Removing one membership preserves all others, notes and
+favourite status.
 
 **R13 — Portable backup.** Export and import personal data independently
 of weather and tiles. Include profiles, defaults, exclusions, searches,
 areas, curves, references, collections, notes, tags and saved session state.
-Preserve identities and relationships. Validate the backup, preview
-conflicts and require a resolution before overwriting local work. Leave the
-workspace intact on failure or cancellation. Exclude credentials.
+Exclude credentials. Preserve identities and relationships. Validate backups,
+preview conflicts and require resolution before overwriting local work.
+Failure or cancellation must leave the workspace intact.
 
 **AC7 → R11, R12.** Save a winter search, switch to a summer profile and
 change its geography. Put the same town on two lists, tag it, add a note

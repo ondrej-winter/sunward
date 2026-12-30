@@ -1,14 +1,14 @@
 # Deploy Sunward
 
-One Ubuntu amd64 machine runs the explorer and the Open-Meteo IFS
-API in [one Compose project](deploy/compose.yaml). Use Docker with the
-Compose plugin and the existing Traefik `edge` network, `websecure`
-entrypoint and `letsencrypt` resolver. Point a dedicated DNS name at the
-server. Preserve the Host header.
+Run the explorer and Open-Meteo IFS API on one Ubuntu amd64 host in
+[one Compose project](deploy/compose.yaml). Use Docker with the Compose
+plugin and Traefik's existing `edge` network, `websecure` entrypoint and
+`letsencrypt` resolver. Point a dedicated DNS name at the host and preserve
+the Host header.
 
-**The explorer requires no login.** Anyone who can reach it can view
-shared weather and control server downloads. For private access, restrict
-the route in Traefik or on the network.
+**No login is required.** Anyone who can reach the explorer can view shared
+weather and control downloads. For private access, restrict the route in
+Traefik or on the network.
 
 | Service | Storage | Access |
 | --- | --- | --- |
@@ -18,24 +18,24 @@ the route in Traefik or on the network.
 
 ## First deployment
 
-Copy `deploy/` to the server, including `.env.example` and both
-executable scripts. Run `cd sunward/deploy` and `cp -n .env.example .env`.
-With `SUNWARD_VERSION=latest` or the setting omitted, `./start.sh` pulls
-`ghcr.io/ondrej-winter/sunward:latest`. To pin a [release](README.md#releases),
-use a tag such as `SUNWARD_VERSION=v0.1.1` or copy the tag and digest
-assignment from the publish job summary. Replace any old `SUNWARD_IMAGE`
-setting with `SUNWARD_VERSION` before upgrading to retain a pin.
-For a private package, sign in
-with `docker login ghcr.io` as the user running Compose with package read
-access. Startup pulls the selected image and stops if the pull fails.
+Choose a published image or build locally on the server.
 
-To build on the server instead, set `SUNWARD_VERSION=local`
-in `deploy/.env` and use the full source bundle.
-Run `make deploy-bundle` in the development checkout and transfer
-`.tmp/sunward-web.tar.gz` to the server. It excludes live settings,
-credentials, weather and installed dependencies.
-Unpack the whole bundle together. The explorer build uses the parent
-of `deploy/` as its context.
+**Published image.** Copy `deploy/`, including `.env.example` and both
+executable scripts. Run `cd sunward/deploy` and `cp -n .env.example .env`.
+With `SUNWARD_VERSION=latest` or no version, `./start.sh` pulls
+`ghcr.io/ondrej-winter/sunward:latest`. To pin a [release](README.md#releases),
+set `SUNWARD_VERSION=v0.1.1`, for example, or copy the tag and digest
+assignment from the publish job summary. Replace legacy `SUNWARD_IMAGE`
+with `SUNWARD_VERSION` before upgrading to keep a pin.
+
+For a private package, run `docker login ghcr.io` as the Compose user
+with package read access. A failed pull stops startup.
+
+**Source build.** Run `make deploy-bundle` in the development checkout.
+Transfer `.tmp/sunward-web.tar.gz` to the server. It excludes live settings,
+credentials, weather and installed dependencies. Extract the whole bundle
+because the build needs the parent of `deploy/`. Set `SUNWARD_VERSION=local`
+in `deploy/.env` after extraction.
 
 ```sh
 mkdir -p sunward
@@ -44,39 +44,34 @@ cd sunward/deploy
 cp -n .env.example .env
 ```
 
-Edit `deploy/.env` using the [example settings](deploy/.env.example).
-Use the uppercase Compose names. The image includes `pydantic-settings`
-and validates the explorer settings on startup.
+For either method, edit `deploy/.env` using the [example settings](deploy/.env.example).
+Use uppercase Compose names. Shell values override the UTF-8 file. The
+image validates explorer settings with `pydantic-settings` on startup.
 
-- Set `SUNWARD_HOST` to the explorer's bare lowercase DNS name.
-- Set `OPEN_METEO_DATA_DIR` to the **absolute path of the existing IFS
-  directory** containing `ecmwf_ifs/`, or a dedicated new directory
-  on the archive disk. Check the disk is mounted. A missing or incomplete
-  archive triggers a large regional sync on startup.
-- To continue serving the public Tuks API for the local explorer and
-  local `prefetch`, set `OPEN_METEO_PUBLIC=true` and keep
-  `OPEN_METEO_PUBLIC_HOST=meteo.tuks.cz`. This exposes only
-  `/v1/archive` through Traefik. Leave it
-  disabled for hosted-only use. The hosted app always uses Docker DNS.
-  Both services also join the shared `edge` network, so other containers
-  there can reach the API directly.
-- Optionally set `SUNWARD_DIAGNOSTICS=1` for JSON summaries in the
-  explorer logs. Shell values override the UTF-8 file. See the
-  [settings reference](docs/configuration.md).
+- `SUNWARD_HOST` must be the explorer's bare lowercase DNS name.
+- `OPEN_METEO_DATA_DIR` must be the **absolute path** to the existing IFS
+  directory containing `ecmwf_ifs/` or a dedicated new directory on the
+  archive disk. Check the mount first. **A failed historical inventory
+  check triggers a large regional sync at startup.**
+- For local explorer and `prefetch` access via Tuks, set `OPEN_METEO_PUBLIC=true`
+  and keep `OPEN_METEO_PUBLIC_HOST=meteo.tuks.cz`. Traefik exposes only
+  `/v1/archive`. Leave public access disabled for hosted-only use. The
+  hosted app uses Docker DNS. Both services also join `edge`, where other
+  containers can reach the API directly.
+- Optionally set `SUNWARD_DIAGNOSTICS=1` for JSON summaries in explorer
+  logs. See the [settings reference](docs/configuration.md).
 
 ### Moving from separate deployments
 
-Use a fresh extraction directory. Copy the old web hostname and diagnostics
-setting into the new `.env` and reuse the old Open-Meteo archive path,
-host binding and port. The Compose project stays `sunward-web` so the
-existing volume is reused. Keep that volume and the IFS files in place.
-Skip the optional import when reusing the volume.
-
-Before switching, finish any active sync, pause downloads and stop the old
-services from their original directories. Disable the old Open-Meteo
-refresh schedule or point it at the new `deploy/refresh.sh`. Avoid running
-two API containers on the same host port or two writers on one archive.
-Keep the previous configurations and a backup for rollback.
+1. Extract into a fresh directory. Copy the old web hostname and diagnostics
+   setting into the new `.env`. Reuse the archive path, host binding and port.
+   Keep the IFS files and existing `sunward-web` project volume in place.
+   Skip import when reusing the volume. Keep old configurations and a backup
+   for rollback.
+2. Finish any sync, pause downloads and stop both old services from their
+   original directories. Disable the old Open-Meteo schedule or redirect it
+   to `deploy/refresh.sh`. Avoid two APIs on one host port or two writers
+   on one archive.
 
 ### Start both services
 
@@ -90,75 +85,66 @@ docker compose config --quiet
 docker compose ps
 ```
 
-`./start.sh` creates the archive directory if necessary, checks the
-historical inventory and syncs missing files before starting the API and
-explorer. A complete archive is reused. The first sync can
-take a long time. Check [disk usage and the API](#verify-the-archive)
+`./start.sh` creates the archive directory if needed. It checks historical
+files through the last complete UTC year and reuses a complete archive.
+A failed inventory check triggers sync before either service starts.
+Allow time for the first sync. Check [disk usage and the API](#verify-the-archive)
 before relying on fresh weather.
 
-Open the configured HTTPS address. The explorer should load directly.
+First launch downloads GeoNames (about 423 MB in December 2026) and builds
+the catalogue before serving requests. Later starts check and reuse stored
+exports. Watch `docker compose logs -f explorer` in a second shell.
+If setup fails, check access to `download.geonames.org`. Restore a damaged
+catalogue from backup.
 
-The first start downloads GeoNames (about 423 MB in December 2026) and
-builds the catalogue before accepting requests. Subsequent starts check
-the stored exports and reuse them. Inspect startup with
-`docker compose logs -f explorer` from a second shell. Check outbound
-access to `download.geonames.org` if setup fails. A damaged catalogue
-requires restoration from backup. The health check expects HTTP 200
-from `GET /`. It does not check the archive or map provider.
+Open the configured HTTPS address. The explorer should load directly.
+The health check expects HTTP 200 from `GET /` and checks neither archive
+nor map provider.
 
 ## Storage
 
-Keep `SUNWARD_DATA_DIR` unset to reuse `sunward-web_data`. To place all
-explorer data on a host disk, create a dedicated directory writable by
-UID/GID `10001:10001` and set `SUNWARD_DATA_DIR` to its absolute host path
-in `deploy/.env`. For example, on a fresh machine run
-`sudo install -d -m 0700 -o 10001 -g 10001 /srv/sunward` and set
-`SUNWARD_DATA_DIR=/srv/sunward`. Keep the Open-Meteo archive separate.
+| Location | What to keep there |
+| --- | --- |
+| Host | Leave `SUNWARD_DATA_DIR` unset to reuse `sunward-web_data`. For a bind mount, set an absolute path in `deploy/.env` to a dedicated directory writable by `10001:10001`. Keep the IFS archive separate. |
+| Container | Keep `SUNWARD_CACHE_DIR` under `/data` for persistence. It defaults to `/data/cache`. |
+| Browser | `localStorage` holds saved searches, favourites and default exclusions. They survive upgrades at the same address. Each profile, device, host, scheme or port has separate storage. Clearing site data deletes these items. Server backups cannot restore them. |
 
-Inside the container, `SUNWARD_CACHE_DIR` defaults to `/data/cache`.
-Keep it under `/data` for persistence.
-Changing a path does not migrate files. Stop the explorer and back up the
-original data before switching. Restore the backup to the new location
-before startup to preserve the cache.
-
-Saved searches, favourites and default exclusions live in each browser's
-`localStorage`. They survive container upgrades at the same address.
-Another browser profile, device, host, scheme or port has separate storage.
-Clearing site data removes these items. Server backups cannot restore them.
+For a fresh bind mount, run `sudo install -d -m 0700 -o 10001 -g 10001 /srv/sunward`
+and set `SUNWARD_DATA_DIR=/srv/sunward`. Changing paths leaves files behind.
+To migrate, stop the explorer, back up the original data and restore to the
+new path before startup.
 
 ## Everyday use
 
-Open a town for a missing month to check the internal weather connection.
-Save a favourite and reload the page to check browser storage. For a larger search,
-choose **Check search coverage**, inspect the estimate
-and select **Start download**. Published days are reusable. Downloads run
-on the server after the tab closes. After interruption, use **Resume
-download** to continue. [Weather controls](README.md#map-and-weather-access)
+Open a town for a missing month to test internal weather access. Save a
+favourite and reload to check browser storage. For larger searches, select
+**Check search coverage**, review the estimate and choose **Start download**.
+Downloads continue on the server after tab closure. Published days remain
+reusable. After interruption, select **Resume download**. See [weather controls](README.md#map-and-weather-access).
 
-Unsaved view changes stay in the current tab. The browser requests map tiles directly.
-If the archive is unavailable, previously downloaded weather remains usable
-while Sunward is reachable. Watch server disk usage as coverage grows.
+Unsaved changes stay in the tab. The browser requests map tiles directly.
+During archive outages, cached weather remains available while Sunward is
+reachable. Monitor disk usage as coverage grows.
 
 ## Prefetch weather
 
-The explorer image sets `SUNWARD_PREFETCH_ROUTE=internal`. The CLI uses
-the same Docker address as the hosted explorer even when the public
-Open-Meteo route is disabled. Preview the missing weather before starting.
+The image sets `SUNWARD_PREFETCH_ROUTE=internal`. The CLI shares the
+explorer's Docker address even with the public Open-Meteo route disabled.
+Preview missing weather before starting.
 
 ```sh
 docker compose exec explorer sunward prefetch --year 2025 --dry-run
 docker compose exec explorer sunward prefetch --year 2025 --concurrency auto --start-download
 ```
 
-In the explorer container console, omit `docker compose exec explorer`.
-The optional [auto setting](README.md#fetch-weather-later) adjusts between
-1 and 32 requests. Omit `--concurrency` to keep the fixed default of 8.
-To resume after an interruption or image upgrade, wait for the previous
-writer to exit and repeat the same selection. The JSON `source` remains
-the public Tuks URL so existing checkpoints and cached days stay valid.
+In the container console omit `docker compose exec explorer`. The
+[auto setting](README.md#fetch-weather-later) adjusts between 1 and 32
+requests. Without `--concurrency` the limit stays at 8. After interruption
+or upgrade, wait for the previous writer to exit and repeat the selection.
+JSON `source` stays the public Tuks URL to preserve checkpoints and cached days.
 
-To cancel the current CLI or explorer download and keep cached days, run
-this from a second terminal in `deploy/`.
+To cancel CLI or explorer work while keeping cached days, run this from
+a second terminal in `deploy/`.
 
 ```sh
 docker compose exec explorer sunward prefetch --cancel
@@ -170,9 +156,8 @@ This command leaves the Open-Meteo archive sync alone.
 
 ## Refresh the town catalogue
 
-After the first download, GeoNames updates are manual. Let active downloads
-finish, then run these commands from `deploy/` to update the explorer's
-persistent cache.
+GeoNames refresh is manual. Let active downloads finish, then update the
+persistent cache from `deploy/`.
 
 ```sh
 docker compose stop explorer
@@ -180,40 +165,35 @@ docker compose run --rm -T explorer sunward catalogue refresh
 docker compose start explorer
 ```
 
-The command downloads `allCountries.zip` and `countryInfo.txt` and records
-the UTC retrieval time in `catalogue-europe/scope.json`. Allow space for
-the new build alongside the current catalogue and any previous backup.
-If the download or validation fails, start the explorer again to use the
-existing catalogue. After a successful refresh, the previous full snapshot
-is in `catalogue-europe-previous/` under `SUNWARD_CACHE_DIR`. To roll back,
-stop the explorer, move `catalogue-europe/` aside and rename the backup to
-`catalogue-europe/` before starting it again.
+Refresh downloads `allCountries.zip` and `countryInfo.txt` and records UTC
+retrieval time in `catalogue-europe/scope.json`. Allow space for the new
+build, current catalogue and any backup. Open-Meteo stays up. Cached
+weather remains available after restart.
 
-Open-Meteo stays up and cached weather remains available on restart.
+- **Download or validation failed.** Restart to use the existing catalogue.
+- **Roll back a successful refresh.** Under `SUNWARD_CACHE_DIR`, the previous
+  full snapshot is `catalogue-europe-previous/`. Stop the explorer, move
+  `catalogue-europe/` aside, rename the backup to `catalogue-europe/` and restart.
 
 ## Refresh the archive
 
-Run `./refresh.sh` to sync newer files and recreate only the API. The
-explorer stays up. The sync covers Open-Meteo's 9 km
-ECMWF IFS archive from January 2017 through
-the current UTC year, using the European bounds 27°–82° N and
-32° W–60° E. It fetches hourly temperature, precipitation and direct
-radiation plus static files. Open-Meteo reuses the downloaded files
-on later runs. [Open-Meteo Open Data](https://github.com/open-meteo/open-data)
+Run `./refresh.sh` to sync newer files while the explorer stays up. Only
+after sync and historical checks pass does it recreate the API with the
+same read-only mount. Rerun after interruption. Docker crash recovery uses
+files already on disk.
 
-The API mounts the same archive read-only. The refresh recreates the
-API only after the sync and historical file checks pass. Rerun the same
-command after an interruption. Docker's automatic crash recovery opens
-the files already on disk. Use `./start.sh --sync sample` to fetch only
-2017 or `./start.sh --sync full` to fetch the full archive without
-starting either service.
+Sync covers Open-Meteo's 9 km ECMWF IFS archive from January 2017 through
+the current UTC year, within 27°–82° N and 32° W–60° E. It fetches hourly
+temperature, precipitation and direct radiation plus static files, reusing
+downloads on later runs. See [Open-Meteo Open Data](https://github.com/open-meteo/open-data).
+For sync alone, `./start.sh --sync sample` fetches 2017 and
+`./start.sh --sync full` fetches the full archive. Neither starts the services.
 
-Measure the first regional sync against the available disk space. The
-pinned downloader counts whole source objects in its overall progress.
-`Downloaded bbox` lines show actual transferred bytes, including any
-merged gaps fetched and discarded on write. The downloader can copy
-a whole object if its layout cannot be cropped. Check installed size on
-the archive filesystem. [Pinned regional sync implementation](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Commands/SyncCommand.swift)
+Measure the first regional sync against free disk space. Overall progress
+counts whole source objects. `Downloaded bbox` shows bytes transferred,
+including merged gaps discarded on write. Unsupported layouts can require
+whole objects. Check installed size on the archive filesystem. See the
+[pinned regional sync implementation](https://github.com/open-meteo/open-meteo/blob/7baab4b1dcc61889a48df6052d2818ffb66e2de0/Sources/App/Commands/SyncCommand.swift).
 
 ## Verify the archive
 
@@ -226,13 +206,11 @@ api_id=$(docker compose ps -q open-meteo)
 docker inspect --format '{{.Config.Image}} started {{.State.StartedAt}}{{range .Mounts}}{{if eq .Destination "/app/data"}}{{printf "\n%s -> %s writable=%t" .Source .Destination .RW}}{{end}}{{end}}' "$api_id"
 ```
 
-If the bootstrap filter is empty, check the refresh command's exit status
-to tell whether it finished successfully. The mount should show the IFS
-directory at `/app/data` with `writable=false`.
+An empty bootstrap listing alone cannot confirm success. Check the refresh
+exit status. Expect the IFS mount at `/app/data` with `writable=false`.
 
-After refresh exits successfully, use the mounted source from that
-output for `archive_dir` and record the installed size, free space and IFS
-inventory. The example uses the Tuks path.
+After success, set `archive_dir` to the mounted source and record installed
+size, free space and inventory. This example uses the Tuks path.
 
 ```sh
 archive_dir=/home/ondrej/no-backup-data/open-meteo/data-ifs-europe-2017-v1
@@ -263,9 +241,8 @@ OPEN_METEO_BASE_URL=http://127.0.0.1:8080 \
 
 ## Optional import
 
-Skip this section to start empty. To reuse a local European catalogue,
-weather and paused progress, stop all local writers first. From the
-checkout on the Mac, package the existing cache separately.
+Skip for an empty start. To copy a Mac catalogue, weather and paused
+progress, stop local writers and package the cache from the checkout.
 
 ```sh
 mkdir -p .tmp
@@ -290,29 +267,27 @@ are independent after this copy.
 
 ## Update and back up
 
-- When upgrading from SQLite, keep the old `workspace.sqlite3` file for
-  reference. The new app leaves it untouched. Recreate any items you want
-  in your browser. Remove `SUNWARD_WORKSPACE_DIR` from old deployment files.
-- Before updates, finish downloads, back up the data and keep the previous
-  image digest and deployment files. When following `latest`, record the
-  running digest before pulling a newer image. For pinned releases, update
-  the deployment files and `SUNWARD_VERSION` together, preserving other settings.
-  For source builds, unpack the new bundle in the same directory. Repeat
-  `./start.sh` from `deploy/`. Keep the Compose project name
-  and data volume. Avoid `down -v`, which deletes the data. Use one replica.
-- Check `docker compose exec -T explorer sunward --version`, health,
-  page load and a known town's weather. If an upgrade fails, restore the
-  previous deployment files and set `SUNWARD_VERSION` to the previous
-  release tag or restore the previous source bundle. Repeat
-  `./start.sh` and these checks. Restore the matching data backup first
-  if a release changed the storage format.
-- Upgrading from a version with a login leaves any existing `/data/password`
-  untouched. The explorer ignores it. Update the Compose health check and
-  image together.
-- For a consistent backup, stop the app and copy the volume. The archive
-  includes the catalogue, cached weather and any old password file.
-  Keep it private and store a copy off the server. Back up the IFS bind
-  mount separately or rebuild it with a sync.
+- **Legacy installs.** Retain `workspace.sqlite3` for reference and recreate
+  desired items in the browser. Remove `SUNWARD_WORKSPACE_DIR` from old
+  deployment files. The explorer ignores both the database and any legacy
+  `/data/password`, leaving them intact. Update the Compose health check and
+  image together when retiring login.
+- **Prepare.** Finish downloads, back up data and keep the deployment files
+  and image digest. With `latest`, record the running digest before pulling.
+- **Upgrade.** For pinned releases update deployment files and `SUNWARD_VERSION`
+  together, preserving other settings. For source builds unpack the new
+  bundle in place. Run `./start.sh` from `deploy/`. Keep one replica, the
+  project name and the volume. Avoid `down -v`, which deletes the data.
+- **Verify.** Check `docker compose exec -T explorer sunward --version`,
+  health, page load and a known town's weather.
+- **Roll back.** Restore the previous deployment files and set `SUNWARD_VERSION`
+  to the prior tag or restore the previous source bundle. If storage format
+  changed, restore the matching data backup before running `./start.sh` and
+  repeating the checks.
+
+For a consistent backup, stop the app and copy the volume. Keep a private
+copy off-server. It contains the catalogue, weather and any old password
+file. Back up the IFS bind mount separately or rebuild it by syncing.
 
 ```sh
 umask 077

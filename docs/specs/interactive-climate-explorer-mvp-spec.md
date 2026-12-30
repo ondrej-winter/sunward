@@ -2,45 +2,44 @@
 
 **SUNWARD-SPEC-003 · Accepted revision 1 · 2026-12-22**
 
-Find European towns where a stay would suit me, see how often the weather
-actually met my criteria, compare the results with a familiar place and save
-the search. I can start with the weather I want even if I have no destination
-in mind.
+I want to start with the weather I like, find European towns, see how
+often they met my criteria, compare them with a familiar place and save
+the search.
 
-The owner confirmed the MVP scope and decisions P1–P4 on December 22.
-This revision supersedes draft 1. The review clarified how to choose the
-best month, compare years with a reference and handle incomplete evidence.
-[C · Full product](interactive-climate-explorer-full-spec.md) extends B.
-The [acceptance record](#acceptance-record) documents browser and offline
-verification completed on December 23, 2026.
+The owner confirmed the MVP and decisions P1–P4 on December 22. Revision 1
+supersedes draft 1 and clarifies best-month selection, year-by-year reference
+comparisons and incomplete evidence. [C · Full product](interactive-climate-explorer-full-spec.md)
+extends B. The [acceptance record](#acceptance-record) covers browser and
+offline checks completed on December 23, 2026.
 
 ## Hosted operating model · 2026-12-28
 
-The primary workflow is now to open a deployed web app. This updates R1,
-R13, R16 and the Mac-only scope below for hosted use. Revision 1 and its
-acceptance evidence describe the local launcher, which remains available.
+The deployed web app is now the primary way to use Sunward. For hosted
+use, this section updates R1, R13, R16 and the Mac-only scope below.
+The local launcher remains available. Revision 1 and its acceptance
+evidence cover that launcher.
 
-The server owns the catalogue, analysis, persistent weather and download
-checkpoint. Each browser stores its own favourites, named searches and
-preferences in `localStorage` for the current origin. A new browser needs
-only the address to use shared weather and control downloads. The explorer
-currently requires no login. One Compose project runs the explorer and
-Open-Meteo on the same server. The explorer reaches the IFS archive over Docker DNS
-and retains the Tuks source identity for cache and checkpoint reuse.
-The first start downloads the GeoNames allCountries catalogue automatically.
-Later starts reuse it until the operator runs `sunward catalogue refresh`.
-Catalogue setup and refresh leave weather retrieval to a separate step.
-R14 and R15 still govern retrieval and recovery.
-The browser continues to fetch map tiles directly. A server outage prevents
-access to the hosted app. An archive or map outage alone must still
-allow access to existing observations and personal work.
+- **Server.** One Compose project runs the explorer and Open-Meteo.
+  The server analyses weather and keeps the catalogue, weather cache and
+  download checkpoint. Docker DNS routes IFS requests internally. The Tuks
+  source identity preserves cache and checkpoint reuse.
+- **Catalogue.** First startup downloads GeoNames allCountries. Later
+  starts reuse it until the operator runs `sunward catalogue refresh`.
+  Weather retrieval and recovery remain separate under R14 and R15.
+- **Browser.** Anyone with access to the address can view shared results
+  and control downloads without signing in. Each profile saves favourites,
+  named searches and preferences in `localStorage` for that origin.
+  The browser fetches map tiles directly.
+- **Outages.** The server must be reachable. If only the archive or map
+  fails, keep existing observations and personal work accessible.
 
-To check the hosted workflow, open a town for one missing month and save
-a favourite. Replace the server container with its data volume attached.
-Reload in the same browser and verify the favourite, unchanged weather
-coverage and no repeat transfer. A fresh browser profile should see the
-same coverage and an empty personal list. Verify that anonymous clients
-cannot access results or start a download. See the [deployment guide](../../DEPLOY.md).
+Check the [hosted deployment](../../DEPLOY.md) without signing in. Open
+a town for one missing month and save a favourite. Replace the container
+with its data volume attached. Reload in the same profile and verify the
+favourite and unchanged coverage with no repeat transfer. A fresh profile
+should see the same weather and an empty personal list. Verify that the
+server rejects a mismatched Host and rejects writes with a missing or
+incorrect Origin.
 
 ## A December search
 
@@ -48,35 +47,33 @@ cannot access results or start a download. See the [deployment guide](../../DEPL
 > two pleasant winter days in at least half the years? Prefer more sunshine
 > than Sanremo and less rain. Show me how bad the worst year was.
 
-Choose 2017–2025, inspect eligible towns and near misses on the map, then
-check 2021–2025 alongside it. Open a town to see which years passed, why it
-ranked where it did and which neighbours share its weather. Save the search
-and favourite the town. Adding January should reveal the extra download
-before committing to a large import. Search the months separately to find
-the better time to visit, or group them for one continuous stay.
+Inspect eligible towns and near misses on the map for 2017–2025, then
+compare 2021–2025. Open a town to see passing years, reasons for its rank
+and neighbours sharing its weather. Save the search and favourite the
+town. Show the extra download before I commit to adding January.
+Compare months separately or group them for one continuous stay.
 
-The mandatory rule has three steps. Count qualifying days in each December,
-mark each December with at least two such days, then require at least five
-of nine Decembers (or three of five in the shorter window). Extra sunshine
-and lower rainfall can improve a match's rank only after it qualifies.
-By default, compare mean December sunshine hours and mean December
-precipitation totals with Sanremo. For either preference, I can instead
-ask how often the town beat Sanremo in the same December.
+A December passes with at least two pleasant days. A town needs at least
+five passing Decembers out of nine, or three out of five. Only then can
+extra sunshine and lower rainfall improve its rank. By default compare
+mean December sunshine hours and mean December precipitation totals with
+Sanremo. For either preference I can instead count how often the town
+beat Sanremo in the same December.
 
 ## Operating model
 
 **R1 — Launch and connectivity.** One action on the Mac starts the local
-Python application and opens its browser interface. The user manages no
-separate local service. Analyse weather locally. Normal use needs internet
-access for the geographic map and uncached weather. If either service fails,
-identify it separately, keep cached search, list, details and saved work
-usable and offer a retry. Never present stale results as a new query.
+Python app and opens its browser interface. Analyse weather locally without
+requiring the user to manage a separate service. The map and uncached
+weather need internet access.
+Identify each outage separately, offer retry and keep cached searches,
+lists, details and saved work usable. Never show stale results as new.
 
 **R2 — Geographic map.** Use an external online map, preferably a free
-OpenStreetMap-based service. Show visible attribution and respect the
-provider's interactive-use and caching terms. Use ordinary browser caching.
-Exclude local or self-hosted basemaps, tile prefetch and offline map packs.
-Keep the provider replaceable independently of the weather data.
+OpenStreetMap-based service. Show attribution, use ordinary browser caching
+and follow the provider's interactive-use and caching terms. Exclude local
+and self-hosted basemaps, tile prefetch and offline packs. Keep the map
+provider replaceable independently of weather data.
 
 **AC1 → R1, R2.** Launch from a stopped app. In the browser, verify the
 external map requests and attribution. Block the map host and compare two
@@ -85,25 +82,26 @@ the map still works, the gap is labelled and retry works after reconnection.
 
 ## Search area and dates
 
-**R3 — Towns and area.** Search by name, disambiguate by country and
-location, and retain stable GeoNames IDs. Search the supported European
-area, selected countries or the visible area explicitly applied as a filter.
-Following the 2026-12-25 scope update, start with all supported European
-countries, including France and Spain. Build new catalogues from GeoNames
-`allCountries.zip` and `countryInfo.txt`. Retain all European class `P`
-records regardless of population, including neighbourhoods and historical
-places. Keep class `A` administrative features separately for lookup.
-Preserve feature codes and administrative codes 1–4 on both sets.
-Preserve saved exclusions and per-search overrides. Match towns to native
-IFS centres at most 9 km away. Preserve the original `cities500.zip` source,
-country exclusions and 25 km cutoff for the December study replay.
-The [CLI catalogue](../../README.md#build-the-european-catalogue)
-is independent of weather downloads and saved search preferences.
-Apply exclusions to towns before deriving the distinct native IFS cells. Retain a cross-border cell for any remaining
-town. Show when a town lies outside available catalogue or archive coverage.
-Use the [dated GeoNames catalogue and matching rules](european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist).
-Record the catalogue version, attribution, archive bounds and distance
-cutoff so the search area can be reproduced.
+**R3 — Towns and area.** Search by name and distinguish namesakes by
+country and location. Keep stable GeoNames IDs. Search all supported
+European countries, selected countries or an explicitly applied viewport.
+Preserve saved exclusions and per-search overrides.
+
+- **Current scope (2026-12-25).** Start with all supported countries,
+  including France and Spain. Build the [CLI catalogue](../../README.md#build-the-european-catalogue)
+  from GeoNames `allCountries.zip` and `countryInfo.txt` independently of
+  weather downloads and saved preferences. Keep every European class `P`
+  record regardless of population, including neighbourhoods and historical
+  places. Store class `A` separately for administrative lookup. Keep feature
+  codes and administrative codes 1–4 for both. Match towns to native IFS
+  centres within 9 km inclusive.
+- **December replay.** Retain the original `cities500.zip`, country
+  exclusions and 25 km cutoff. See the [dated GeoNames catalogue and matching rules](european-climate-explorer-follow-on.md#matching-rules-for-a-selected-shortlist).
+
+Exclude towns before grouping by native IFS cell. Keep a cross-border cell
+if any remaining town uses it. Flag towns outside catalogue or archive
+coverage. Record catalogue version, attribution, archive bounds and cutoff
+so the search area can be reproduced.
 
 **R4 — Stay and observation window.** Choose any month, multiple months,
 a season, a recurring inclusive month/day range, or a specific historical
@@ -145,30 +143,30 @@ temperature extrema. Keep IFS separate from the ERA5 pilot.
 | Precipitation in mm | Period total and wet or dry days |
 | Combined daily conditions | Pleasant winter and general days, or a count of days meeting all chosen conditions together |
 
-Expose thresholds, units and inclusive or exclusive comparisons. Evaluate
-before rounding. A daily conjunction must hold on the same UTC day. A
-monthly total is evaluated across the month. Give each measure an identity,
-required inputs, unit, aggregation and coverage rule so new measures can
-extend a search without redefining saved ones.
+Show thresholds, units and whether comparisons include equality. Evaluate
+before rounding. Combined daily conditions must hold on the same UTC day.
+Evaluate monthly totals over the month. Give each measure an identity,
+inputs, unit, aggregation and coverage rule so adding measures preserves
+saved definitions.
 
 **R6 — Reliability per criterion.** For each measure choose the mean,
-median, best, worst, percentile or fraction of complete occurrences meeting
-a target. Specify which direction is favourable. Show the annual values,
-all tied extreme years, population standard deviation and sample size.
-Weight complete occurrences equally. Show empirical frequencies as counts
-and percentages of observed periods. Make clear these describe history
-and provide no forecast.
+median, best, worst, percentile or fraction of complete occurrences
+meeting a target. Set the favourable
+direction. Weight complete occurrences equally. Show annual values, all
+tied extreme years, population standard deviation and sample size. Report
+historical frequencies as counts and percentages of observed periods.
+Make clear they cannot predict future weather.
 
-Use the [gloomy spell rules](european-climate-explorer-follow-on.md#year-to-year-reliability)
-for each continuous stay. Reset at its boundaries. A run can cross New Year
-within a stay. Show its independent sunshine sample and longest observed run.
+Apply the [gloomy spell rules](european-climate-explorer-follow-on.md#year-to-year-reliability)
+to each continuous stay. Runs can cross New Year within a stay and reset
+at its boundaries. Show the independent sunshine sample and longest run.
 
-**R7 — Coverage.** Show valid and expected days and complete and expected
-occurrences per measure. Distinguish missing dates, missing inputs, zero
-daylight and measured zero. Show partial summaries with their denominators
-and mark a measure unavailable when no occurrence qualifies. Incomplete
-evidence cannot earn a pass or rank for a criterion that needs it.
-An unrelated missing measure leaves valid criteria usable.
+**R7 — Coverage.** For each measure show valid versus expected days and
+complete versus expected occurrences. Distinguish missing dates, missing
+inputs, zero daylight and measured zero. Show denominators for partial
+summaries. If no occurrence qualifies, mark the measure unavailable.
+Incomplete evidence cannot earn a pass or rank for any criterion that
+needs it. Keep unrelated criteria usable.
 
 **AC4 → R5, R7.** Check a day with 50% sunshine, a 15 °C high and 0.9 mm
 of rain. It qualifies as pleasant winter weather. At 1 mm it fails. Splitting
@@ -189,44 +187,42 @@ that run. Missing sunshine on January 1 excludes that winter from the run
 sample.
 
 **R8 — Requirements and preferences.** Combine absolute targets, period
-expectations, reliability and reference differences in one search. Mark each
-criterion mandatory or assign a preference importance of low, medium, high
-or critical. Even critical preferences affect ranking only. Show eligible
-matches, optionally visible near misses with failed rules, and insufficient
-data separately. Show a genuine empty result when no candidate qualifies.
-Never silently relax a rule or discard a missing preference.
+expectations, reliability and reference differences. Make each criterion
+mandatory or give it low, medium, high or critical importance. Even
+critical preferences affect only rank. Show matches, optional near misses
+with failed rules, and insufficient data separately. Show an empty result
+when none qualify. Never silently relax rules or drop missing preferences.
 
-Evaluate every mandatory rule independently within the same stay.
-A stay passes only when all mandatory rules pass. One known failure makes
-it a near miss even if another rule is unknown. Otherwise any unknown
-mandatory result means insufficient data. If only preference evidence
-is incomplete, show that the requirements passed but leave that stay
-unscored and unranked by preference.
+Evaluate every mandatory rule independently for the same stay.
 
-For separate months, evaluate each month across its own occurrences.
-One passing month qualifies the town. Show all passing months and identify
-failures and gaps by month. Without a pass, show insufficient data if any
-month could still qualify, otherwise a near miss. A month without a complete
-occurrence is unavailable. Keep observation windows independent.
+| Mandatory evidence | Stay outcome |
+| --- | --- |
+| Any known failure, even with other unknowns | Near miss |
+| No failure but at least one unknown | Insufficient data |
+| All pass | Eligible. Incomplete preference evidence withholds the preference score and rank. |
 
-**R9 — Explain the order.** Show the actual value, target, result, weight
-and contribution for each rule. Explain the total and ties. Recompute from
-the same observations when weights or thresholds change. Allow direct
-sorting by an individual measure alongside preference ranking. Keep ranks
-for distinct cells separate from the number of towns displaying those ranks.
-Identify the month used for a direct metric sort or map layer when several
-months are shown. Manual sorting leaves the preference ranks intact.
+Evaluate separate months over their own occurrences in each window.
+A month with no complete occurrence is unavailable. Show every passing
+month and each month's failures and gaps. One pass qualifies the town.
+Without a pass, report insufficient data if any month could still qualify.
+Otherwise report a near miss.
 
-Use the highest preference score among qualifying months. Identify every
-month attaining it. Never combine contributions from different months.
-For a month that could still qualify, count all unknown preferences as
-met only to determine its highest possible score. If it could beat the
-best complete score, retain eligibility and known monthly results but
-withhold the overall score and preference rank. Do the same when no
-qualifying month has a complete score.
-A known 100 cannot be beaten. In that case retain the rank and flag any
-unresolved months that could tie. Without preferences, show all qualifying
-months without naming a best month by score.
+**R9 — Explain the order.** Show each rule's value, target, result, weight
+and contribution. Explain totals and ties. Reuse observations when weights
+or thresholds change. Distinguish cell ranks from counts of towns sharing
+them. Allow sorting by one measure without changing preference ranks.
+For multiple months, name the month driving a direct sort or map layer.
+
+Rank by the best qualifying month and show every month tied for best.
+Never combine contributions across months.
+
+- For each unresolved month that could qualify, treat unknown preferences
+  as met solely to calculate its maximum possible score.
+- If that maximum could beat the best complete score, or no qualifying
+  month has a complete score, keep eligibility and known monthly results
+  but withhold the overall score and preference rank.
+- A known 100 retains its rank. Flag unresolved months that could tie it.
+  Without preferences, show all qualifying months and name no best month.
 
 **AC7 → R8, R9.** Give a town every preference and one failed mandatory
 rule. Verify it can appear only as a near miss. Hide misses and check the
@@ -238,51 +234,48 @@ still returns eligible towns. Check arithmetic against P3.
 
 ## Explore and compare
 
-**R10 — Linked map and list.** Automatically move from a regional heatmap
-to native O1280 weather cells to town markers as the user zooms in. Offer
-manual selection of each layer and a return to automatic mode. Preserve the
-search and selection. Link a ranked list to the same results. Show a legend
-for score, metric or reference difference with units, direction, eligibility
-and missing coverage. Provide text equivalents for colour distinctions.
+**R10 — Linked map and list.** As zoom increases, switch from regional
+heatmap to native O1280 cells to town markers. Allow manual layer selection
+and return to automatic mode. Keep search, selection and ranked list in
+sync. For score, metric or reference difference, show a legend with units,
+direction, eligibility and gaps. Explain colours in text.
 
-Describe the heatmap aggregation and contributing cell count. Count each
-represented cell once. Avoid implying continuous weather observations over
-unsampled areas. Identify shared cells and keep individual towns selectable.
+Explain heatmap aggregation and show the contributing cell count. Count
+each cell once. Avoid implying continuous observations in unsampled areas.
+Identify shared cells and keep individual towns selectable.
 
-**R11 — One reference.** Start with Sanremo, Italy. Allow any supported
-town as the active reference, even if it falls outside the candidate area
-or fails a mandatory rule. Compare selected towns side by side with it
-using identical dates, definitions and units. Show raw values and signed
-candidate minus reference differences. Allow relative criteria and map
-colouring. Display whether higher or lower is preferable. If reference
-coverage is inadequate, retain absolute results and mark affected differences
-and rules unknown.
+**R11 — One reference.** Default to Sanremo, Italy. Allow any supported
+town, even outside the area or failing a requirement. Compare selected
+towns side by side with the reference on identical dates, definitions and
+units. Show raw values, signed differences (candidate minus reference)
+and favourable direction. Support relative criteria and map colouring.
+Missing reference coverage leaves absolute results intact. Mark affected
+differences and rules unknown.
 
-Choose the comparison independently for each relative requirement or
-preference. Use the same period measure on both sides.
+Choose a method per relative requirement or preference. Use the same
+period measure on each side.
 
-- **Difference of means (default).** Subtract the reference mean from
-  the candidate mean across the window. Apply the rule to that difference.
-- **Frequency of wins.** Pair occurrences by the same UTC stay dates.
-  Apply the signed difference rule to each pair, then test the fraction
-  meeting it against the chosen frequency target. Show the count, paired
-  sample and expected occurrences. Equality fails a strict comparison.
-  Each rule counts its own wins, which can occur in different years.
+- **Difference of means (default).** Apply the rule to the candidate
+  mean minus the reference mean across the window.
+- **Frequency of wins.** Pair identical UTC stay dates. Test each signed
+  difference, then compare the winning fraction with the frequency target.
+  Show wins, paired sample and expected occurrences. Equality fails strict
+  comparisons. Each rule counts wins independently, even in different years.
 
-Both methods require complete evidence for the measure on both sides
-for every expected occurrence to decide a rule. Show partial paired
-evidence separately. Never compare averages drawn from different years.
+Both methods require complete evidence on both sides for every expected
+occurrence before deciding a rule. Show partial pairs separately. Never
+compare averages from different years.
 
-**R12 — Town detail.** From either view open the weather summary, score
+**R12 — Town detail.** From map or list, open weather summary, score
 breakdown, variability, reference comparison and data quality. Include
-pleasant days, sunshine, temperature and rain. Show model, nominal resolution,
-revision, dates, coverage, town and cell coordinates, distance to centre,
-shared towns and any matching or verification warning. Identify model
-estimates. Allow towns mapped to a native cell to appear in results using
-cached cell data. Distinguish a predicted match from one independently
-verified at the town coordinates and show the dates checked. Withhold a
-known mismatched assignment pending resolution without suppressing other
-towns in that cell.
+pleasant days, sunshine, temperature and rain. Label model estimates.
+Show model, nominal resolution, revision, dates, coverage, town and cell
+coordinates, distance to centre, shared towns and matching or verification
+warnings.
+
+Allow results from cached native cells. Distinguish predicted matches from
+independent checks at town coordinates and show dates verified. Withhold
+known mismatches until resolved. Keep other towns in the cell visible.
 
 **AC8 → R10, R12.** Zoom through all three layers, force each layer and
 return to automatic. Select Sanremo and Seborga. Check two town identities,
@@ -300,75 +293,76 @@ the comparison loses its delta while the town retains its 40 mm.
 
 ## Weather retrieval and saved work
 
-**R13 — Reuse before retrieval.** Check the persistent local weather cache
-before requesting missing observations from the existing Tuks Open-Meteo
-archive. Respect dataset, endpoint, model, archive revision, location or cell
-identity, coordinates and UTC dates. Keep incompatible observations separate.
-Deduplicate shared cells. A complete repeat search makes zero weather
-requests, including after relaunch. Map requests are separate.
+**R13 — Reuse before retrieval.** Check the persistent weather cache before
+requesting missing observations from the Tuks Open-Meteo archive. Match
+dataset, endpoint, model, archive revision, location or cell ID, coordinates
+and UTC dates. Separate incompatible observations and deduplicate shared
+cells. A fully cached repeat search makes zero weather requests, even after
+relaunch. Map requests are separate.
 
-**R14 — Control traffic.** Automatically retrieve only gaps within the
-validated P4 limit. For other work first show the scope, cached
-and missing coverage, estimated requests, transfer and elapsed time with
-assumptions or uncertainty. Require explicit start for that scope. Declining
-keeps cached results available. Panning, zooming and background restoration
-cannot trigger a bulk import.
+**R14 — Control traffic.** Automate only gaps within the validated P4 limit.
+Otherwise show scope, cached and missing coverage, estimated requests,
+transfer and duration, including assumptions or uncertainty. Require explicit
+start for that scope. Declining preserves cached results. Panning, zooming
+and background restoration must never start bulk imports.
 
-**R15 — Recoverable background work.** During a download keep exploration
-usable. Show progress, failures and remaining gaps. Support pause, resume
-and recovery after interruption. Persist validated observations incrementally,
-bound retries, and skip completed work on restart. Refresh affected results
-without moving the user back to an earlier search.
+**R15 — Recoverable background work.** Keep exploration usable during
+downloads. Show progress, failures and gaps. Support pause, resume and
+interruption recovery. Save validated observations incrementally, bound
+retries and skip completed work on restart. Refresh affected results
+without returning to an earlier search.
 
-**R16 — Personal workspace.** Persist favourites by town ID, named searches
-and preferences in the current browser profile, independently of replaceable
-weather data. Clearing site data removes these records. A failed save must
-be visible and leave prior items usable. Save the applied
-geography and exclusions, dates, windows, thresholds, criteria, weights,
-reference and view choices. Preserve month grouping, each relative rule's
-method and frequency target, measure definitions and scoring semantics.
-Retain the source and catalogue identities needed to detect changes.
-Reopening restores the query and discloses data changes or unavailable
-inputs. Allow edits and removal. Clearing weather preserves personal work.
+**R16 — Personal workspace.** Save favourites by town ID, named searches
+and preferences in the current browser profile. Clearing site data removes
+them. Clearing weather preserves them. Allow edits and removal. Show save
+failures and keep prior items usable.
+
+Save applied geography and exclusions, dates, windows, thresholds, criteria,
+weights, reference and view choices. Preserve month grouping, each relative
+rule's method and frequency target, measure definitions and scoring semantics.
+Keep source and catalogue identities. On reopening, restore the query and
+disclose changed data or unavailable inputs.
 
 **AC10 → R3, R9, R10, R13.** Replay the [December study](european-climate-explorer-follow-on.md#december-reliability-x2)
-with a weather request counter. Start without mandatory filters or
-preferences. Use the December 16, 2026 GeoNames Europe inputs, excluding
-FR and ES, the study's 25 km cutoff and IFS dataset
-`ifs-europe-no-fr-es-december` at revision `tuks-ifs-observed-2026-12-17`.
-For 2017–2025 expect 77,099 towns, 30,401 cells and 8,481,879 cell-days.
-Sort by mean pleasant winter days and reconcile the CLI export. Expect
-30,284 ranked cells and 117 with undefined fractions in each window.
-Sanremo has 11 pleasant days across nine
-Decembers and six across the last five. Run AC13, relaunch and reweight
-the preferences with zero weather requests throughout. A different archive
-revision must report separate coverage.
+with a weather request counter and no initial requirements or preferences.
+Use December 16, 2026 GeoNames Europe inputs excluding FR and ES, the
+25 km cutoff and IFS dataset `ifs-europe-no-fr-es-december` at revision
+`tuks-ifs-observed-2026-12-17`.
 
-**AC11 → R13, R14, R15.** Record transfer size and latency for a single
-uncached town and month before enabling P4. With a controlled archive,
-start with AC10's December data and no January data. Open a town in that
-study for January 2025. Verify automatic retrieval of its 31 cell-days
-alone. Add January as a separate month for 2017–2025 across the study.
-Expect 8,481,848 missing cell-days (30,401 × 9 × 31 minus 31). Decline
-and verify zero bulk requests. Start explicitly, explore cached results,
-pause, interrupt and resume. Simulate a failed batch and verify visible gaps,
-bounded retries and the same final unique rows as a clean run. Also try
-two missing months for a single town and an unknown request size.
-Both require an estimate and explicit start. Check that
-panning, zooming and restoring a saved search start no bulk work.
+- Expect 77,099 towns, 30,401 cells and 8,481,879 cell-days for 2017–2025.
+  Sort by mean pleasant winter days and reconcile with the CLI export.
+- Both windows should rank 30,284 cells and leave 117 with undefined
+  fractions. Expect Sanremo to total 11 pleasant days over nine Decembers
+  and six over the last five.
+- Run AC13, relaunch and reweight preferences. Expect zero weather requests
+  throughout. A different archive revision must report separate coverage.
 
-**AC12 → R16.** Save the example search and a favourite. Change defaults,
-relaunch and check the saved search retains its own settings. Clear weather
-in a test workspace. Reopen the favourite and search, verify the missing
-coverage and confirm personal data survives. Edit and remove each saved item
-and verify persistence after relaunch. Repeat with separate months and a
-mix of comparison methods. Check the grouping, target frequency, winning
-months and scores survive relaunch with the same observations.
+**AC11 → R13, R14, R15.** Measure transfer and latency for one uncached
+town-month before enabling P4. Then use a controlled archive.
 
-**AC13 → R5–R9, R11, R13.** Apply the example's mandatory rule to AC10.
-Count each native cell once and each mapped town once in its own total.
-Sanremo passes in four of nine and two of five Decembers. It remains the
-reference even though it fails both windows.
+1. Start with AC10's December data and no January data. Open a study town
+   for January 2025. Only its 31 cell-days should download automatically.
+2. Add January separately across the study for 2017–2025. Expect 8,481,848
+   missing cell-days (30,401 × 9 × 31 minus 31). Decline and verify zero
+   bulk requests.
+3. Start explicitly. Browse cached results, pause, interrupt and resume.
+   Simulate a failed batch. Check visible gaps, bounded retries and the
+   same final unique rows as a clean run.
+4. Try two missing months for one town, then an unknown request size.
+   Both require an estimate and explicit start. Panning, zooming and
+   restoring a saved search must start no bulk work.
+
+**AC12 → R16.** Save the example search and a favourite. Change defaults
+and relaunch. Check the saved settings persist. Clear weather in a test
+workspace and reopen both items. Verify visible gaps and intact personal
+data. Edit and remove each item and check persistence after relaunch.
+Repeat with separate months and mixed comparison methods. With unchanged
+observations, verify grouping, target frequency, winning months and scores.
+
+**AC13 → R5–R9, R11, R13.** Apply the example requirement to AC10.
+Count each native cell and each mapped town once in separate totals.
+Sanremo passes in four of nine and two of five Decembers. It fails both
+windows and remains the reference.
 
 | Window | Passing cells | Passing towns | Failed cells | Insufficient cells |
 | --- | ---: | ---: | ---: | ---: |
@@ -417,23 +411,41 @@ occurrence, with no choice of a better month.
 
 The owner confirmed these defaults during the December 22 review.
 
-| Decision | Behaviour |
-| --- | --- |
-| P1 · R4, R8–R9 | Evaluate selected months separately in one list unless grouped as a continuous stay. Any passing month qualifies the town. Rank by its best qualifying month. Label cross-year stays by end year. Skip non-existent recurring February 29 endpoints and show skipped years. A February 29 search in 2017–2025 has two occurrences. |
-| P2 · R6 | Use linear interpolation at index `(n − 1) × p/100` in ascending data. The 90th percentile in AC5 is 4.2. |
-| P3 · R8–R9 | Assign low, medium, high and critical weights of 1, 2, 3 and 4 respectively. Award full weight when met and zero on failure. Score = 100 × earned weight / total configured preference weight. Meeting only the high of two preferences (high and low) earns 75. A known mandatory failure takes precedence over unknowns, which remain visible. With no preferences, omit the score. Tie on unrounded values and order tied towns by name then ID. |
-| P4 · R14 | Automate at most one explicitly opened town's missing cell for one calendar month in one year. Apply the limit to the entire action, including reference gaps. Estimate larger or uncertain work and require explicit start. Review measured traffic and latency before enabling automatic retrieval. |
+**P1 · R4, R8–R9** — Evaluate months separately in one list unless grouped
+as a continuous stay. Any pass qualifies a town. Rank by its best passing
+month. Label cross-year stays by end year. Skip years with nonexistent
+recurring February 29 endpoints and show which years were skipped.
+February 29 occurs twice in 2017–2025.
 
-Provider selection and zoom boundaries remain implementation decisions.
-Verify current terms for the chosen map service, including the
-[OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/)
-if using its public raster tiles. Validate layer transitions against the
-December study before fixing zoom defaults.
+**P2 · R6** — Interpolate linearly at index `(n − 1) × p/100` in ascending
+data. AC5's 90th percentile is 4.2.
 
-B covers personal historical research on the Mac. Forecasting, a public
-multi-user service and a preloaded Europe-wide weather archive are outside
-scope. The existing CLI remains usable independently. Advanced scoring,
-geography, sources, investigation and collections belong to C.
+**P3 · R8–R9** — Weight low, medium, high and critical preferences 1, 2,
+3 and 4 respectively. Award full weight for a pass and zero for failure.
+
+**Score = 100 × earned weight / total configured preference weight.**
+
+Meeting only the high of two preferences (high and low) earns 75. Omit
+the score without preferences. Tie on unrounded values, then order by
+name and ID. A known mandatory failure takes precedence over unknowns.
+Keep those unknowns visible.
+
+**P4 · R14** — When the user opens a town, limit automatic retrieval to
+missing days in its cell within one calendar month of one year. Include
+reference gaps in that limit.
+Estimate larger or uncertain work and require explicit start. Review
+measured traffic and latency before enabling automatic retrieval.
+
+Provider and zoom boundaries remain implementation choices. Verify current
+terms, including the [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/)
+for its public raster tiles. Validate layer transitions against the December
+study before fixing zoom defaults.
+
+Revision 1 covers personal historical research on the Mac. The hosted
+update above extends access. Forecasting, a public multi-user service and
+a preloaded Europe-wide weather archive remain outside B. The CLI stays
+independent. Advanced scoring, geography, sources, investigation and
+collections belong to C.
 
 ## Acceptance record
 
@@ -527,3 +539,20 @@ At `d961a7d` the planner independently reproduced the approved batches and
 found zero gaps on the recovered copy in 20.59 s. Focused tests covered a
 lost checkpoint after file replacement, retry limits, changed source
 markers, cleared files and duplicate dates across different unit metadata.
+
+## Interface and diagnostics checks · 2026-12-24
+
+The local reviews used Python 3.13.15 and the original SQLite workspace.
+Git revision `bf60f43` retains both module inventories and full results.
+
+| Review | Evidence |
+| --- | --- |
+| Interfaces (baseline `bc15ac4`) | Reviewed 47 modules, changed 22. The gate passed 241 tests at 95.84% coverage. Of 19 December browser checks, 18 passed initially. January decline timed out during concurrent replay and passed alone in 53.7 s with unchanged timeouts. |
+| Diagnostics (`e0f681b` through `84242ef`) | 252 tests passed at 96.12% coverage. Seven offline replay checks recorded 340 searches, 334 snapshot hits, six rebuilds and four weather scans. The first search took 10,668 ms and its repeat 9 ms. |
+| Recovery (baseline `01817c4`) | 264 tests passed at 96.17% coverage. Fixtures rejected overlapping batches and stale checkpoint changes. All eight controlled Chromium checks and seven offline December checks passed. Capture covered separate failure causes, retry counts and redaction. |
+
+On one Mac, median worker setup time for the same paused job fell from 11.437 s
+to 8.961 s across three serial reads per version. Each fresh worker recovered
+946,740 written and 6,592,708 remaining cell-days with diagnostics off and
+no transfer. The reviews did not repeat the full January rehearsal, access
+the live archive or verify a deployment.
